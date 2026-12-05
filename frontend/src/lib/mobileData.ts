@@ -79,6 +79,21 @@ export async function activateMobileAccount(uid: string): Promise<void> {
 export async function deactivateMobileAccount(): Promise<void> {
   await changeConnection(closeActiveConnection);
 }
+export async function eraseMobileAccount(uid: string): Promise<void> {
+  if (!isNativeMobile) return;
+  await changeConnection(async () => {
+    if (activeUid === uid) await closeActiveConnection();
+    const name = databaseName(uid);
+    if ((await CapacitorSQLite.isDatabase({ database: name })).result) {
+      const db = await sqlite.createConnection(name, false, "no-encryption", 1, false);
+      try {
+        await db.delete();
+      } finally {
+        await sqlite.closeConnection(name, false).catch(() => {});
+      }
+    }
+  });
+}
 export function activeMobileDatabase(): SQLiteDBConnection {
   return db();
 }

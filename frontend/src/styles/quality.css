@@ -1537,3 +1537,10 @@ button:disabled { cursor: not-allowed; }
  .rail .nav.on .task-deadline-badge{top:-9px;border-color:var(--acc)}
  .rail.dock-browse-open .nav.on .task-deadline-badge{top:5px;border-color:var(--rail)}
 }
+
+.account-switch-list{display:grid;gap:8px;margin:12px 0}
+.account-switch-row{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.account-switch-row>div,.account-switch-target>span{min-width:0;flex:1}
+.account-switch-row small,.account-switch-row b{display:block;overflow-wrap:anywhere}
+.account-switch-row small{color:var(--mute);font-size:12px}
+.account-switch-target{display:flex;align-items:center;gap:10px;text-align:left;flex:1;min-width:0;border:0;background:transparent;color:inherit;cursor:pointer}

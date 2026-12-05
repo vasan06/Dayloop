@@ -4,6 +4,7 @@ import { getSyncValue, isNativeMobile } from "../lib/mobileData";
 import { openMobileWorkspace, preloadMobileWorkspace, scheduleMobileSync } from "../lib/mobileApi";
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "../lib/toast";
+import type { Profile as WorkspaceProfile } from "../lib/types";
 import { registerNotificationActions } from "../lib/notifications";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import AuthGate from "./AuthGate";
@@ -27,13 +28,17 @@ const Budgets = lazy(() => import("../pages/Budgets"));
 const Admin = lazy(() => import("../pages/Admin"));
 
 
-function WorkspaceSession({ children }: { children: ReactNode }) {
-  const [client] = useState(() => new QueryClient({
+function WorkspaceSession({ children, profile }: { children: ReactNode; profile: WorkspaceProfile | null }) {
+  const [client] = useState(() => {
+    const queryClient = new QueryClient({
     mutationCache: new MutationCache({
       onError: (error) => toast(error instanceof Error ? error.message : "Something went wrong.", "error"),
     }),
     defaultOptions: { queries: { staleTime: 60_000, refetchOnWindowFocus: false, retry: 1 } },
-  }));
+    });
+    if (profile) queryClient.setQueryData(["profile"], profile);
+    return queryClient;
+  });
   useEffect(() => {
     if (!isNativeMobile) return;
     let live = true;
@@ -107,8 +112,8 @@ export default function App() {
     <>
     <AndroidUpdate />
     <AuthGate>
-      {(signOut, identity) => (
-        <WorkspaceSession key={identity}>
+      {(signOut, identity, profile) => (
+        <WorkspaceSession key={identity} profile={profile}>
         <Routes>
           <Route path="notification-action" element={<LegacyNotificationRedirect />} />
           <Route element={<Shell onSignOut={signOut} identity={identity} />}>

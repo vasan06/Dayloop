@@ -154,7 +154,7 @@ export const useClearHabitEntry = () =>
   useAction((v: { id: string; date?: string }) => apiRequest(`/habits/${v.id}/entries/${v.date ?? isoDate()}`, { method: "DELETE" }), habitQueries, "Habit entry cleared");
 
 export const useCreateNote = () =>
-  useAction((v: { title: string }) => apiRequest<{ item: NotePage }>("/notes", { method: "POST", ...json(v) }), [keys.notes]);
+  useAction((v: { title: string; project_id?: string }) => apiRequest<{ item: NotePage }>("/notes", { method: "POST", ...json(v) }), [keys.notes]);
 export const useDeleteNote = () =>
   useAction((id: string) => apiRequest(`/notes/${id}`, { method: "DELETE" }), [keys.notes], "Note deleted");
 export const useCreateTransaction = () =>

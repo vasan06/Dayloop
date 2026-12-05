@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+import hashlib
 
 import jwt
 import requests
@@ -80,6 +81,15 @@ def verify_firebase_id_token(token: str) -> dict:
     return claims
 
 
+def uid_hash(uid: str) -> str:
+    return hashlib.sha256(uid.encode("utf-8")).hexdigest()
+
+
+def lock_identity(connection, uid: str) -> None:
+    # Serialize account provisioning with permanent deletion.
+    connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (uid,))
+
+
 def get_current_user(
     authorization: str | None = Header(default=None),
     x_dayloop_dev_user: str | None = Header(default=None),
@@ -116,11 +126,15 @@ def get_current_user(
             detail = f"{detail} ({type(error).__name__}: {error})"
         raise HTTPException(status_code=401, detail=detail) from error
 
-    from app.core.database import fetch_one
-    return _ensure_enabled(fetch_one(
-        "INSERT INTO users (firebase_uid,email,display_name,last_seen_at) VALUES (%s,%s,%s,now()) "
-        "ON CONFLICT (firebase_uid) DO UPDATE SET email=EXCLUDED.email,"
-        "display_name=COALESCE(users.display_name,EXCLUDED.display_name),last_seen_at=now() "
-        "RETURNING id,firebase_uid,admin_disabled",
-        (claims["uid"], claims.get("email"), claims.get("name")),
-    ))
+    from app.core.database import get_connection
+    with get_connection() as connection:
+        lock_identity(connection, claims["uid"])
+        if connection.execute("SELECT 1 FROM account_deletions WHERE uid_hash=%s", (uid_hash(claims["uid"]),)).fetchone():
+            raise HTTPException(410, "This DayLoop account has been permanently deleted or is awaiting final cleanup.")
+        return _ensure_enabled(connection.execute(
+            "INSERT INTO users (firebase_uid,email,display_name,last_seen_at) VALUES (%s,%s,%s,now()) "
+            "ON CONFLICT (firebase_uid) DO UPDATE SET email=EXCLUDED.email,"
+            "display_name=COALESCE(users.display_name,EXCLUDED.display_name),last_seen_at=now() "
+            "RETURNING id,firebase_uid,admin_disabled",
+            (claims["uid"], claims.get("email"), claims.get("name")),
+        ).fetchone())

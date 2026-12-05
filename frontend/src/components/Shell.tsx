@@ -63,7 +63,8 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     const touch = event.touches[0];
     swipeStart.current = null;
     const target = event.target instanceof Element ? event.target : null;
-    if (touch && event.touches.length === 1 && window.matchMedia("(max-width: 900px)").matches
+    const overlay = document.querySelector('[role="dialog"], .profile-menu, .notification-center');
+    if (!overlay && touch && event.touches.length === 1 && window.matchMedia("(max-width: 900px)").matches
       && touch.clientX > 24 && touch.clientX < window.innerWidth - 24
       && !target?.closest("a,button,input,select,textarea,[contenteditable],svg,[role=slider],[role=dialog]")) {
       let scrollsHorizontally = false;
@@ -75,12 +76,19 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
       }
       if (!scrollsHorizontally) swipeStart.current = { x: touch.clientX, y: touch.clientY, pathname: window.location.pathname };
     }
-    if (!isNativeMobile || !refreshable || refreshing || window.scrollY > 0 || event.currentTarget.scrollTop > 0) return;
+    pullStart.current = null;
+    if (overlay || !touch || event.touches.length !== 1 || target?.closest("input,select,textarea,[contenteditable],svg,[role=slider]") || !isNativeMobile || !refreshable || refreshing || window.scrollY > 0 || event.currentTarget.scrollTop > 0) return;
     pullStart.current = event.touches[0]?.clientY ?? null;
   };
   const movePull = (event: TouchEvent<HTMLElement>) => {
     if (pullStart.current === null) return;
-    setPullDistance(Math.min(110, Math.max(0, (event.touches[0]?.clientY ?? pullStart.current) - pullStart.current)));
+    const touch = event.touches[0];
+    const start = swipeStart.current;
+    if (touch && start && Math.abs(touch.clientX - start.x) > Math.abs(touch.clientY - start.y)) {
+      setPullDistance(0);
+      return;
+    }
+    setPullDistance(Math.min(110, Math.max(0, (touch?.clientY ?? pullStart.current) - pullStart.current)));
   };
   const endPull = (event: TouchEvent<HTMLElement>) => {
     pullStart.current = null;
@@ -207,6 +215,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
 
   useEffect(() => {
     const storageKey = `dayloop:notified:${identity}`;
+    const alertOwner = identity.startsWith("firebase:") ? identity.slice(9) : null;
     try {
       const previous: unknown = JSON.parse(safeGet(storageKey) ?? "[]");
       if (Array.isArray(previous)) previous.forEach((key) => {
@@ -219,7 +228,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
       if (nativeAlerts) return;
       if (permission !== "granted" || delivered.current.has(key)) return;
       delivered.current.add(key);
-      void showAlert(label, title, key, target).catch(() => { delivered.current.delete(key); toast(`${label}: ${title}`); });
+      void showAlert(label, title, key, target, alertOwner).catch(() => { delivered.current.delete(key); toast(`${label}: ${title}`); });
     }
     function checkDue() {
       const now = Date.now();
@@ -238,7 +247,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
             void showAlert(item.title, item.body, `inbox:${item.id}`, {
               sourceType: kind, sourceId: item.source_id ?? undefined, notificationId: item.id,
               clickPath: item.click_path ?? undefined,
-            }).catch(() => { delivered.current.delete(`inbox:${item.id}`); });
+            }, alertOwner).catch(() => { delivered.current.delete(`inbox:${item.id}`); });
           }
         }
       }
@@ -256,17 +265,17 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
         }
       }
       for (const event of notificationCenter.data?.events ?? []) {
-        if (Date.parse(event.start_at) <= now && now < Date.parse(event.end_at)) {
+        if (!event.completed_at && Date.parse(event.start_at) <= now && now < Date.parse(event.end_at)) {
           deliver(`event:${event.id}:${event.start_at}`, "Event now", event.title, { sourceType: "event", sourceId: event.id });
         }
       }
       if (previousSize !== delivered.current.size) safeSet(storageKey, JSON.stringify([...delivered.current]));
     }
     checkDue();
-    if (nativeAlerts && permission === "granted") {
+    if (nativeAlerts && permission === "granted" && notificationCenter.isSuccess && notificationCenter.data) {
       const future = [
         ...(notificationCenter.data?.tasks ?? []).filter(task => task.status !== "completed" && task.status !== "cancelled").flatMap(task => taskDeadlineAlerts(task, deadlinePrefs)),
-        ...(notificationCenter.data?.events ?? []).map((event) => ({
+        ...(notificationCenter.data?.events ?? []).filter(event => !event.completed_at).map((event) => ({
           key: `event:${event.id}:${event.start_at}`, title: "Calendar event", body: event.title, when: Date.parse(event.start_at),
           sourceType: "event" as const, sourceId: event.id,
         })),
@@ -275,11 +284,11 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           sourceType: "habit" as const, sourceId: alert.source_id,
         })),
       ];
-      void scheduleUpcomingAlerts(future).catch((error) => toast(error instanceof Error ? error.message : "Could not schedule reminders.", "error"));
+      void scheduleUpcomingAlerts(future, alertOwner).catch((error) => toast(error instanceof Error ? error.message : "Could not schedule reminders.", "error"));
     }
     const timer = window.setInterval(checkDue, 30_000);
     return () => window.clearInterval(timer);
-  }, [identity, notificationCenter.data, permission, deadlinePrefs]);
+  }, [identity, notificationCenter.data, notificationCenter.isSuccess, permission, deadlinePrefs]);
 
   async function enableAlerts() {
     try {

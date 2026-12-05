@@ -82,7 +82,7 @@ export default function ProjectDetail() {
   const linkedNotes = useMemo(() => {
     if (!project || !notes.data) return [];
     const q = project.name.toLowerCase();
-    return notes.data.filter((n) => n.title.toLowerCase().includes(q));
+    return notes.data.filter((n) => n.project_id === project.id || (!n.project_id && n.title.toLowerCase().includes(q)));
   }, [notes.data, project]);
 
   if (projects.isLoading || tasks.isLoading) {
@@ -173,9 +173,9 @@ export default function ProjectDetail() {
 
   const handleCreateLinkedNote = () => {
     createNote.mutate(
-      { title: `${project.name} - Project Notes` },
+      { title: `${project.name} - Project Notes`, project_id: project.id },
       {
-        onSuccess: () => void notes.refetch(),
+        onSuccess: (result) => navigate("/notes?open=" + encodeURIComponent(result.item.id)),
       }
     );
   };
@@ -389,6 +389,7 @@ export default function ProjectDetail() {
                 <button
                   className="btn sm ghost"
                   onClick={handleCreateLinkedNote}
+                  disabled={createNote.isPending}
                   aria-label="Add project note"
                 >
                   <Plus className="ic" style={{ width: 13, height: 13 }} />
@@ -402,7 +403,7 @@ export default function ProjectDetail() {
                 <p className="mute sm" style={{ margin: "0 0 10px" }}>
                   No notes linked to this project yet.
                 </p>
-                <button className="btn sm" onClick={handleCreateLinkedNote}>
+                <button className="btn sm" onClick={handleCreateLinkedNote} disabled={createNote.isPending}>
                   <FileText className="ic" style={{ width: 14, height: 14 }} />
                   Create project notes
                 </button>
@@ -412,7 +413,7 @@ export default function ProjectDetail() {
                 {linkedNotes.map((note) => (
                   <Link
                     key={note.id}
-                    to="/notes"
+                    to={"/notes?open=" + encodeURIComponent(note.id)}
                     className="li"
                     style={{ textDecoration: "none" }}
                   >

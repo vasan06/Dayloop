@@ -1,8 +1,38 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { firebaseAuth } from "./firebase";
 
 export type AlertPermission = "granted" | "denied" | "default";
 export const nativeAlerts = Capacitor.isNativePlatform();
+// Serialize native scheduling with account cleanup. Never queue another
+// account's reminder after a session transition.
+let nativeQueue: Promise<unknown> = Promise.resolve();
+const currentOwner = () => firebaseAuth?.currentUser?.uid ?? null;
+function nativeOperation(work: () => Promise<void>): Promise<void> {
+  const result = nativeQueue.then(work);
+  nativeQueue = result.catch(() => {});
+  return result;
+}
+export async function clearAccountAlerts(): Promise<void> {
+  if (!nativeAlerts) return;
+  await nativeOperation(async () => {
+    const pending = (await LocalNotifications.getPending()).notifications.filter(n => n.extra?.dayloop === true && n.extra?.focus !== true);
+    if (pending.length) await LocalNotifications.cancel({ notifications: pending.map(({ id }) => ({ id })) });
+    const delivered = (await LocalNotifications.getDeliveredNotifications()).notifications.filter(n => n.extra?.dayloop === true && n.extra?.focus !== true);
+    if (delivered.length) await LocalNotifications.removeDeliveredNotifications({ notifications: delivered });
+  });
+}
+export async function syncAlertOwner(uid: string | null): Promise<void> {
+  if (!nativeAlerts) return;
+  let previous: string | null = null;
+  try { previous = localStorage.getItem("dayloop:alert-owner"); } catch { /* private mode */ }
+  if (previous && previous !== uid) await clearAccountAlerts();
+  if (currentOwner() !== uid) return;
+  try {
+    if (uid) localStorage.setItem("dayloop:alert-owner", uid);
+    else localStorage.removeItem("dayloop:alert-owner");
+  } catch { /* private mode */ }
+}
 export type NotificationSound = "dayloop" | "system" | "silent";
 export function notificationSound(): NotificationSound {
   try {
@@ -57,18 +87,19 @@ function alertId(key: string): number {
 }
 
 export type AlertDestination = { sourceType?: "task" | "event" | "habit"; sourceId?: string; notificationId?: string; clickPath?: string };
-export async function showAlert(title: string, body: string, key: string, target?: AlertDestination): Promise<void> {
-  if (nativeAlerts) {
+export async function showAlert(title: string, body: string, key: string, target?: AlertDestination, owner = currentOwner()): Promise<void> {
+  if (nativeAlerts) return nativeOperation(async () => {
+    if (owner !== currentOwner()) return;
     const sound = await soundSettings();
+    if (owner !== currentOwner()) return;
     await LocalNotifications.schedule({
       // Omitting schedule delivers immediately through Android notification
       // manager, without requesting exact-alarm access for a banner.
       notifications: [{ id: alertId(key), title, body, ...sound, foreground: true,
         actionTypeId: target?.sourceType ? "dayloop-" + target.sourceType : undefined,
-        extra: { dayloop: true, ...target } }],
+        extra: { dayloop: true, owner, ...target } }],
     });
-    return;
-  }
+  });
   if (typeof Notification === "undefined" || Notification.permission !== "granted") throw new Error("Notifications are not enabled");
   if ("serviceWorker" in navigator) {
     const worker = await navigator.serviceWorker.getRegistration("/");
@@ -104,7 +135,7 @@ export async function registerNotificationActions(onOpen: (path: string) => void
   if (obsolete.length) await LocalNotifications.cancel({ notifications: obsolete.map(({ id }) => ({ id })) });
   const listener = await LocalNotifications.addListener("localNotificationActionPerformed", ({ notification }) => {
     const extra = notification.extra ?? {};
-    if (extra.focus === true) return;
+    if (extra.focus === true || (extra.owner !== undefined && extra.owner !== currentOwner())) return;
     const id = typeof extra.sourceId === "string" ? encodeURIComponent(extra.sourceId) : "";
     if (extra.sourceType === "task" && id) { onOpen("/tasks/" + id); return; }
     if (extra.sourceType === "project" && id) { onOpen("/projects/" + id); return; }
@@ -114,8 +145,10 @@ export async function registerNotificationActions(onOpen: (path: string) => void
   });
   return () => { void listener.remove(); };
 }
-export async function scheduleUpcomingAlerts(items: UpcomingAlert[]): Promise<void> {
-  if (!nativeAlerts || await alertPermission() !== "granted") return;
+export async function scheduleUpcomingAlerts(items: UpcomingAlert[], owner = currentOwner()): Promise<void> {
+  if (!nativeAlerts) return;
+  return nativeOperation(async () => {
+  if (owner !== currentOwner() || await alertPermission() !== "granted") return;
   const now = Date.now();
   const future = items.filter((item) => Number.isFinite(item.when) && item.when > now + 1000 && item.when <= now + 30 * 86400000)
     .sort((a, b) => a.when - b.when).slice(0, 50);
@@ -127,26 +160,32 @@ export async function scheduleUpcomingAlerts(items: UpcomingAlert[]): Promise<vo
   if (stale.length) await LocalNotifications.cancel({ notifications: stale.map(({ id }) => ({ id })) });
   if (!future.length) return;
   const sound = await soundSettings();
+  if (owner !== currentOwner()) return;
   await LocalNotifications.schedule({
     notifications: future.map(({ key, title, body, when, notificationId, sourceType, sourceId }) => ({
       id: alertId(key), title, body, ...sound, foreground: true,
       actionTypeId: sourceType ? `dayloop-${sourceType}` : undefined,
-      extra: { dayloop: true, scheduledByDayLoop: true, notificationId, sourceType, sourceId }, schedule: { at: new Date(when), allowWhileIdle: true },
+      extra: { dayloop: true, owner, scheduledByDayLoop: true, notificationId, sourceType, sourceId }, schedule: { at: new Date(when), allowWhileIdle: true },
       isExactNotification: false,
     })),
+  });
   });
 }
 
 export async function scheduleHabitSnooze(habitId: string, at: number): Promise<void> {
   if (!nativeAlerts) throw new Error("Background snooze is available in the Android app.");
   if (await alertPermission() !== "granted") throw new Error("Enable DayLoop notifications before snoozing.");
+  const owner = currentOwner();
+  return nativeOperation(async () => {
   const sound = await soundSettings();
+  if (owner !== currentOwner()) return;
   await LocalNotifications.schedule({ notifications: [{
     id: alertId(`habit-snooze:${habitId}`), title: "Habit reminder", body: "Your DayLoop habit needs attention.",
     ...sound, foreground: true, actionTypeId: "dayloop-habit",
-    extra: { dayloop: true, sourceType: "habit", sourceId: habitId },
+    extra: { dayloop: true, owner, sourceType: "habit", sourceId: habitId },
     schedule: { at: new Date(at), allowWhileIdle: true }, isExactNotification: false,
   }] });
+  });
 }
 
 export type DeadlinePreferences = { before: number; after: number };

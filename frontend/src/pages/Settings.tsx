@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { LayoutTemplate, Palette, Play, Type } from "lucide-react";
 import { Card, CardHead, PageHead } from "../components/ui";
 import OfflineRecovery from "../components/OfflineRecovery";
@@ -55,6 +56,7 @@ export default function Settings(){
     <div className="settings-layout">
       <OfflineRecovery />
       <Card><CardHead title="About DayLoop" /><div className="settings-section"><ReleaseInfo about /></div></Card>
+      <Card><CardHead title="Administration" /><p className="mute sm">For authorized operators only. A separate admin key is required.</p><Link className="btn sm" to="/admin">Open admin workspace</Link></Card>
       <Card className="settings-main">
         <CardHead title="Appearance" />
         <div className="settings-section">

@@ -7,6 +7,7 @@ def apply_migrations() -> list[str]:
     migration_dir = Path(__file__).resolve().parents[2] / "migrations"
     applied: list[str] = []
     with get_connection() as connection:
+        connection.execute("SELECT pg_advisory_xact_lock(752031600)")
         connection.execute(
             "CREATE TABLE IF NOT EXISTS schema_migrations "
             "(version VARCHAR(120) PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())"

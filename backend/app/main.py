@@ -43,8 +43,13 @@ def create_app() -> FastAPI:
     def start_notification_worker() -> None:
         if get_settings()["app_env"] == "development":
             return
+        from app.db.migrate import apply_migrations
+        apply_migrations()
         from app.worker import run_worker
         threading.Thread(target=run_worker, daemon=True, name="dayloop-notifications").start()
+        from app.features.profile.deletion import configured, run_deletion_worker
+        if configured():
+            threading.Thread(target=run_deletion_worker, daemon=True, name="dayloop-account-deletions").start()
 
     # The web client sends the local development identity headers, which makes
     # browsers issue an OPTIONS preflight before every API request.  Without
@@ -61,7 +66,7 @@ def create_app() -> FastAPI:
         allow_origins=origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-DayLoop-Dev-User", "X-DayLoop-Dev-Email", "X-DayLoop-Dev-Name"],
+        allow_headers=["Authorization", "Content-Type", "X-DayLoop-Dev-User", "X-DayLoop-Dev-Email", "X-DayLoop-Dev-Name", "X-DayLoop-Admin-Key"],
         expose_headers=["Content-Type"],
     )
     application.add_middleware(GZipMiddleware, minimum_size=1024)

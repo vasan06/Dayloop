@@ -54,8 +54,8 @@ export function ChartLegend({ items, active, onToggle }: {
     </button>)}</div>;
 }
 
-export function ChartDetail({ title, children, clear }: { title: string; children: ReactNode; clear: () => void }) {
-  return <div className="plot-detail"><div role="status"><strong>{title}</strong>{children}</div><button type="button" onClick={clear} aria-label="Clear chart selection">Clear</button></div>;
+export function ChartDetail({ title, children, clear, floating = false }: { title: string; children: ReactNode; clear: () => void; floating?: boolean }) {
+  return <div className={floating ? "plot-detail plot-detail-floating" : "plot-detail"}><div role="status"><strong>{title}</strong>{children}</div><button type="button" onClick={clear} aria-label="Clear chart selection">Clear</button></div>;
 }
 
 export function changeText(values: number[], index: number, labels: string[], format = numberFormat) {
@@ -116,7 +116,7 @@ function TrendChart({ labels, series, height = 210, width = 620, format = number
 
   return <div className={spark ? "plot plot-spark" : "plot"}>
     {!spark && <ChartLegend items={series} active={focus} onToggle={state.toggle} />}
-    <div className={angledLabels ? "angled-chart-scroll" : undefined}><svg style={angledLabels ? { minWidth: width, width: "100%" } : undefined} className={spark ? "spark-plot" : "chart axis-chart"} viewBox={`0 0 ${width} ${height}`}
+    <div className={spark ? undefined : "chart-inspect-region"}><div className={angledLabels ? "angled-chart-scroll" : spark ? undefined : "chart-scroll-region"}><svg style={angledLabels ? { minWidth: width, width: "100%" } : undefined} className={spark ? "spark-plot" : "chart axis-chart"} viewBox={`0 0 ${width} ${height}`}
       width={spark ? width : undefined} height={spark ? height : undefined}
       role="slider" tabIndex={0} aria-label={`${names.join(" and ")} by ${xLabel}. Use left and right arrows to explore.`}
       aria-valuemin={1} aria-valuemax={labels.length} aria-valuenow={(selected ?? 0) + 1}
@@ -145,11 +145,12 @@ function TrendChart({ labels, series, height = 210, width = 620, format = number
         </>}
       </g>)}
     </svg></div>
-    {selected !== null && <ChartDetail title={labels[selected]} clear={state.clear}>
+    {selected !== null && <ChartDetail floating={!spark} title={labels[selected]} clear={state.clear}>
       {show.map(item => <p key={item.name}><b>{item.name} · {format(item.values[selected])}</b>
         {compare && <span>{changeText(item.values, selected, labels, format)}</span>}{item.details?.[selected] && <span>{item.details[selected]}</span>}</p>)}
       {details?.[selected] && <p>{details[selected]}</p>}
     </ChartDetail>}
+    </div>
   </div>;
 }
 

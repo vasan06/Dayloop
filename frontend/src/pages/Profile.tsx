@@ -6,6 +6,8 @@ import { useProfile, useSaveProfile } from "../hooks/data";
 import { ReplayTour } from "../app/AuthGate";
 import { firebaseAuth } from "../lib/firebase";
 import { toast } from "../lib/toast";
+import AccountSwitcher from "../components/AccountSwitcher";
+import AccountDeletion from "../components/AccountDeletion";
 
 const ROLES: [string, string][] = [["school_student", "School student"], ["student", "College / university student"], ["working", "Working professional"], ["freelancer", "Freelancer"], ["entrepreneur", "Entrepreneur"], ["organization", "Organization"], ["educator", "Educator"], ["other", "Other"]];
 
@@ -61,6 +63,8 @@ export default function Profile() {
           <button className="btn ghost" style={{ marginTop: 8 }} onClick={replayTour}>Replay product tour</button>
           {!firebaseAuth && <p className="mute sm">Password reset is managed by your current authentication provider.</p>}
         </Card>
+        <AccountSwitcher />
+        <AccountDeletion />
       </div>}
     </>
   );
