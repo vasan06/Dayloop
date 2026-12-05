@@ -6,7 +6,13 @@
       "version": "1.3.0",
       "status": "In development",
       "changes": [
-        "Update availability is anchored to the DayLoop logo, without covering header controls."
+        "Update availability is anchored to the DayLoop logo, without covering header controls.",
+        "Consolidated streak history, aligned habit heatmaps, persistent card/list views and responsive charts.",
+        "Resolved source reminders are filtered while future recurring habit reminders are preserved.",
+        "Shared project note editor, expanded tracker creation, chronological calendar agenda and clearer task deadlines.",
+        "Six additional paired light/dark presets, searchable cover catalog and account-switch shortcut.",
+        "Improved workspace swipes, reduced-motion tour logo, native system bar handling and deferred appearance picker.",
+        "Account deletion retains identity confirmation and attempts each device cleanup step; production configuration and phone validation required."
       ]
     },
     {
