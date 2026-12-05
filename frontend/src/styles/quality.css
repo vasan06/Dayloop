@@ -1646,3 +1646,5 @@ button:disabled { cursor: not-allowed; }
 :root[data-preset="sandstone"]{--bg:#f6f1e4;--card:#fffdf6;--ink:#393022;--mute:#75694f;--line:#e9dfc9;--acc:#89611a;--acc-soft:#f2e4be;--acc-ink:#fff;--track:color-mix(in srgb,var(--ink) 9%,transparent)}
 :root[data-preset="sandstone"][data-theme="dark"]{--bg:#211b10;--card:#2f2618;--ink:#faf0d8;--mute:#c4b28e;--line:#4c4029;--acc:#e8c378;--acc-soft:#54431f;--acc-ink:#29200e;--track:color-mix(in srgb,var(--ink) 9%,transparent)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"])[data-preset="sandstone"]{--bg:#211b10;--card:#2f2618;--ink:#faf0d8;--mute:#c4b28e;--line:#4c4029;--acc:#e8c378;--acc-soft:#54431f;--acc-ink:#29200e;--track:color-mix(in srgb,var(--ink) 9%,transparent)}}
+
+.project-note-row{display:flex;align-items:center;gap:8px;min-width:0}.project-note-row>.li{flex:1;min-width:0}.project-note-row>.btn{flex-shrink:0}

@@ -16,11 +16,13 @@ import {
   Empty,
   ErrorBox,
   FormModal,
+  Modal,
   Progress,
   Skeleton,
   confetti,
   type FieldDef,
 } from "../components/ui";
+import { Editor } from "./Notes";
 import { Gauge } from "../components/charts";
 import {
   useCreateNote,
@@ -62,6 +64,7 @@ export default function ProjectDetail() {
   const deleteTask = useDeleteTask();
   const createNote = useCreateNote();
 
+  const [noteEditor, setNoteEditor] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
@@ -175,7 +178,7 @@ export default function ProjectDetail() {
     createNote.mutate(
       { title: `${project.name} - Project Notes`, project_id: project.id },
       {
-        onSuccess: (result) => navigate("/notes?open=" + encodeURIComponent(result.item.id)),
+        onSuccess: (result) => setNoteEditor(result.item.id),
       }
     );
   };
@@ -411,8 +414,8 @@ export default function ProjectDetail() {
             ) : (
               <div className="list">
                 {linkedNotes.map((note) => (
+                  <div className="project-note-row" key={note.id}>
                   <Link
-                    key={note.id}
                     to={"/notes?open=" + encodeURIComponent(note.id)}
                     className="li"
                     style={{ textDecoration: "none" }}
@@ -423,6 +426,8 @@ export default function ProjectDetail() {
                       <div className="sm mute">Updated {shortDate(note.updated_at)}</div>
                     </div>
                   </Link>
+                  <button className="btn sm ghost" onClick={() => setNoteEditor(note.id)} aria-label={"Edit note " + note.title}><Edit3 className="ic" />Edit</button>
+                  </div>
                 ))}
               </div>
             )}
@@ -463,6 +468,7 @@ export default function ProjectDetail() {
         </div>
       </div>
 
+      {noteEditor && <Modal title="Project note" onClose={() => setNoteEditor(null)}><Editor key={noteEditor} id={noteEditor} embedded /></Modal>}
       {/* Edit Project Modal */}
       {isEditing && (
         <FormModal
