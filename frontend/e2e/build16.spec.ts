@@ -12,27 +12,20 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("startup shares profile query and admin remains a separate key-gated workspace", async ({ page }) => {
-  let profileRequests = 0;
-  await page.route("**/api/v1/profile", (route) => {
-    profileRequests++;
-    return route.fulfill({ json: { item: profile } });
-  });
-  await page.route("**/api/v1/admin/**", (route) => {
-    expect(route.request().headers()["x-dayloop-admin-key"]).toBe("wrong-key");
-    return route.fulfill({ status: 403, json: { detail: "Admin access denied" } });
-  });
+test("startup shares profile query and nonowners cannot see or open admin", async ({ page }) => {
+  let profileRequests=0;
+  await page.route("**/api/v1/profile", route=>{profileRequests++;return route.fulfill({json:{item:profile}});});
+  await page.route("**/api/v1/admin/**",route=>route.fulfill({status:403,json:{detail:"Admin access denied"}}));
   await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open admin workspace" })).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Settings",exact:true})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Open admin workspace"})).toHaveCount(0);
   expect(profileRequests).toBe(1);
-  await page.getByRole("link", { name: "Open admin workspace" }).click();
-  await expect(page.getByRole("heading", { name: "Admin workspace" })).toBeVisible();
-  await page.getByLabel("Admin key").fill("wrong-key");
-  await page.getByRole("button", { name: "Open admin" }).click();
+  await page.goto("/admin");
   await expect(page.getByText("Admin access denied")).toBeVisible();
-  await page.getByRole("link", { name: "Back to DayLoop" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByLabel("Admin key")).toHaveCount(0);
+  await expect(page.getByRole("navigation",{name:"Admin navigation"})).toHaveCount(0);
+  await page.getByRole("link",{name:"Back to DayLoop"}).click();
+  await expect(page).toHaveURL(/settings$/);
 });
 
 test("combined chart shows every day and mobile selection stays below the chart", async ({ page }) => {

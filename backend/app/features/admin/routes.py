@@ -1,7 +1,6 @@
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from uuid import UUID
 import json
-import secrets
 import re
 import time
 from firebase_admin import auth
@@ -14,17 +13,13 @@ from app.features.admin.owner import require_owner
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_owner)])
 
 
-def require_admin(x_dayloop_admin_key: str | None = Header(default=None)) -> None:
-    expected = get_settings().get("admin_key", "")
-    if not expected:
-        raise HTTPException(status_code=503, detail="Admin access is not configured.")
-    if not x_dayloop_admin_key or not secrets.compare_digest(x_dayloop_admin_key, expected):
-        raise HTTPException(status_code=401, detail="Invalid admin key.")
+@router.get("/access")
+def access() -> dict:
+    return {"allowed": True}
 
 
 @router.get("/overview")
-def overview(_: None = Header(default=None, alias="X-Ignored"), x_dayloop_admin_key: str | None = Header(default=None)) -> dict:
-    require_admin(x_dayloop_admin_key)
+def overview() -> dict:
     counts = fetch_one(
         "SELECT "
         "(SELECT COUNT(*) FROM users) AS users,"
@@ -48,12 +43,10 @@ def overview(_: None = Header(default=None, alias="X-Ignored"), x_dayloop_admin_
 
 @router.get("/users")
 def users(
-    x_dayloop_admin_key: str | None = Header(default=None),
     page: int = Query(1, ge=1),
     limit: int = Query(50, ge=1, le=100),
     search: str = Query("", max_length=200),
 ) -> dict:
-    require_admin(x_dayloop_admin_key)
     term = "%" + search.strip() + "%"
     where = " WHERE (COALESCE(u.display_name,'') ILIKE %s OR COALESCE(u.username,'') ILIKE %s OR COALESCE(u.email,'') ILIKE %s)"
     params = (term, term, term)
@@ -80,8 +73,7 @@ def users(
 
 
 @router.patch("/users/{user_id}")
-def update_user(user_id: UUID, payload: dict, x_dayloop_admin_key: str | None = Header(default=None)) -> dict:
-    require_admin(x_dayloop_admin_key)
+def update_user(user_id: UUID, payload: dict) -> dict:
     allowed_roles = {"school_student","student","working","freelancer","entrepreneur","organization","educator","other"}
     updates = []
     params = []
@@ -122,8 +114,7 @@ def update_user(user_id: UUID, payload: dict, x_dayloop_admin_key: str | None = 
 
 
 @router.post("/users", status_code=201)
-def create_user(payload: dict, x_dayloop_admin_key: str | None = Header(default=None)) -> dict:
-    require_admin(x_dayloop_admin_key)
+def create_user(payload: dict) -> dict:
     email = payload.get("email")
     name = payload.get("display_name")
     role = payload.get("role", "other")
@@ -167,9 +158,7 @@ def remove_user(
     user_id: UUID,
     payload: dict,
     owner: dict = Depends(require_owner),
-    x_dayloop_admin_key: str | None = Header(default=None),
 ) -> dict:
-    require_admin(x_dayloop_admin_key)
     if str(owner["id"]) == str(user_id):
         raise HTTPException(403, "The administrator account is protected.")
     if not 0 <= time.time()-float(owner.get("auth_time",0)) <= 300:
@@ -191,8 +180,7 @@ def remove_user(
 
 
 @router.get("/feedback")
-def feedback(x_dayloop_admin_key: str | None = Header(default=None)) -> dict:
-    require_admin(x_dayloop_admin_key)
+def feedback() -> dict:
     return {"items": fetch_all(
         "SELECT f.id,f.message,f.page,f.created_at FROM user_feedback f "
         "ORDER BY f.created_at DESC LIMIT 250"
@@ -200,8 +188,7 @@ def feedback(x_dayloop_admin_key: str | None = Header(default=None)) -> dict:
 
 
 @router.delete("/feedback/{feedback_id}", status_code=204)
-def delete_feedback(feedback_id: str, x_dayloop_admin_key: str | None = Header(default=None)):
-    require_admin(x_dayloop_admin_key)
+def delete_feedback(feedback_id: str):
     fetch_one("DELETE FROM user_feedback WHERE id=%s RETURNING id", (feedback_id,))
     fetch_one(
         "INSERT INTO admin_audit_log(action,target_type,target_id) VALUES ('delete','feedback',%s) RETURNING id",
@@ -211,6 +198,5 @@ def delete_feedback(feedback_id: str, x_dayloop_admin_key: str | None = Header(d
 
 
 @router.get("/audit")
-def audit(x_dayloop_admin_key: str | None = Header(default=None)) -> dict:
-    require_admin(x_dayloop_admin_key)
+def audit() -> dict:
     return {"items": fetch_all("SELECT * FROM admin_audit_log ORDER BY created_at DESC LIMIT 250")}

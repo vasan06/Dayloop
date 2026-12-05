@@ -4,7 +4,7 @@ import { useEffect as useNotificationEffect } from "react";
 import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../lib/api";
-import { Flame, Plus, Trash2, List, LayoutGrid, Grid3X3 } from "lucide-react";
+import { Flame, Plus, Trash2, List, LayoutGrid, Grid3X3, CheckCircle2, Circle, CalendarClock, Target } from "lucide-react";
 import { Card, CardHead, ConfirmModal, Empty, ErrorBox, FormModal, PageHead, Progress, Skeleton, confetti, type FieldDef } from "../components/ui";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import { HabitProgressChart, Heatmap } from "../components/charts";
@@ -172,16 +172,9 @@ export default function Habits() {
       ((r.type === "monthly_once" || r.type === "monthly_twice") && Array.isArray(r.days) && r.days.some(d => Math.min(Number(d), last) === now.getDate()));
     return today ? 0 : 1;
   };
-  const outcomeOrder = (h: Habit) => {
-    if (h.today_status === "failed" || h.today_status === "missed") return 2;
-    if (h.today_status === "skipped") return 1;
-    if (h.today_status === "completed" || h.completed_today) return 3;
-    return 0;
-  };
   const list = [...resolved].sort((a, b) =>
-    outcomeOrder(a) - outcomeOrder(b) ||
     reminderOrder(a) - reminderOrder(b) ||
-    String(a.reminder_config?.time ?? "99:99").localeCompare(String(b.reminder_config?.time ?? "99:99")));
+    String(a.reminder_config?.time ?? "99:99").localeCompare(String(b.reminder_config?.time ?? "99:99")) || a.id.localeCompare(b.id));
   const done = list.filter((h) => h.completed_today).length;
 
   return (
@@ -190,14 +183,14 @@ export default function Habits() {
       {list.length>0&&<div className="collection-views" role="group" aria-label="Habit view">{([["list",List],["grid",LayoutGrid],["matrix",Grid3X3]] as const).map(([mode,Icon])=><button key={mode} aria-pressed={view===mode} onClick={()=>changeView(mode)}><Icon size={16}/>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</div>}
       {habits.isLoading ? <Card><Skeleton rows={4} /></Card> : habits.isError ? <ErrorBox error={habits.error} retry={() => void habits.refetch()} /> : list.length === 0 ? <Card><Empty title="No habits yet" hint="Pick one small habit and check in daily to build a streak." action={<button className="btn pri sm" onClick={showNew}>Create habit</button>} /></Card> : (
         <div className={"pc habit-grid habit-view-"+view}>{list.map((h, i) => (
-          <Card key={h.id} i={i} className={`habit-card priority-surface ${h.completed_today?"priority-done":reminderOrder(h)===0?"priority-high":"priority-normal"} ${highlightedHabit===h.id?"notification-highlight":""}`} data-habit-status={h.today_status ?? (h.completed_today ? "completed" : "pending")} tone={h.completed_today ? "mint" : h.today_status === "failed" || h.today_status === "missed" ? "blush" : undefined}><span id={"habit-" + h.id} aria-hidden="true" />
-            <div className="row sb"><button type="button" className="habit-name" onClick={() => setEditing(h)} aria-label={`Edit ${h.name}`}><h3>{h.name}</h3></button><div className="row"><span className="pill md"><Flame className="ic" style={{ width: 12, height: 12 }} />{h.current_streak}d</span><button className="iconbtn" aria-label={`Archive ${h.name}`} onClick={() => setDeleting(h)}><Trash2 className="ic" style={{ width: 14, height: 14 }} /></button></div></div>
+          <Card key={h.id} i={i} className={`habit-card priority-surface ${h.completed_today?"priority-done":reminderOrder(h)===0?"priority-high":"priority-normal"} ${highlightedHabit===h.id?"notification-highlight":""}`} data-habit-status={h.today_status ?? (h.completed_today ? "completed" : "pending")} data-habit-id={h.id}><span id={"habit-" + h.id} aria-hidden="true" />
+            <div className="row sb habit-identity"><button type="button" className="habit-name" onClick={() => setEditing(h)} aria-label={`Edit ${h.name}`}>{view==="matrix"&&<span className="matrix-habit-icon"><Target size={23}/></span>}<h3>{h.name}</h3></button><div className="row"><span className="pill md"><Flame className="ic" style={{ width: 12, height: 12 }} />{h.current_streak}d</span><button className="iconbtn" aria-label={`Archive ${h.name}`} onClick={() => setDeleting(h)}><Trash2 className="ic" style={{ width: 14, height: 14 }} /></button></div></div>
             <p className="mute sm" style={{ margin: "4px 0 12px" }}>{h.description || (h.schedule_type === "daily" ? "Every day" : "Scheduled days")}</p>
-            {h.today_status && <p className="habit-outcome" role="status">{h.today_status === "completed" ? "Completed today" : h.today_status === "skipped" ? "Skipped today" : h.today_status === "failed" ? "Target not reached" : "Declined today"}</p>}
+            <div className="habit-status-line"><span className="habit-outcome" role="status">{h.completed_today||h.today_status==="completed"?<CheckCircle2 size={15}/>:<Circle size={15}/>}<span>{h.completed_today||h.today_status==="completed"?"Completed today":h.today_status==="skipped"?"Skipped today":h.today_status==="failed"?"Target not reached":h.today_status==="missed"?"Declined today":"Pending today"}</span></span>{reminderOrder(h)===0&&<span className="habit-reminder-mark"><CalendarClock size={13}/>Due today</span>}</div>
             <div className="habit-detail-progress"><Progress value={h.consistency_30d} label={h.name + " consistency"} detail={`${Math.round(h.consistency_30d * h.scheduled_days_30d / 100)} of ${h.scheduled_days_30d} eligible days completed in the last 30 days. Skipped days are excluded.`} />
             <div className="row sb sm mute" style={{ margin: "8px 0 12px" }}><span>30-day consistency</span><b className="num">{h.consistency_30d}%</b></div></div>
-            <div className="row wrap">
-              <button className={`btn sm ${h.completed_today ? "" : "pri"}`} disabled={check.isPending} onClick={() => {check.reset();setLogging(h);}}>Input</button>
+            <div className="row wrap habit-actions">
+              <button className="btn sm pri" disabled={check.isPending} onClick={() => {check.reset();setLogging(h);}}>Input</button>
               <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setDeclining(h);}}>Decline</button>
               <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setSkipping(h);}}>Skip</button>
             </div>

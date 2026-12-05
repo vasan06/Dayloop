@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { apiRequest } from "../lib/api";
 import { Link } from "react-router-dom";
-import { LayoutTemplate, Palette, Play, Type } from "lucide-react";
+import { LayoutTemplate, Palette, Play, Type, LayoutDashboard, CheckSquare, Repeat, Wallet, Bell, Search } from "lucide-react";
 import { Card, CardHead, PageHead } from "../components/ui";
 import OfflineRecovery from "../components/OfflineRecovery";
 import { alertPermission, deadlinePreferences, setDeadlinePreferences, notificationSound, requestAlertPermission, setNotificationSound, showAlert, type NotificationSound } from "../lib/notifications";
@@ -32,6 +34,7 @@ const stored = <T extends string>(k:string,f:T):T=>{try{return(localStorage.getI
 
 export default function Settings(){
   const theme=useTheme();
+  const adminAccess=useQuery({queryKey:["admin-access"],queryFn:()=>apiRequest<{allowed:boolean}>("/admin/access"),retry:false,staleTime:0,refetchOnMount:"always"});
   const [preset,setPreset]=useState<Preset>(()=>{const saved=stored<string>("dayloop:appearance-preset","default");return PRESETS.some(item=>item.id===saved)?saved as Preset:"default";});
   const [density,setDensity]=useState<Density>(()=>stored("dayloop:density","comfortable"));
   const [motion,setMotion]=useState<Motion>(()=>stored("dayloop:motion","full"));
@@ -63,7 +66,7 @@ export default function Settings(){
     <div className="settings-layout">
       <OfflineRecovery />
       <Card><CardHead title="About DayLoop" /><div className="settings-section"><ReleaseInfo about /></div></Card>
-      <Card><CardHead title="Administration" /><p className="mute sm">Only the verified owner account can open the administration workspace. A separate admin key is required.</p><Link className="btn sm" to="/admin">Open admin workspace</Link></Card>
+      {adminAccess.data?.allowed===true&&!adminAccess.isError&&<Card><CardHead title="Administration" /><p className="mute sm">Manage DayLoop using your verified owner account.</p><Link className="btn sm" to="/admin">Open admin workspace</Link></Card>}
       <Card className="settings-main">
         <CardHead title="Appearance" />
         <div className="settings-section">
@@ -72,7 +75,7 @@ export default function Settings(){
         </div>
         <div className="settings-section">
           <div className="settings-label"><Type className="ic"/><span><b>Workspace presets</b><small>Preset changes apply immediately and preserve the selected light/dark mode.</small></span></div>
-          <div className="preset-grid">{PRESETS.map((item)=><button key={item.id} className={preset===item.id?"preset active":"preset"} onClick={()=>setPreset(item.id)}><i className={"preset-swatch "+item.id}/><span><b>{item.name}</b><small>{item.hint}</small></span><span className="preset-mini"><i/><i/><i/></span></button>)}</div>
+          <div className="preset-grid preset-matrix" role="group" aria-label="Theme presets">{PRESETS.map((item)=><button key={item.id} className={preset===item.id?"preset active":"preset"} aria-pressed={preset===item.id} onClick={()=>setPreset(item.id)}><i className={"preset-swatch "+item.id}/><span><b>{item.name}</b><small>{item.hint}</small></span><span className="preset-mini"><i/><i/><i/></span></button>)}</div>
         </div>
       </Card>
 
@@ -101,9 +104,10 @@ export default function Settings(){
 
       <Card className="settings-preview-card">
         <CardHead mono="LIVE PREVIEW" title="Workspace sample" />
-        <div className="settings-live-preview">
-          <aside><i/><i/><i/><i/></aside>
-          <section><div className="preview-title"/><div className="preview-cards"><i/><i/><i/></div><div className="preview-row"/><div className="preview-row short"/></section>
+        <div className="settings-live-preview phone-preview" aria-label="Mobile workspace preview">
+          <div className="preview-phone-header"><strong>dayloop</strong><span><Search size={15}/><Bell size={15}/></span></div>
+          <section className="preview-phone-content"><small>YOUR WORKSPACE</small><h3>Good morning</h3><div className="preview-phone-metrics"><div><small>Tasks</small><b>04</b></div><div><small>Habits</small><b>03</b></div></div><div className="preview-phone-task"><CheckSquare size={17}/><span><b>Plan your day</b><small>Today</small></span><i/></div><div className="preview-phone-task"><Repeat size={17}/><span><b>Daily routine</b><small>2 of 3 done</small></span><i/></div></section>
+          <nav className="preview-phone-dock" aria-label="Preview navigation">{[LayoutDashboard,CheckSquare,Repeat,Wallet].map((Icon,i)=><span key={i}><Icon size={19}/></span>)}</nav>
         </div>
       </Card>
     </div>

@@ -1,7 +1,8 @@
+import PriorityMark from "../components/PriorityMark";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Edit2, Plus, Search, Trash2, List, LayoutGrid, Grid3X3 } from "lucide-react";
+import { Edit2, Plus, Search, Trash2, List, LayoutGrid, Grid3X3, CalendarClock, ListTodo } from "lucide-react";
 import { Card, ConfirmModal, Empty, ErrorBox, FormModal, PageHead, Check22, Skeleton, confetti, type FieldDef } from "../components/ui";
 import { useCreateTask, useDeleteTask, useProjects, useTasks, useUpdateTask } from "../hooks/data";
 import { useNewParam } from "../hooks/useNewParam";
@@ -10,7 +11,6 @@ import { isoDate, priorityLabel, shortDate, statusLabel } from "../lib/format";
 import type { Task, TaskPriority, TaskStatus } from "../lib/types";
 
 type Tab = "open" | "today" | "overdue" | "done" | "all";
-const PRI_CLASS: Record<TaskPriority, string> = { urgent: "hi", high: "hi", normal: "md", low: "lo" };
 const toInput = (iso: string | null) => (iso ? isoDate(new Date(iso)) : "");
 const toIso = (date: string, time = "18:00") => (date ? new Date(`${date}T${time || "18:00"}:00`).toISOString() : null);
 
@@ -65,12 +65,12 @@ export default function Tasks() {
         <div className="collection-views" role="group" aria-label="Task view">{([["list",List],["grid",LayoutGrid],["matrix",Grid3X3]] as const).map(([mode,Icon])=><button key={mode} type="button" aria-pressed={view===mode} onClick={()=>setView(mode)}><Icon size={16}/>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</div>
         {tasks.isLoading ? <Skeleton rows={5} /> : tasks.isError ? <ErrorBox error={tasks.error} retry={() => void tasks.refetch()} /> : shown.length === 0 ? (
           <Empty title={all.length ? "Nothing here" : "No tasks yet"} hint={all.length ? "Try another filter." : "Capture your first task — it takes two seconds."} />
-        ) : <div className={"task-collection collection-"+view}>{shown.map((t) => (
-          <div key={t.id} className={`li task-list-row priority-surface priority-${t.priority} ${isOverdue(t)?"deadline-overdue":""} ${t.status === "completed" ? "done" : ""}`}>
+        ) : <div className={"task-collection collection-"+view}>{view==="list"&&<div className="task-collection-head" aria-hidden="true"><span/><span>Task</span><span>Priority / deadline</span><span>Actions</span></div>}{shown.map((t) => (
+          <div key={t.id} data-task-id={t.id} className={`li task-list-row priority-surface priority-${t.priority} ${isOverdue(t)?"deadline-overdue":""} ${t.status === "completed" ? "done" : ""}`}>
             <Check22 on={t.status === "completed"} label={`Toggle ${t.title}`} onClick={() => { const completing=t.status !== "completed"; update.mutate({ id: t.id, status: completing ? "completed" : "not_started" }, { onSuccess: () => { if (completing) confetti(); } }); }} />
-            <Link to={`/tasks/${t.id}`} className="t lnk task-list-title" style={{ textDecoration: "none", color: "inherit", padding: 0 }}><b>{t.title}</b>{projectName(t.project_id) && <span className="mute sm">{projectName(t.project_id)}</span>}</Link>
-            <div className="task-list-meta"><span className={`pill task-priority task-priority-${t.priority} ${PRI_CLASS[t.priority]}`}>{priorityLabel[t.priority]}</span>
-            {t.due_at && <span className={`pill task-due ${isOverdue(t) ? "is-overdue" : ""}`}>{isOverdue(t) ? "Overdue - " : ""}{shortDate(t.due_at)}</span>}</div>
+            <Link to={`/tasks/${t.id}`} className="t lnk task-list-title" style={{ textDecoration: "none", color: "inherit", padding: 0 }}>{view==="matrix"&&<span className="matrix-task-icon"><ListTodo size={23}/></span>}<b>{t.title}</b>{projectName(t.project_id) && <span className="mute sm">{projectName(t.project_id)}</span>}</Link>
+            <div className="task-list-meta"><PriorityMark priority={t.priority}/>
+            {t.due_at && <span className={`pill task-due ${isOverdue(t) ? "is-overdue" : ""}`}><CalendarClock size={13}/>{isOverdue(t) ? "Overdue · " : ""}{shortDate(t.due_at)}</span>}</div>
             <div className="task-list-actions"><button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Edit ${t.title}`} onClick={() => setEditing(t)}><Edit2 className="ic" style={{ width: 14, height: 14 }} /></button>
             <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Delete ${t.title}`} onClick={() => setDeleting(t)}><Trash2 className="ic" style={{ width: 15, height: 15 }} /></button></div>
           </div>

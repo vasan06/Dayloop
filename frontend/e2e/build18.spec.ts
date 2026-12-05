@@ -87,6 +87,8 @@ test("admin members expose names and guarded CRUD on a small screen",async({page
   ];
   await page.route("**/api/v1/admin/**",async route=>{
     const url=new URL(route.request().url()),method=route.request().method();
+    expect(route.request().headers()["x-dayloop-admin-key"]).toBeUndefined();
+    if(url.pathname.endsWith("/access"))return route.fulfill({json:{allowed:true}});
     if(url.pathname.endsWith("/overview"))return route.fulfill({json:{counts:{users:users.length,active_sessions:1},user_creations:[],task_creations:[]}});
     if(url.pathname.endsWith("/users")&&method==="POST"){users.push({...users[1],...route.request().postDataJSON(),id:"new-user"});return route.fulfill({json:{item:users[2]}});}
     if(url.pathname.endsWith("/users"))return route.fulfill({json:{items:users,total:users.length,page:1,limit:50}});
@@ -99,9 +101,8 @@ test("admin members expose names and guarded CRUD on a small screen",async({page
   });
   await page.goto("/settings");
   await page.getByRole("link",{name:"Open admin workspace"}).click();
-  await page.getByRole("heading",{name:"Admin workspace"}).waitFor();
-  await page.getByLabel("Admin key").fill("synthetic");
-  await page.getByRole("button",{name:"Open admin"}).click();
+  await expect(page.getByRole("navigation",{name:"Admin navigation"})).toBeVisible();
+  await expect(page.getByLabel("Admin key")).toHaveCount(0);
   await page.getByRole("button",{name:"users",exact:true}).click();
   const owner=page.locator(".user-activity-card").filter({hasText:"Review Owner"});
   const member=page.locator(".user-activity-card").filter({hasText:"Review Member"});
