@@ -47,3 +47,19 @@
  .main>.bar>.kbar{flex:0 0 36px}
  .main>.bar>.iconbtn,.main>.bar>div>.iconbtn{flex-shrink:0}
 }
+
+/* Update indicator belongs to the existing brand, not a floating header overlay. */
+.release-logo-anchor{position:relative;display:inline-flex;align-items:center;flex:none}
+.release-link-anchor{display:inline-flex;align-items:center;min-width:0}
+.release-logo-anchor .release-trigger-logo{position:relative;min-width:44px;min-height:44px}
+.release-update-dot{position:absolute;top:5px;right:5px;width:9px;height:9px;border-radius:50%;background:var(--acc);border:2px solid var(--card);pointer-events:none}
+.logo-update-popover{position:absolute;top:calc(100% + 8px);left:0;width:min(290px,calc(100vw - 32px));max-height:calc(100dvh - 120px);overflow:auto;z-index:80;display:grid;gap:12px;padding:16px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 16px #0002;white-space:normal}
+.logo-update-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.logo-update-heading button{width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink);border-radius:8px;cursor:pointer}
+.logo-update-versions{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--mute)}
+.logo-update-versions b{display:block;color:var(--ink);font-size:15px;margin-top:4px}
+.logo-update-notes{margin:0;line-height:1.5;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:13px}
+.logo-update-popover progress{width:100%;accent-color:var(--acc)}
+.logo-update-popover [role="alert"]{font-size:12px;margin:0;overflow-wrap:anywhere}
+.logo-update-action{width:100%;min-height:44px;justify-content:center}
+.logo-update-popover button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}

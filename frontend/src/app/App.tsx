@@ -110,7 +110,7 @@ export default function App() {
   if (location.pathname.startsWith("/admin")) return <Suspense fallback={<div className="boot">Opening admin…</div>}><Admin /></Suspense>;
   return (
     <>
-    <AndroidUpdate />
+    <AndroidUpdate>
     <AuthGate>
       {(signOut, identity, profile) => (
         <WorkspaceSession key={identity} profile={profile}>
@@ -138,6 +138,7 @@ export default function App() {
         </WorkspaceSession>
       )}
     </AuthGate>
+    </AndroidUpdate>
     </>
   );
 }

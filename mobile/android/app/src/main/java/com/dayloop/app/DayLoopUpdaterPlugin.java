@@ -103,6 +103,8 @@ public class DayLoopUpdaterPlugin extends Plugin {
                     out.getFD().sync();
                 }
                 if (total>=0 && total!=received) throw new IOException("Incomplete download.");
+                JSObject verifying=new JSObject(); verifying.put("phase","verifying"); verifying.put("received",received); verifying.put("total",total);
+                notifyListeners("progress",verifying);
                 verify(file,hash,code);
                 call.resolve();
             } catch (Exception e) {

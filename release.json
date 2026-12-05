@@ -1,7 +1,14 @@
 {
-  "version": "1.2.0",
-  "build": 16,
+  "version": "1.3.0",
+  "build": 17,
   "releases": [
+    {
+      "version": "1.3.0",
+      "status": "In development",
+      "changes": [
+        "Update availability is anchored to the DayLoop logo, without covering header controls."
+      ]
+    },
     {
       "version": "1.2.0",
       "status": "In development",
@@ -58,5 +65,5 @@
       ]
     }
   ],
-  "androidVersionCode": 31
+  "androidVersionCode": 32
 }

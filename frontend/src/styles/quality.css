@@ -1544,3 +1544,11 @@ button:disabled { cursor: not-allowed; }
 .account-switch-row small,.account-switch-row b{display:block;overflow-wrap:anywhere}
 .account-switch-row small{color:var(--mute);font-size:12px}
 .account-switch-target{display:flex;align-items:center;gap:10px;text-align:left;flex:1;min-width:0;border:0;background:transparent;color:inherit;cursor:pointer}
+
+@media(max-width:640px){
+ .main>.bar{gap:8px}
+ .main>.bar>.iconbtn,.main>.bar>div>.iconbtn,.main>.bar>.kbar{width:44px;min-width:44px;min-height:44px}
+ .main>.bar>.kbar{flex-basis:44px}
+ .mobile-header-brand .release-trigger-logo{min-width:44px}
+}
+@media(max-width:360px){.main>.bar{gap:4px}}
