@@ -1,3 +1,4 @@
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -160,6 +161,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   useEffect(() => {
     if (theme === "system") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
+    if (Capacitor.getPlatform() === "android") void SystemBars.setStyle({style:theme === "dark" ? SystemBarsStyle.Dark : theme === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Default}).catch(()=>{});
   }, [theme]);
   useEffect(() => { safeSet("dl-rail", collapsed ? "1" : "0"); }, [collapsed]);
   useEffect(() => {
