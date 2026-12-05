@@ -8,6 +8,8 @@ import "./styles/dashboard-polish.css";
 
 try {
   const root = document.documentElement;
+  const theme = localStorage.getItem("dl-theme");
+  if (theme === "light" || theme === "dark") root.dataset.theme = theme;
   const preset = localStorage.getItem("dayloop:appearance-preset");
   if (preset && preset !== "default") root.dataset.preset = preset;
   root.dataset.density = localStorage.getItem("dayloop:density") || "comfortable";
