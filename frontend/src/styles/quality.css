@@ -1608,3 +1608,9 @@ button:disabled { cursor: not-allowed; }
 .habit-view-list{grid-template-columns:minmax(0,1fr)!important}
 .habit-view-list .habit-card{padding:12px 16px}
 .habit-view-list .habit-card>p.mute{margin-bottom:6px!important}
+
+.task-list-meta .task-priority{border:1px solid var(--line);font-weight:600}
+.task-list-meta .task-priority-high,.task-list-meta .task-priority-urgent{color:var(--rose);background:color-mix(in srgb,var(--rose) 12%,var(--card));border-color:color-mix(in srgb,var(--rose) 45%,var(--line))}
+.task-list-meta .task-priority-low{color:var(--mute);background:var(--bg)}
+.task-list-meta .task-due{background:transparent;color:var(--mute);border:1px solid var(--line)}
+.task-list-meta .task-due.is-overdue{color:var(--rose);border-color:var(--rose);font-weight:600}
