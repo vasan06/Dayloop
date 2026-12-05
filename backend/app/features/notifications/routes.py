@@ -13,6 +13,22 @@ from app.services.streaks import local_today, timezone_for_stored_value
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
+# A reminder's original source is authoritative; never return resolved work
+# just because an old inbox row or a pending job still exists.
+def unresolved_source(table: str, timestamp: str) -> str:
+    return (
+        f" AND ({table}.source_type IS DISTINCT FROM 'task' OR {table}.source_id IS NULL OR EXISTS ("
+        f"SELECT 1 FROM tasks t WHERE t.id={table}.source_id AND t.user_id={table}.user_id "
+        "AND t.deleted_at IS NULL AND t.status NOT IN ('completed','cancelled'))) "
+        f"AND ({table}.source_type IS DISTINCT FROM 'event' OR {table}.source_id IS NULL OR EXISTS ("
+        f"SELECT 1 FROM calendar_events e WHERE e.id={table}.source_id AND e.user_id={table}.user_id AND e.completed_at IS NULL)) "
+        f"AND ({table}.source_type IS DISTINCT FROM 'habit' OR {table}.source_id IS NULL OR EXISTS ("
+        f"SELECT 1 FROM habits h WHERE h.id={table}.source_id AND h.user_id={table}.user_id AND h.archived_at IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM habit_entries he WHERE he.habit_id=h.id AND he.entry_date="
+        f"({timestamp} AT TIME ZONE COALESCE((SELECT name FROM pg_timezone_names WHERE name=h.timezone),'Asia/Kolkata'))::date))) "
+    )
+
+
 
 @router.post("/{notification_id}/action")
 def act_on_notification(notification_id: UUID, payload: dict, user: dict = Depends(get_current_user)) -> dict:
@@ -75,7 +91,7 @@ def notification_center(user: dict = Depends(get_current_user)) -> dict:
     items = fetch_all(
         "SELECT id,title,body,source_type,source_id,read_at,created_at "
         "FROM notifications "
-        "WHERE user_id=%s AND dismissed_at IS NULL "
+        "WHERE user_id=%s AND dismissed_at IS NULL " + unresolved_source("notifications", "COALESCE(notifications.scheduled_at,notifications.created_at)") +
         "ORDER BY created_at DESC LIMIT 100",
         (user["id"],),
     )
@@ -94,10 +110,7 @@ def notification_center(user: dict = Depends(get_current_user)) -> dict:
     upcoming = fetch_all(
         "SELECT id,title,body,source_type,source_id,scheduled_at FROM notification_jobs "
         "WHERE user_id=%s AND status='pending' AND channel='in_app' "
-        "AND (source_type IS DISTINCT FROM 'task' OR source_id IS NULL OR EXISTS ("
-        "SELECT 1 FROM tasks WHERE tasks.id=notification_jobs.source_id "
-        "AND tasks.user_id=notification_jobs.user_id AND tasks.deleted_at IS NULL "
-        "AND tasks.status NOT IN ('completed','cancelled'))) "
+        + unresolved_source("notification_jobs", "notification_jobs.scheduled_at") +
         "AND scheduled_at > now() - interval '7 days' AND scheduled_at <= now() + interval '30 days' "
         "ORDER BY scheduled_at ASC LIMIT 50",
         (user["id"],),
@@ -109,7 +122,13 @@ def notification_center(user: dict = Depends(get_current_user)) -> dict:
         (user["id"],),
     )
     now = datetime.now(UTC)
-    native_habits = [alert for habit in habits for alert in upcoming_habit_alerts(habit, now)]
+    resolved = fetch_all(
+        "SELECT he.habit_id,he.entry_date FROM habit_entries he JOIN habits h ON h.id=he.habit_id "
+        "WHERE h.user_id=%s AND he.entry_date>=current_date - 2", (user["id"],),
+    )
+    logged_days = {(row["habit_id"], row["entry_date"]) for row in resolved}
+    native_habits = [alert for habit in habits for alert in upcoming_habit_alerts(habit, now)
+                     if (habit["id"], alert["scheduled_at"].astimezone(timezone_for_stored_value(habit["timezone"])).date()) not in logged_days]
     return {"items": items, "tasks": tasks, "events": events, "upcoming": upcoming,
             "native_habits": native_habits}
 
@@ -131,7 +150,7 @@ def get_notifications(unread_only: bool = False, user: dict = Depends(get_curren
     return {
         "items": fetch_all(
             "SELECT id,title,body,source_type,source_id,read_at,created_at FROM notifications "
-            "WHERE user_id=%s AND dismissed_at IS NULL" + condition + " ORDER BY created_at DESC LIMIT 100",
+            "WHERE user_id=%s AND dismissed_at IS NULL" + condition + unresolved_source("notifications", "COALESCE(notifications.scheduled_at,notifications.created_at)") + " ORDER BY created_at DESC LIMIT 100",
             (user["id"],),
         )
     }
