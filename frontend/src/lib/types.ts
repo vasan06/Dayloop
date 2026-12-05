@@ -70,7 +70,7 @@ export type HabitInsights = {
 };
 export type Notification = { id: string; title: string; body: string; source_type: string | null; source_id: string | null; read_at: string | null; created_at: string; click_path?: string | null };
 
-export type NotePage = { id: string; title: string; icon: string | null; is_favorite: boolean; updated_at: string; created_at: string };
+export type NotePage = { id: string; project_id?: string | null; title: string; icon: string | null; is_favorite: boolean; updated_at: string; created_at: string };
 export type TaskNoteBlock = { type: string; content: { text?: string; [key: string]: unknown } };
 export type Tracker = {
   id: string;

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Activity, BarChart3, History, LogOut, RefreshCw, ShieldCheck, Trash2, Users } from "lucide-react";
 import { Logo } from "../components/Shell";
 import "../styles/admin.css";
@@ -76,7 +77,7 @@ export default function Admin(){
   if(!overview)return <main className="admin-login"><section>
     <Logo light={false}/>
     <div className="admin-login-copy"><div className="mono">DAYLOOP CONTROL</div><h1>Admin workspace</h1><p>Separate operational access for DayLoop usage metrics and feedback.</p></div>
-    <form onSubmit={(event)=>{event.preventDefault();void load(draft)}}><label>Admin key<input type="password" autoFocus value={draft} onChange={(event)=>setDraft(event.target.value)}/></label>{error&&<p className="err">{error}</p>}<button>Open admin</button></form>
+    <form onSubmit={(event)=>{event.preventDefault();void load(draft)}}><label>Admin key<input type="password" autoFocus value={draft} onChange={(event)=>setDraft(event.target.value)}/></label>{error&&<p className="err">{error}</p>}<button>Open admin</button></form><Link className="btn ghost" to="/">Back to DayLoop</Link>
   </section></main>;
 
   const counts=overview.counts;

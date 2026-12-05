@@ -2,14 +2,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import { useSearchParams } from "react-router-dom";
 import { AlertCircle, BookOpen, Check, ChevronDown, Clock3, Code2, FileText, GripVertical, Heading1, Heading2, List, ListOrdered, Plus, Quote, Search, Trash2, Type, X } from "lucide-react";
 import { ConfirmModal, Empty, ErrorBox, FormModal, Skeleton } from "../components/ui";
-import { keys, useCreateNote, useDeleteNote, useNote, useNotes } from "../hooks/data";
+import { keys, useCreateNote, useDeleteNote, useNote, useNotes, useTaskNotes } from "../hooks/data";
 import { useNewParam } from "../hooks/useNewParam";
 import { shortDate } from "../lib/format";
 import { toast } from "../lib/toast";
 import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { Autosave } from "../lib/autosave";
 import { apiRequest } from "../lib/api";
-import type { NotePage, NoteBlock } from "../lib/types";
+import type { NotePage, NoteBlock, TaskNoteBlock } from "../lib/types";
+import { firebaseAuth } from "../lib/firebase";
 import "../styles/notes.css";
 
 type BlockType = "paragraph" | "heading_1" | "heading_2" | "heading_3" | "heading_4" | "bulleted_list" | "numbered_list" | "todo" | "quote" | "callout" | "code" | "toggle" | "divider" | "columns";
@@ -45,13 +46,21 @@ const toDrafts = (blocks: { block_type?: string; type?: string; content?: unknow
 type NoteDraft = { title: string; blocks: Draft[] };
 const sessions = new WeakMap<QueryClient, Map<string, Autosave<NoteDraft>>>();
 
-function noteAutosave(client: QueryClient, id: string) {
+export async function flushNoteDrafts(client: QueryClient) {
+  const queues = [...(sessions.get(client)?.values() ?? [])];
+  await Promise.all(queues.map(queue => queue.flush()));
+  if (queues.some(queue => queue.draft !== undefined)) throw new Error("Save or retry your pending note changes before switching accounts.");
+}
+
+function noteAutosave(client: QueryClient, id: string, kind: 'note' | 'task') {
+  const key = kind + ':' + id;
+  const owner = firebaseAuth?.currentUser?.uid ?? null;
   let notes = sessions.get(client);
   if (!notes) {
     notes = new Map();
     sessions.set(client, notes);
   }
-  const existing = notes.get(id);
+  const existing = notes.get(key);
   if (existing) return existing;
 
   const queue = new Autosave<NoteDraft>(async (draft) => {
@@ -66,6 +75,12 @@ function noteAutosave(client: QueryClient, id: string) {
       },
     }));
     try {
+      if ((firebaseAuth?.currentUser?.uid ?? null) !== owner) throw new Error("Account changed. Sign back in to save this draft.");
+      if (kind === "task") {
+        const result = await apiRequest<{ items: TaskNoteBlock[]; updated_at: string }>(`/tasks/${id}/notes`, { method: "PUT", body: JSON.stringify({ blocks }) });
+        client.setQueryData(["task-notes", id], result);
+        return;
+      }
       await apiRequest(`/notes/${id}/blocks`, { method: "PUT", body: JSON.stringify({ title, blocks }) });
     } catch (error) {
       toast(error instanceof Error ? error.message : "Could not save this note.", "error");
@@ -77,14 +92,17 @@ function noteAutosave(client: QueryClient, id: string) {
     }));
     void client.invalidateQueries({ queryKey: keys.notes });
   });
-  notes.set(id, queue);
+  notes.set(key, queue);
   return queue;
 }
 
-function Editor({ id, onDelete }: { id: string; onDelete: () => void }) {
-  const note = useNote(id);
+export function Editor({ id, onDelete, kind = "note", taskTitle = "" }: { id: string; onDelete?: () => void; kind?: "note" | "task"; taskTitle?: string }) {
+  const note = useNote(kind === "note" ? id : null);
+  const task = useTaskNotes(kind === "task" ? id : null);
+  const source = kind === "note" ? note : task;
+  const noteDocument = useMemo(() => kind === "note" ? (note.data ? { title: note.data.item.title, createdAt: note.data.item.created_at, blocks: note.data.blocks } : null) : (task.data ? { title: taskTitle, createdAt: null, blocks: task.data.items } : null), [kind, note.data, task.data, taskTitle]);
   const client = useQueryClient();
-  const queue = useMemo(() => noteAutosave(client, id), [client, id]);
+  const queue = useMemo(() => noteAutosave(client, id, kind), [client, id, kind]);
   const status = useSyncExternalStore(queue.subscribe, queue.getStatus);
   const [title, setTitle] = useState("");
   const [blocks, setBlocks] = useState<Draft[]>([]);
@@ -115,7 +133,7 @@ function Editor({ id, onDelete }: { id: string; onDelete: () => void }) {
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [note.isLoading, note.isError]);
+  }, [source.isLoading, source.isError]);
 
   useEffect(() => {
     if (!activeMenu) return;
@@ -131,13 +149,13 @@ function Editor({ id, onDelete }: { id: string; onDelete: () => void }) {
   }, [activeMenu]);
 
   useEffect(() => {
-    if (note.data && loaded.current !== id) {
+    if (noteDocument && loaded.current !== id) {
       loaded.current = id;
-      setTitle(queue.draft?.title ?? note.data.item.title);
-      setBlocks(queue.draft?.blocks ?? toDrafts(note.data.blocks));
+      setTitle(queue.draft?.title ?? noteDocument.title);
+      setBlocks(queue.draft?.blocks ?? toDrafts(noteDocument.blocks));
       setActiveMenu(null);
     }
-  }, [note.data, id, queue]);
+  }, [noteDocument, id, queue]);
 
   useEffect(() => {
     if (focusId.current) {
@@ -247,24 +265,25 @@ function Editor({ id, onDelete }: { id: string; onDelete: () => void }) {
     }
   };
 
-  if (note.isLoading) return <div className="notebook-state"><Skeleton rows={6} /></div>;
-  if (note.isError) return <div className="notebook-state"><ErrorBox error={note.error} retry={() => void note.refetch()} /></div>;
+  if (source.isLoading) return <div className="notebook-state"><Skeleton rows={kind === "task" ? 2 : 6} /></div>;
+  if (source.isError) return <div className="notebook-state"><ErrorBox error={source.error} retry={() => void source.refetch()} /></div>;
   const StatusIcon = status === "error" ? AlertCircle : status === "saved" ? Check : Clock3;
 
   return (
-    <div className="note-editor">
+    <div className={kind === "task" ? "note-editor embedded-note-editor" : "note-editor"}>
       <div className="note-toolbar">
         <span className="note-save-status" role="status" data-status={status}>
           <StatusIcon aria-hidden="true" />
           {status === "error" ? queue.error : status === "saved" ? "All changes saved" : status === "pending" ? "Changes pending" : "Saving…"}
         </span>
         {status === "error" && <button className="note-retry" type="button" onClick={() => void queue.flush()}>Retry save</button>}
-        <button className="note-delete" type="button" onClick={onDelete} aria-label="Delete note"><Trash2 aria-hidden="true" />Delete</button>
+        {kind === "task" && <button className="btn sm ghost" type="button" onClick={() => void queue.flush()} disabled={status === "saved" || status === "saving"}>Save notes</button>}
+        {onDelete && <button className="note-delete" type="button" onClick={onDelete} aria-label="Delete note"><Trash2 aria-hidden="true" />Delete</button>}
       </div>
       <div className="note-paper" ref={paper}>
-        <input className="note-title-input" aria-label="Note title" maxLength={240} value={title} onBlur={() => { if (!title.trim()) { setTitle("Untitled"); edited.current = true; } }} onChange={(event) => { setTitle(event.target.value); edited.current = true; }} placeholder="Untitled" />
+        {kind === "note" && <input className="note-title-input" aria-label="Note title" maxLength={240} value={title} onBlur={() => { if (!title.trim()) { setTitle("Untitled"); edited.current = true; } }} onChange={(event) => { setTitle(event.target.value); edited.current = true; }} placeholder="Untitled" />}
         <div className="note-metadata">
-          {note.data?.item.created_at && <span>Created {shortDate(note.data.item.created_at)}</span>}
+          {noteDocument?.createdAt && <span>Created {shortDate(noteDocument.createdAt)}</span>}
           <span>{blocks.length} {blocks.length === 1 ? "block" : "blocks"}</span>
         </div>
         <div className="block-editor">

@@ -255,3 +255,8 @@
   .block-line{grid-template-columns:auto auto minmax(0,1fr) auto!important}
   .block-type-select-wrap{display:none}
 }
+
+.embedded-note-editor { min-height:0; width:100%; }
+.embedded-note-editor .note-paper { padding:12px 4px; min-height:0; max-width:none; }
+.embedded-note-editor .note-toolbar { flex-wrap:wrap; padding:8px 0; }
+.embedded-note-editor .note-metadata { margin-bottom:12px; }

@@ -128,6 +128,6 @@ async function directApiRequest<T>(path: string, options: RequestInit, user: Use
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const user = firebaseAuth?.currentUser ?? null;
-  if (!isNativeMobile) return directApiRequest<T>(path, options, user);
+  if (!isNativeMobile || path === "/profile/account-deletion") return directApiRequest<T>(path, options, user);
   return mobileRequest<T>(path, options, (url, init = {}) => directApiRequest(url, init, user));
 }

@@ -14,7 +14,7 @@ router = APIRouter(prefix="/notes", tags=["notes"])
 def get_pages(user: dict = Depends(get_current_user)) -> dict:
     return {
         "items": fetch_all(
-            "SELECT id,parent_page_id,title,icon,position,is_favorite,created_at,updated_at "
+            "SELECT id,parent_page_id,project_id,title,icon,position,is_favorite,created_at,updated_at "
             "FROM note_pages WHERE user_id=%s AND deleted_at IS NULL AND archived_at IS NULL "
             "ORDER BY position,title",
             (user["id"],),
@@ -33,9 +33,20 @@ def create_page(payload: dict, user: dict = Depends(get_current_user)) -> dict:
         (parent_id, user["id"]),
     ):
         raise HTTPException(status_code=404, detail="Parent page not found.")
+    project_id = payload.get("project_id")
+    if project_id is not None:
+        try:
+            project_id = UUID(str(project_id))
+        except (ValueError, TypeError):
+            raise HTTPException(422, "Invalid project ID.")
+        if not fetch_one(
+            "SELECT id FROM projects WHERE id=%s AND user_id=%s AND archived_at IS NULL",
+            (project_id, user["id"]),
+        ):
+            raise HTTPException(404, "Project not found.")
     page = fetch_one(
-        "INSERT INTO note_pages (user_id,parent_page_id,title,icon) VALUES (%s,%s,%s,%s) RETURNING *",
-        (user["id"], parent_id, title, payload.get("icon")),
+        "INSERT INTO note_pages (user_id,parent_page_id,project_id,title,icon) VALUES (%s,%s,%s,%s,%s) RETURNING *",
+        (user["id"], parent_id, project_id, title, payload.get("icon")),
     )
     return {"item": page}
 

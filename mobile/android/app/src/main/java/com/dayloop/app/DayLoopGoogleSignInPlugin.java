@@ -41,11 +41,19 @@ public class DayLoopGoogleSignInPlugin extends Plugin {
             }
 
             GoogleSignInClient client = GoogleSignIn.getClient(activity, options);
-            try {
-                startActivityForResult(call, client.getSignInIntent(), "handleSignInResult");
-            } catch (ActivityNotFoundException exception) {
-                call.reject("Google sign-in is unavailable on this device.", "google/unavailable");
-            }
+            // Clear only the Google provider's cached selection, not the Firebase
+            // session. An explicit sign-in must let the user choose an account.
+            client.signOut().addOnCompleteListener(activity, task -> {
+                if (!task.isSuccessful() || activity.isFinishing() || activity.isDestroyed()) {
+                    call.reject("Google account selection could not open. Try again.", "google/unavailable");
+                    return;
+                }
+                try {
+                    startActivityForResult(call, client.getSignInIntent(), "handleSignInResult");
+                } catch (ActivityNotFoundException exception) {
+                    call.reject("Google sign-in is unavailable on this device.", "google/unavailable");
+                }
+            });
         });
     }
 

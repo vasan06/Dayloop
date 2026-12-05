@@ -1,9 +1,12 @@
-﻿import re
+import re
+import math
+import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg.errors import UniqueViolation
 
-from app.core.auth import get_current_user
+from app.core.auth import get_current_user, verify_firebase_id_token
+from app.features.profile.deletion import request_deletion, verify_deletion_ready
 from app.core.database import fetch_one
 from app.schemas.inputs import ProfileFields
 
@@ -56,3 +59,20 @@ def update_profile(payload: ProfileFields, user: dict = Depends(get_current_user
     except UniqueViolation as error:
         raise HTTPException(status_code=409, detail="That username is already taken.") from error
     return {"item": item}
+
+@router.post("/account-deletion", status_code=202)
+def delete_account(payload: dict, authorization: str | None = Header(default=None)) -> dict:
+    if payload.get("confirmation") != "DELETE":
+        raise HTTPException(422, "Type DELETE to confirm permanent account deletion.")
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(401, "Sign in to delete your account.")
+    try:
+        claims = verify_firebase_id_token(authorization[7:])
+        uid = claims["uid"]
+        age = time.time() - float(claims.get("auth_time", 0))
+    except Exception:
+        raise HTTPException(401, "Invalid authentication.")
+    if not math.isfinite(age) or not -30 <= age <= 300:
+        raise HTTPException(403, "Sign in again before deleting your account.")
+    verify_deletion_ready(uid)
+    return {"status": request_deletion(uid)}

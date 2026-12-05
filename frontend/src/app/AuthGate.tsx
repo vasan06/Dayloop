@@ -19,25 +19,19 @@ import {
   type User,
 } from "firebase/auth";
 import { apiRequest } from "../lib/api";
+import type { Profile } from "../lib/types";
 import { FirebaseAuthentication } from "@capacitor-firebase/authentication";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { firebaseAuth, firebaseConfigured, firebaseMissingConfig } from "../lib/firebase";
 import { deactivateMobileAccount, isNativeMobile } from "../lib/mobileData";
 import { resetMobileWorkspace } from "../lib/mobileApi";
+import { clearAccountAlerts, syncAlertOwner } from "../lib/notifications";
+import { forgetAccount } from "../lib/accounts";
+import { toast } from "../lib/toast";
 
 const DayLoopGoogleSignIn = registerPlugin<{
   signIn(): Promise<{ idToken: string }>;
 }>("DayLoopGoogleSignIn");
-
-type Profile = {
-  email: string | null;
-  display_name: string | null;
-  username: string | null;
-  age: number | null;
-  role: string | null;
-  onboarding_completed: boolean;
-  tour_completed: boolean;
-};
 
 type ProfileDraft = {
   display_name: string;
@@ -86,9 +80,23 @@ const roleOptions = [
 
 export const ReplayTour = createContext<() => void>(() => {});
 
+// React Strict Mode may mount the auth gate twice while a request is pending.
+// Deduplicate only in-flight requests for the exact Firebase session object.
+const profileRequests = new Map<User | null, Promise<{ item: Profile | null }>>();
+function loadInitialProfile() {
+  const session = firebaseAuth?.currentUser ?? null;
+  const existing = profileRequests.get(session);
+  if (existing) return existing;
+  const request = apiRequest<{ item: Profile | null }>("/profile");
+  profileRequests.set(session, request);
+  const remove = () => { if (profileRequests.get(session) === request) profileRequests.delete(session); };
+  void request.then(remove, remove);
+  return request;
+}
+
 type Mode = "landing" | "signin" | "signup" | "forgot";
 
-export default function AuthGate({ children }: { children: (signOut: () => void, identity: string) => ReactNode }) {
+export default function AuthGate({ children }: { children: (signOut: () => void, identity: string, profile: Profile | null) => ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [localAccess, setLocalAccess] = useState(
     () => {
@@ -99,6 +107,7 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
   );
   const [loading, setLoading] = useState(true);
   const [profileReady, setProfileReady] = useState(false);
+  const [initialProfile, setInitialProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState("");
   const [mode, setMode] = useState<Mode>("landing");
   const [showPw, setShowPw] = useState(false);
@@ -125,9 +134,10 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
       setLoading(true);
       setProfileError("");
       try {
-        const response = await apiRequest<{ item: Profile | null }>("/profile");
+        const response = await loadInitialProfile();
         if (!active || generation !== request) return;
         const profile = response.item;
+        setInitialProfile(profile);
         const complete = Boolean(profile?.username && profile.age && profile.role);
         setProfileReady(complete);
         setDraft({
@@ -158,6 +168,7 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
       if (!active) return;
       generation++;
       setUser(nextUser);
+      setInitialProfile(null);
       setProfileReady(false);
       setDraft(emptyProfile);
       setTourOpen(false);
@@ -170,8 +181,10 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
         setShowConfirmPw(false);
       }
       setError("");
+      const observedGeneration = generation;
+      void syncAlertOwner(nextUser?.uid ?? null).catch(() => toast("Could not refresh notification ownership.", "error"));
       if (nextUser) {
-        void checkProfile(nextUser.displayName ?? "");
+        if (active && observedGeneration === generation) void checkProfile(nextUser.displayName ?? "");
       } else if (localAccess) {
         void checkProfile();
       } else {
@@ -240,7 +253,9 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
       } else {
         stage = "browser popup";
         await setPersistence(firebaseAuth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
-        await signInWithPopup(firebaseAuth, new GoogleAuthProvider());
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await signInWithPopup(firebaseAuth, provider);
       }
     } catch (reason) {
       const code = typeof reason === "object" && reason !== null && "code" in reason
@@ -266,7 +281,7 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
     setError("");
     setBusy(true);
     try {
-      await apiRequest("/profile", {
+      const saved = await apiRequest<{ item: Profile }>("/profile", {
         method: "PUT",
         body: JSON.stringify({
           display_name: draft.username.trim(),
@@ -276,6 +291,7 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
           onboarding_completed: true,
         }),
       });
+      setInitialProfile(saved.item);
       setProfileReady(true);
       setTourOpen(true);
     } catch (reason) {
@@ -289,13 +305,17 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
     setError("");
     if (user && firebaseAuth) {
       try {
+        await clearAccountAlerts();
+        await forgetAccount(user.uid);
         await signOut(firebaseAuth);
       } catch (reason) {
-        setError(reason instanceof Error ? reason.message : "Could not sign out.");
+        toast(reason instanceof Error ? reason.message : "Could not sign out.", "error");
+        return;
       }
     }
     try { localStorage.removeItem("dayloop:local-access"); } catch { /* Private browsing. */ }
     setLocalAccess(false);
+    setInitialProfile(null);
     setProfileReady(false);
     setMode("signin");
   }
@@ -379,7 +399,7 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
       setError("");
       setTourStep(0);
       setTourOpen(true);
-    }}>{children(() => void leaveWorkspace(), user ? `firebase:${user.uid}` : "local")}</ReplayTour.Provider>;
+    }}>{children(() => void leaveWorkspace(), user ? `firebase:${user.uid}` : "local", initialProfile)}</ReplayTour.Provider>;
     if (tourOpen) {
       const tourSteps: TourStep[] = [
         { title: "Dashboard", body: "Your daily overview lives here: priorities, progress and the next things that need attention.", target: "dashboard" },

@@ -193,3 +193,15 @@
     padding:20px 8px 24px!important;
   }
 }
+
+/* Keep selected data close to the graph without shifting the rest of the card. */
+.chart-inspect-region { position:relative; min-width:0; width:100%; }
+.chart-scroll-region { overflow-x:auto; min-width:0; max-width:100%; scrollbar-width:thin; }
+.plot-detail-floating { position:absolute; top:6px; right:6px; z-index:2; width:max-content; max-width:calc(100% - 12px); max-height:70%; overflow:auto; padding:10px 12px; border:1px solid color-mix(in srgb,currentColor 20%,transparent); border-radius:12px; background:var(--card); color:var(--ink); box-shadow:0 4px 18px #0002; }
+.plot-detail-floating button { min-height:32px; }
+@media(max-width:640px) {
+  .chart-inspect-region .chart-scroll-region .habit-progress-chart { min-width:560px!important; max-height:none!important; height:auto!important; }
+  .chart-inspect-region .chart-scroll-region .axis-chart { min-width:420px; height:auto!important; max-height:none!important; }
+  .chart-inspect-region .habit-progress-chart text { font-size:12px!important; }
+  .chart-inspect-region .axis-chart text { font-size:12px!important; }
+}

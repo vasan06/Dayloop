@@ -15,13 +15,13 @@ const habitSeries = [
 ] as const;
 
 export function HabitProgressChart({ points, height = 310 }: { points: HabitActivityChartPoint[]; height?: number }) {
-  const actual = points.slice(-4);
-  const today = actual[actual.length - 1]?.day ?? isoDate();
-  const days = Array.from({length: 7}, (_, i) => isoDate(addDays(new Date(today + "T12:00:00"), i - 3)));
+  points = [...points].sort((a, b) => a.day.localeCompare(b.day)).slice(-7);
+  const today = points[points.length - 1]?.day ?? isoDate();
+  const days = Array.from({length: 7}, (_, i) => isoDate(addDays(new Date(today + "T12:00:00"), i - 6)));
+  points = points.filter(p => days.includes(p.day));
   const labels = days.map(d => d === today ? "Today" : shortDate(d));
-  points = actual;
   const state = useChartSelection(labels, habitSeries.map(s => s.name));
-  const W = 900, L = 36, R = 45, T = 16, B = 28;
+  const W = 560, L = 36, R = 45, T = 16, B = 28;
   const plotHeight = height - T - B;
   const maxCount = Math.max(1, ...points.map(p => Math.max(p.scheduled, p.active, p.completed + p.skipped)));
   const countStep = Math.max(1, Math.ceil(maxCount / 4));
@@ -48,17 +48,17 @@ export function HabitProgressChart({ points, height = 310 }: { points: HabitActi
     state.select(i, name || state.active || undefined);
   }
   return <div className="habit-analytics">
-    <div className="habit-chart-topline"><span className="habit-chart-eyebrow">7 days · Today centered</span></div>
+    <div className="habit-chart-topline"><span className="habit-chart-eyebrow">Last 7 days · All habits</span></div>
     <ChartLegend items={[...habitSeries]} active={state.active} onToggle={state.toggle} />
-    <svg className="chart habit-progress-chart" viewBox={`0 0 ${W} ${height}`} role="slider" tabIndex={0}
+    <div className="chart-inspect-region"><div className="chart-scroll-region"><svg className="chart habit-progress-chart" viewBox={`0 0 ${W} ${height}`} role="slider" tabIndex={0}
       aria-label="Daily habit activity. Use arrow keys to explore." aria-valuemin={1} aria-valuemax={7}
       aria-valuenow={(index ?? 0) + 1} aria-valuetext={selected ? selected.day : "Select a day"} onClick={pick} onKeyDown={state.keyDown}>
       {[0, 1, 2, 3, 4].map(tick => { const py = countY(tick * countStep); return <g key={tick}>
         <line className="gl" x1={L} x2={W - R} y1={py} y2={py} />
         <text x={L - 8} y={py + 4} textAnchor="end">{tick * countStep}</text><text x={W - R + 6} y={py + 4}>{tick * 25}%</text>
       </g>; })}
-      <rect x={x(3)-slot/2} y={T} width={slot} height={plotHeight} fill="var(--acc)" opacity={0.05}/>
-      {days.map((day, i) => <text key={day} x={x(i)} y={height-7} textAnchor="middle" opacity={i > 3 ? .55 : 1}>{labels[i]}</text>)}
+      <rect x={x(6)-slot/2} y={T} width={slot} height={plotHeight} fill="var(--acc)" opacity={0.05}/>
+      {days.map((day, i) => <text key={day} x={x(i)} y={height-7} textAnchor="middle">{labels[i]}</text>)}
       {points.map((p, i) => {
         const bw = Math.min(18, slot * 0.64);
         return <g key={p.day}>
@@ -79,8 +79,8 @@ export function HabitProgressChart({ points, height = 310 }: { points: HabitActi
         </g>;
       })}
       {index !== null && <line pointerEvents="none" className="chart-select-line" x1={x(index)} x2={x(index)} y1={T} y2={height-B} />}
-    </svg>
-    {selected && index !== null && <ChartDetail title={labels[index]} clear={state.clear}>
+    </svg></div>
+    {selected && index !== null && <ChartDetail floating title={labels[index]} clear={state.clear}>
       {habitSeries.filter(s => !state.active || state.active === s.name).map(s => {
         const rate = s.field === "completion_rate";
         const prev = points.find(p => p.day === days[index - 1]);
@@ -90,7 +90,8 @@ export function HabitProgressChart({ points, height = 310 }: { points: HabitActi
       })}
       <p>{selected.completed} completed out of {selected.scheduled} scheduled.</p>
     </ChartDetail>}
-    {index !== null && index > 3 && <ChartDetail title={labels[index]} clear={state.clear}><p>Upcoming day — no activity yet.</p></ChartDetail>}
+    {index !== null && !selected && <ChartDetail floating title={labels[index]} clear={state.clear}><p>No activity recorded for this day.</p></ChartDetail>}
+    </div>
     <div className="habit-chart-stats">
       <div><span>Completed check-ins</span><b>{totalCompleted}</b><small>Across the selected period</small></div>
       <div><span>Average completion</span><b>{totalScheduled ? Math.round(totalCompleted / totalScheduled * 100) : 0}%</b><small>Completed vs scheduled</small></div>

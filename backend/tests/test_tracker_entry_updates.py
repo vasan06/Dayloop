@@ -1,4 +1,5 @@
 import os
+from datetime import datetime, timezone
 from uuid import uuid4
 
 import psycopg
@@ -45,7 +46,7 @@ def test_tracker_entry_edit_preserves_history_and_rejects_another_owner(monkeypa
         assert response.status_code == 200
         item = response.json()["item"]
         assert item["id"] == str(entry)
-        assert item["recorded_at"].startswith("2026-10-13T12:00:00")
+        assert datetime.fromisoformat(item["recorded_at"]) == datetime(2026, 10, 13, 12, tzinfo=timezone.utc)
         assert float(item["numeric_value"]) == 2
         assert item["text_value"] == "legacy detail"
         assert item["notes"] == "Corrected"
