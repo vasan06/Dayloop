@@ -9,7 +9,7 @@ import { setTheme, useTheme } from "../hooks/useTheme";
 
 import ReleaseInfo from "../components/ReleaseInfo";
 
-type Preset = "default" | "paper" | "calm" | "mono" | "ocean" | "sunset";
+type Preset = "default" | "paper" | "calm" | "mono" | "ocean" | "sunset" | "forest" | "lavender" | "terracotta" | "slate" | "rosewood" | "sandstone";
 type Density = "compact" | "comfortable" | "spacious";
 type Motion = "full" | "subtle" | "reduce";
 
@@ -20,6 +20,13 @@ const PRESETS: Array<{ id: Preset; name: string; hint: string }> = [
   { id: "ocean", name: "Ocean", hint: "Blue + cyan contrast" },
   { id: "sunset", name: "Sunset", hint: "Coral + amber warmth" },
   { id: "mono", name: "Mono", hint: "Monochrome workspace" },
+  { id: "forest", name: "Forest", hint: "Soft woodland green" },
+  { id: "lavender", name: "Lavender", hint: "Muted violet and lilac" },
+  { id: "terracotta", name: "Terracotta", hint: "Clay and warm earth" },
+  { id: "slate", name: "Slate", hint: "Cool blue-grey" },
+  { id: "rosewood", name: "Rosewood", hint: "Rose and berry" },
+  { id: "sandstone", name: "Sandstone", hint: "Golden beige and ochre" },
+
 ];
 const stored = <T extends string>(k:string,f:T):T=>{try{return(localStorage.getItem(k) as T)||f}catch{return f}};
 
