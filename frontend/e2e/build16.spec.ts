@@ -53,8 +53,13 @@ test("combined chart shows every day and mobile selection stays below the chart"
   await chart.press("Home");
   const detail = card.locator(".chart-inspect-region .plot-detail-below");
   await expect(detail).toContainText("Completed · 1");
-  const chartBox=await chart.boundingBox(), detailBox=await detail.boundingBox();
-  expect(detailBox!.y).toBeGreaterThanOrEqual(chartBox!.y+chartBox!.height-1);
+  // Compare both rectangles in the same animation frame, not two separate
+  // protocol calls while the card entrance transform is still running.
+  await expect.poll(()=>card.evaluate(el=>{
+    const plot=el.querySelector("svg[role=slider]")!.getBoundingClientRect();
+    const info=el.querySelector(".plot-detail-below")!.getBoundingClientRect();
+    return info.top>=plot.bottom-1;
+  })).toBeTruthy();
   await card.getByRole("button", { name: "Completion rate", exact: true }).click();
   await expect(detail).toContainText("Completion rate · 14%");
   await expect(detail).not.toContainText("Completed · 1");
