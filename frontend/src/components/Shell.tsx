@@ -97,7 +97,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     if (start && end && start.pathname === window.location.pathname) {
       const dx = end.clientX - start.x;
       const dy = end.clientY - start.y;
-      const shortcuts: string[] = NAV.map(item => item.to);
+      const shortcuts: string[] = [...mobileShortcuts, ...NAV.filter(item => !mobileShortcuts.has(item.to)).map(item => item.to)];
       const index = shortcuts.indexOf(start.pathname);
       const destination = index >= 0 ? shortcuts[index + (dx < 0 ? 1 : -1)] : undefined;
       if (index >= 0 && destination && Math.abs(dx) >= 72 && Math.abs(dx) > 1.6 * Math.abs(dy)) {
