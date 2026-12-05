@@ -1753,3 +1753,25 @@ button:disabled { cursor: not-allowed; }
 @media(max-width:600px){.task-collection.collection-list .task-list-row{grid-template-columns:24px minmax(0,1fr) auto;gap:8px}.task-collection.collection-list .task-list-meta{grid-column:2;grid-row:2}.task-collection.collection-list .task-list-actions{grid-column:3;grid-row:1/3}.habit-view-list .habit-card{grid-template-columns:minmax(0,1fr) auto;gap:8px}.habit-view-list .habit-detail-progress{grid-column:1/-1;grid-row:auto}.habit-view-list .habit-card .row.wrap{grid-column:1/-1}.habit-view-list .habit-history-toggle{grid-column:1/-1}.task-collection.collection-grid{grid-template-columns:1fr}}
 
 .streak-weekday{text-align:center;font-size:10px;color:var(--mute);line-height:1.4;padding:2px 0}
+
+/* Build-19: explicit responsive collection tracks, independent of content height. */
+.task-collection.collection-list,.habit-grid.habit-view-list{grid-template-columns:minmax(0,1fr)!important}
+.task-collection.collection-grid,.habit-grid.habit-view-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.task-collection.collection-matrix,.habit-grid.habit-view-matrix{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+.habit-grid.habit-view-list .habit-card,.habit-grid.habit-view-matrix .habit-card{min-height:0}
+.habit-grid.habit-view-grid .habit-card{min-height:220px}
+.task-collection.collection-grid .task-list-row,.task-collection.collection-matrix .task-list-row{grid-template-areas:"check title" "meta meta" "actions actions"}
+.task-collection.collection-grid .task-list-row>:first-child,.task-collection.collection-matrix .task-list-row>:first-child{grid-area:check}
+.task-collection.collection-grid .task-list-title,.task-collection.collection-matrix .task-list-title{grid-area:title;min-width:0;overflow-wrap:anywhere}
+.task-collection.collection-grid .task-list-meta,.task-collection.collection-matrix .task-list-meta{grid-area:meta;min-width:0;flex-wrap:wrap}
+.task-collection.collection-grid .task-list-actions,.task-collection.collection-matrix .task-list-actions{grid-area:actions}
+.habit-view-matrix .habit-card h3{overflow-wrap:anywhere}
+.habit-view-matrix .habit-card .row{min-width:0;flex-wrap:wrap}
+@media(min-width:1100px){
+  .task-collection.collection-matrix,.habit-grid.habit-view-matrix{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+@media(max-width:760px){
+  .task-collection.collection-grid,.habit-grid.habit-view-grid{grid-template-columns:minmax(0,1fr)!important}
+  .task-collection.collection-matrix,.habit-grid.habit-view-matrix{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .habit-grid.habit-view-grid .habit-card{min-height:0}
+}
