@@ -1614,3 +1614,9 @@ button:disabled { cursor: not-allowed; }
 .task-list-meta .task-priority-low{color:var(--mute);background:var(--bg)}
 .task-list-meta .task-due{background:transparent;color:var(--mute);border:1px solid var(--line)}
 .task-list-meta .task-due.is-overdue{color:var(--rose);border-color:var(--rose);font-weight:600}
+
+.responsive-trend,.habit-analytics,.chart-inspect-region{min-width:0;max-width:100%}
+.responsive-trend .chart-scroll-region,.responsive-trend .angled-chart-scroll,.habit-analytics .chart-scroll-region{overflow:visible}
+.responsive-trend .axis-chart,.habit-analytics .habit-progress-chart{width:100%!important;min-width:0!important;max-width:100%!important;height:auto!important;max-height:none!important}
+.responsive-trend .axis-chart text,.habit-analytics .habit-progress-chart text{font-size:11px!important}
+.responsive-trend .axis-chart .axis-title{font-size:11px!important}

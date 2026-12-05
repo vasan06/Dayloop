@@ -1,6 +1,19 @@
-import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useState, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import "../styles/charts.css";
 
+export function usePlotWidth(fallback: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(fallback);
+  useLayoutEffect(() => {
+    const node=ref.current;
+    if(!node)return;
+    const resize=()=>{const next=Math.floor(node.getBoundingClientRect().width);if(next>0)setWidth(next);};
+    resize();
+    const observer=new ResizeObserver(resize);observer.observe(node);
+    return ()=>observer.disconnect();
+  },[]);
+  return {ref,width};
+}
 export type Series = { name: string; values: number[]; color: string; details?: string[] };
 type Format = (value: number) => string;
 const numberFormat: Format = value => value.toLocaleString(undefined, { maximumFractionDigits: 3 });
@@ -71,15 +84,17 @@ type TrendProps = {
   spark?: boolean; width?: number; angledLabels?: boolean; tickLabels?: string[]; details?: (string | null | undefined)[];
 };
 
-function TrendChart({ labels, series, height = 210, width = 620, format = numberFormat, axisFormat = format,
+function TrendChart({ labels, series, height = 210, width: defaultWidth = 620, format = numberFormat, axisFormat = format,
   yLabel = "Completions", xLabel = "Date", compare = true, bar = false, spark = false, details, angledLabels = false, tickLabels }: TrendProps) {
+  const measurement = usePlotWidth(defaultWidth);
+  const width = spark ? defaultWidth : Math.max(220, measurement.width);
   const names = series.map(item => item.name);
   const state = useChartSelection(labels, names);
   if (!labels.length || !series.length) return <span className="sm mute">No observations yet.</span>;
   const labelLength = Math.max(0, ...labels.map(label => label.length));
-  const extra = angledLabels && !spark ? Math.ceil(labelLength * 6 * Math.sin(Math.PI / 4)) + 24 : 0;
-  if (angledLabels && !spark) { width = Math.max(width, labels.length * 58 + 100); height += extra; }
-  const left = spark ? 4 : 62, right = spark ? 4 : angledLabels ? Math.max(26, extra) : 26, top = spark ? 5 : 14, bottom = spark ? 5 : 43 + extra;
+  const extra = angledLabels && !spark ? Math.min(70,Math.ceil(labelLength * 6 * Math.sin(Math.PI / 4)) + 24) : 0;
+  if (angledLabels && !spark) height += Math.min(extra,70);
+  const left = spark ? 4 : width<400 ? 48 : 62, right = spark ? 4 : angledLabels ? Math.max(26, extra) : 22, top = spark ? 5 : 14, bottom = spark ? 5 : 43 + extra;
   const plotW = width - left - right, plotH = height - top - bottom;
   const values = series.flatMap(item => item.values);
   const min = Math.min(0, ...values);
@@ -94,7 +109,7 @@ function TrendChart({ labels, series, height = 210, width = 620, format = number
   const offset = bar || labels.length === 1 ? plotW / (bar ? slots : 1) / 2 : 0;
   const x = (i: number) => left + offset + i * plotW / slots;
   const y = (v: number) => top + (ceiling - v) / (ceiling - floor || 1) * plotH;
-  const interval = angledLabels ? 1 : Math.max(1, Math.ceil(labels.length / (width < 400 ? 5 : 7)));
+  const interval = Math.max(1, Math.ceil(labels.length / (width < 400 ? 5 : angledLabels ? 9 : 7)));
   const selected = state.selected;
   const focus = state.active;
   const show = series.filter(item => !focus || item.name === focus);
@@ -114,9 +129,9 @@ function TrendChart({ labels, series, height = 210, width = 620, format = number
     state.select(index, hit || nearest.name);
   }
 
-  return <div className={spark ? "plot plot-spark" : "plot"}>
+  return <div ref={measurement.ref} className={spark ? "plot plot-spark" : "plot responsive-trend"}>
     {!spark && <ChartLegend items={series} active={focus} onToggle={state.toggle} />}
-    <div className={spark ? undefined : "chart-inspect-region"}><div className={angledLabels ? "angled-chart-scroll" : spark ? undefined : "chart-scroll-region"}><svg style={angledLabels ? { minWidth: width, width: "100%" } : undefined} className={spark ? "spark-plot" : "chart axis-chart"} viewBox={`0 0 ${width} ${height}`}
+    <div className={spark ? undefined : "chart-inspect-region"}><div className={angledLabels ? "angled-chart-scroll" : spark ? undefined : "chart-scroll-region"}><svg className={spark ? "spark-plot" : "chart axis-chart"} viewBox={`0 0 ${width} ${height}`}
       width={spark ? width : undefined} height={spark ? height : undefined}
       role="slider" tabIndex={0} aria-label={`${names.join(" and ")} by ${xLabel}. Use left and right arrows to explore.`}
       aria-valuemin={1} aria-valuemax={labels.length} aria-valuenow={(selected ?? 0) + 1}
@@ -128,7 +143,7 @@ function TrendChart({ labels, series, height = 210, width = 620, format = number
           <text x={left - 6} y={y(v) + 3} textAnchor="end">{axisFormat(v)}</text></g>;
       })}
       {!spark && labels.map((label, i) => i % interval === 0 || i === labels.length - 1 && (i % interval > interval / 2) ?
-        <text key={i} x={x(i)} y={angledLabels ? height - bottom + 12 : height - 22} textAnchor={angledLabels ? "start" : "middle"} transform={angledLabels ? `rotate(45 ${x(i)} ${height - bottom + 12})` : undefined}>{tickLabels?.[i] ?? label}</text> : null)}
+        <text key={i} x={x(i)} y={angledLabels ? height - bottom + 12 : height - 22} textAnchor={angledLabels ? "start" : "middle"} transform={angledLabels ? `rotate(45 ${x(i)} ${height - bottom + 12})` : undefined}>{angledLabels && (tickLabels?.[i] ?? label).length>12 ? (tickLabels?.[i] ?? label).slice(0,11)+"..." : tickLabels?.[i] ?? label}</text> : null)}
       {!spark && <text className="axis-title" x={left + plotW / 2} y={height - 4} textAnchor="middle">{xLabel}</text>}
       {!spark && <text className="axis-title" x={12} y={top + plotH / 2} textAnchor="middle" transform={`rotate(-90 12 ${top + plotH / 2})`}>{yLabel}</text>}
       {selected !== null && <line className="chart-select-line" x1={x(selected)} x2={x(selected)} y1={top} y2={height - bottom} />}

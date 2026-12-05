@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type MouseEvent } from "react";
-import { ChartDetail, ChartLegend, changeText, chartPosition, useChartSelection } from "./InteractiveCharts";
+import { ChartDetail, ChartLegend, changeText, chartPosition, useChartSelection, usePlotWidth } from "./InteractiveCharts";
 import { addDays, isoDate, money, shortDate } from "../lib/format";
 export { AxisBars as Bars, AxisLineChart as LineChart, Spark } from "./InteractiveCharts";
 export type { Series } from "./InteractiveCharts";
@@ -21,7 +21,8 @@ export function HabitProgressChart({ points, height = 310 }: { points: HabitActi
   points = points.filter(p => days.includes(p.day));
   const labels = days.map(d => d === today ? "Today" : shortDate(d));
   const state = useChartSelection(labels, habitSeries.map(s => s.name));
-  const W = 560, L = 36, R = 45, T = 16, B = 28;
+  const measurement = usePlotWidth(560);
+  const W = Math.max(220,measurement.width), L = 30, R = 34, T = 16, B = 28;
   const plotHeight = height - T - B;
   const maxCount = Math.max(1, ...points.map(p => Math.max(p.scheduled, p.active, p.completed + p.skipped)));
   const countStep = Math.max(1, Math.ceil(maxCount / 4));
@@ -47,7 +48,7 @@ export function HabitProgressChart({ points, height = 310 }: { points: HabitActi
     const name = target.closest("[data-series]")?.getAttribute("data-series");
     state.select(i, name || state.active || undefined);
   }
-  return <div className="habit-analytics">
+  return <div className="habit-analytics" ref={measurement.ref}>
     <div className="habit-chart-topline"><span className="habit-chart-eyebrow">Last 7 days · All habits</span></div>
     <ChartLegend items={[...habitSeries]} active={state.active} onToggle={state.toggle} />
     <div className="chart-inspect-region"><div className="chart-scroll-region"><svg className="chart habit-progress-chart" viewBox={`0 0 ${W} ${height}`} role="slider" tabIndex={0}
@@ -58,7 +59,7 @@ export function HabitProgressChart({ points, height = 310 }: { points: HabitActi
         <text x={L - 8} y={py + 4} textAnchor="end">{tick * countStep}</text><text x={W - R + 6} y={py + 4}>{tick * 25}%</text>
       </g>; })}
       <rect x={x(6)-slot/2} y={T} width={slot} height={plotHeight} fill="var(--acc)" opacity={0.05}/>
-      {days.map((day, i) => <text key={day} x={x(i)} y={height-7} textAnchor="middle">{labels[i]}</text>)}
+      {days.map((day, i) => <text key={day} x={x(i)} y={height-7} textAnchor="middle">{W < 400 && day !== today ? Number(day.slice(-2)) : labels[i]}</text>)}
       {points.map((p, i) => {
         const bw = Math.min(18, slot * 0.64);
         return <g key={p.day}>
