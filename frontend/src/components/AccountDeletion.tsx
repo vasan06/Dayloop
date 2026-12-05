@@ -44,13 +44,13 @@ export default function AccountDeletion() {
         method: "POST", body: JSON.stringify({ confirmation }),
       });
       accepted = true;
-      await client.cancelQueries();
+      await client.cancelQueries().catch(() => {});
       client.clear();
       resetMobileWorkspace();
       const cleanup = await Promise.allSettled([clearAccountAlerts(), forgetAccount(user.uid)]);
-      await signOut(auth);
-      await eraseMobileAccount(user.uid);
-      if (cleanup.some(result => result.status === "rejected")) throw new Error("Device cleanup incomplete.");
+      const sessionCleanup = await Promise.allSettled([signOut(auth)]);
+      const databaseCleanup = await Promise.allSettled([eraseMobileAccount(user.uid)]);
+      if ([...cleanup, ...sessionCleanup, ...databaseCleanup].some(result => result.status === "rejected")) throw new Error("Device cleanup incomplete.");
       toast("Account deletion accepted. Permanent cleanup is being processed.", "ok");
     } catch (reason) {
       if (accepted) {
