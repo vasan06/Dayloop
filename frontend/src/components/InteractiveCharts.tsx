@@ -7,7 +7,7 @@ export function usePlotWidth(fallback: number) {
   useLayoutEffect(() => {
     const node=ref.current;
     if(!node)return;
-    const resize=()=>{const next=Math.floor(node.getBoundingClientRect().width);if(next>0)setWidth(next);};
+    const resize=()=>{const next=node.clientWidth;if(next>0)setWidth(next);};
     resize();
     const observer=new ResizeObserver(resize);observer.observe(node);
     return ()=>observer.disconnect();

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, signOut } from "firebase/auth";
+import { EmailAuthProvider, GoogleAuthProvider, reauthenticateWithCredential, reauthenticateWithPopup, signOut, deleteUser } from "firebase/auth";
 import { useQueryClient } from "@tanstack/react-query";
 import { firebaseAuth } from "../lib/firebase";
 import { nativeGoogleCredential, forgetAccount } from "../lib/accounts";
@@ -44,6 +44,11 @@ export default function AccountDeletion() {
         method: "POST", body: JSON.stringify({ confirmation }),
       });
       accepted = true;
+      // The server has erased the workspace and recorded the old UID.
+      // Recent reauthentication allows self-service Firebase deletion without Admin credentials.
+      let identityRemoved = false;
+      try { await deleteUser(user); identityRemoved = true; } catch { /* Durable server cleanup remains queued. */ }
+
       await client.cancelQueries().catch(() => {});
       client.clear();
       resetMobileWorkspace();
@@ -51,7 +56,7 @@ export default function AccountDeletion() {
       const sessionCleanup = await Promise.allSettled([signOut(auth)]);
       const databaseCleanup = await Promise.allSettled([eraseMobileAccount(user.uid)]);
       if ([...cleanup, ...sessionCleanup, ...databaseCleanup].some(result => result.status === "rejected")) throw new Error("Device cleanup incomplete.");
-      toast("Account deletion accepted. Permanent cleanup is being processed.", "ok");
+      toast(identityRemoved ? "Account and sign-in deleted. You can register again." : "Workspace deleted. Sign-in cleanup is pending.", "ok");
     } catch (reason) {
       if (accepted) {
         if (auth.currentUser?.uid === user.uid) await signOut(auth).catch(() => {});

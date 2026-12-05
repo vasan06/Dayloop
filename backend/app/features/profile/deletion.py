@@ -66,8 +66,6 @@ def request_deletion(uid: str) -> str:
 
 
 def process_one_deletion() -> bool:
-    if not configured():
-        return False
     with get_connection() as connection:
         row = connection.execute(
             "SELECT uid_hash,firebase_uid,user_id,attempts FROM account_deletions "
@@ -81,6 +79,8 @@ def process_one_deletion() -> bool:
                 folder = resolve_storage_path(str(row["user_id"]))
                 if folder.exists():
                     shutil.rmtree(folder)
+            if not configured():
+                raise RuntimeError("Firebase Admin cleanup is not configured.")
             try:
                 auth.delete_user(row["firebase_uid"], app=admin_app())
             except auth.UserNotFoundError:

@@ -12,6 +12,7 @@ test("switches between Firebase accounts and keeps failed sign-ins and deletion 
   };
   const userOf = (idToken: string) => JSON.parse(Buffer.from(idToken.split(".")[1], "base64url").toString()).sub as string;
   const headers = { "access-control-allow-origin": "*" };
+  const deletionOrder:string[]=[];
   await page.route("https://identitytoolkit.googleapis.com/**", async route => {
     const path = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON() ?? {};
@@ -20,6 +21,7 @@ test("switches between Firebase accounts and keeps failed sign-ins and deletion 
       const uid = body.email.split("@")[0];
       return route.fulfill({ headers, json: { localId: uid, email: body.email, idToken: token(uid), refreshToken: uid, expiresIn: "3600", registered: true } });
     }
+    if (path.endsWith("accounts:delete")) { deletionOrder.push("firebase:"+userOf(body.idToken)); return route.fulfill({headers,json:{}}); }
     if (path.endsWith("accounts:lookup")) {
       const uid = userOf(body.idToken);
       return route.fulfill({ headers, json: { users: [{ localId: uid, email: uid+"@example.test", emailVerified: true, providerUserInfo: [{ providerId: "password", email: uid+"@example.test", rawId: uid+"@example.test" }] }] } });
@@ -35,7 +37,7 @@ test("switches between Firebase accounts and keeps failed sign-ins and deletion 
     const path = new URL(route.request().url()).pathname;
     const authorization = route.request().headers().authorization;
     const uid = authorization ? userOf(authorization.slice(7)) : "none";
-    if (path.endsWith("/profile/account-deletion")) { deletionCalls++; return route.fulfill({ status: 503, json: { detail: "Unavailable" } }); }
+    if (path.endsWith("/profile/account-deletion")) { deletionCalls++; deletionOrder.push("database:"+uid); return route.fulfill({status:202,json:{status:"pending"}}); }
     if (path.endsWith("/profile")) return route.fulfill({ json: { item: { username: uid, display_name: uid, email: uid+"@example.test", age: 30, role: "working", tour_completed: true } } });
     if (path.endsWith("/streaks/overview")) return route.fulfill({ json: { combined: { current: 0 }, habits: [], events: [] } });
     if (path.endsWith("/notifications/center")) return route.fulfill({ json: { items: [], tasks: [], events: [], upcoming: [], native_habits: [] } });
@@ -73,4 +75,7 @@ test("switches between Firebase accounts and keeps failed sign-ins and deletion 
   await page.locator("#delete-confirmation").fill("DELETE");
   await expect(page.getByRole("button", { name: "Verify and permanently delete" })).toBeEnabled();
   expect(deletionCalls).toBe(0);
+  await page.getByRole("button", { name: "Verify and permanently delete" }).click();
+  await expect.poll(()=>deletionOrder).toEqual(["database:alpha","firebase:alpha"]);
+  expect(deletionCalls).toBe(1);
 });

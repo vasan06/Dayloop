@@ -7,12 +7,12 @@ test.beforeEach(async ({page})=>{
     return r.fulfill({json:p.endsWith("/profile")?{item:profile}:p.endsWith("/streaks/overview")?{combined:{current:0},habits:[],events:[]}:p.endsWith("/notifications/center")?{items:[],tasks:[],events:[],upcoming:[],native_habits:[]}:{items:[]}});
   });
 });
-test("replacement themes persist and preserve independent color mode",async({page})=>{
+test("original themes persist and preserve independent color mode",async({page})=>{
   await page.setViewportSize({width:360,height:800});
   await page.goto("/settings");
   await page.getByRole("button",{name:"Dark",exact:true}).click();
   const colors = new Set<string>();
-  for(const [id,name] of [["forest","Forest"],["lavender","Lavender"],["studio","Studio"],["copper","Copper"],["fjord","Fjord"],["orchid","Orchid Ink"],["graphite","Graphite"],["oat","Oat"]]){
+  for(const [id,name] of [["forest","Forest"],["lavender","Lavender"],["paper","Paper"],["calm","Calm"],["mono","Mono"],["ocean","Ocean"],["sunset","Sunset"],["terracotta","Terracotta"],["slate","Slate"],["rosewood","Rosewood"],["sandstone","Sandstone"]]){
     await page.getByRole("button",{name:new RegExp("^"+name)}).click();
     await expect(page.locator("html")).toHaveAttribute("data-preset",id);
     await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
@@ -20,7 +20,7 @@ test("replacement themes persist and preserve independent color mode",async({pag
   }
   expect(colors.size).toBeGreaterThan(3);
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-preset","oat");
+  await expect(page.locator("html")).toHaveAttribute("data-preset","sandstone");
   await page.screenshot({path:"docs/screenshots/corrective-themes-360-dark.png",fullPage:true});
   await page.getByRole("button",{name:"Light",exact:true}).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme","light");

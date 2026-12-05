@@ -1,7 +1,7 @@
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Edit2, Plus, Search, Trash2 } from "lucide-react";
+import { Edit2, Plus, Search, Trash2, List, LayoutGrid, Grid3X3 } from "lucide-react";
 import { Card, ConfirmModal, Empty, ErrorBox, FormModal, PageHead, Check22, Skeleton, confetti, type FieldDef } from "../components/ui";
 import { useCreateTask, useDeleteTask, useProjects, useTasks, useUpdateTask } from "../hooks/data";
 import { useNewParam } from "../hooks/useNewParam";
@@ -21,6 +21,7 @@ export default function Tasks() {
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const [isNew, closeNew, showNew] = useNewParam();
+  const [view,setView]=useWorkspaceState<"list"|"grid"|"matrix">("view","list");
   const [tab, setTab] = useWorkspaceState<Tab>("tab", "open");
   const [q, setQ] = useWorkspaceState("q", "");
   const [project, setProject] = useWorkspaceState("project", "");
@@ -36,7 +37,7 @@ export default function Tasks() {
     if (tab === "done" && t.status !== "completed") return false;
     if (project && t.project_id !== project) return false;
     return !q || t.title.toLowerCase().includes(q.toLowerCase());
-  }).sort((a, b) => (a.due_at ?? "9").localeCompare(b.due_at ?? "9")), [all, tab, project, q]);
+  }).sort((a, b) => Number(isOverdue(b))-Number(isOverdue(a)) || ["urgent","high","normal","low"].indexOf(a.priority)-["urgent","high","normal","low"].indexOf(b.priority) || (a.due_at ?? "9").localeCompare(b.due_at ?? "9")), [all, tab, project, q]);
 
   const projectName = (id: string | null) => projects.data?.find((p) => p.id === id)?.name;
   const fields = (): FieldDef[] => [
@@ -61,10 +62,11 @@ export default function Tasks() {
           <select className="btn" aria-label="Filter by project" value={project} onChange={(e) => setProject(e.target.value)}><option value="">All projects</option>{(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <label className="search"><Search className="ic" /><input placeholder="Filter tasks" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter tasks" /></label>
         </div>
+        <div className="collection-views" role="group" aria-label="Task view">{([["list",List],["grid",LayoutGrid],["matrix",Grid3X3]] as const).map(([mode,Icon])=><button key={mode} type="button" aria-pressed={view===mode} onClick={()=>setView(mode)}><Icon size={16}/>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</div>
         {tasks.isLoading ? <Skeleton rows={5} /> : tasks.isError ? <ErrorBox error={tasks.error} retry={() => void tasks.refetch()} /> : shown.length === 0 ? (
           <Empty title={all.length ? "Nothing here" : "No tasks yet"} hint={all.length ? "Try another filter." : "Capture your first task — it takes two seconds."} />
-        ) : <div className="list">{shown.map((t) => (
-          <div key={t.id} className={`li task-list-row ${t.status === "completed" ? "done" : ""}`}>
+        ) : <div className={"task-collection collection-"+view}>{shown.map((t) => (
+          <div key={t.id} className={`li task-list-row priority-surface priority-${t.priority} ${isOverdue(t)?"deadline-overdue":""} ${t.status === "completed" ? "done" : ""}`}>
             <Check22 on={t.status === "completed"} label={`Toggle ${t.title}`} onClick={() => { const completing=t.status !== "completed"; update.mutate({ id: t.id, status: completing ? "completed" : "not_started" }, { onSuccess: () => { if (completing) confetti(); } }); }} />
             <Link to={`/tasks/${t.id}`} className="t lnk task-list-title" style={{ textDecoration: "none", color: "inherit", padding: 0 }}><b>{t.title}</b>{projectName(t.project_id) && <span className="mute sm">{projectName(t.project_id)}</span>}</Link>
             <div className="task-list-meta"><span className={`pill task-priority task-priority-${t.priority} ${PRI_CLASS[t.priority]}`}>{priorityLabel[t.priority]}</span>

@@ -11,7 +11,7 @@ try {
   const theme = localStorage.getItem("dl-theme");
   if (theme === "light" || theme === "dark") root.dataset.theme = theme;
   const preset = localStorage.getItem("dayloop:appearance-preset");
-  root.dataset.preset = preset && ["studio","copper","fjord","orchid","graphite","oat","forest","lavender"].includes(preset) ? preset : "studio";
+  if (preset && ["paper","calm","mono","ocean","sunset","forest","lavender","terracotta","slate","rosewood","sandstone"].includes(preset)) root.dataset.preset = preset;
   root.dataset.density = localStorage.getItem("dayloop:density") || "comfortable";
   root.dataset.motion = localStorage.getItem("dayloop:motion") || "full";
 } catch { /* Browser storage can be unavailable in private modes. */ }

@@ -19,15 +19,15 @@ def test_deletion_guards(monkeypatch):
     client = TestClient(app)
     headers = {"Authorization": "Bearer synthetic"}
     called = []
-    monkeypatch.setattr(routes, "request_deletion", lambda uid: called.append(uid))
+    monkeypatch.setattr(routes, "request_deletion", lambda uid: called.append(uid) or "pending")
     monkeypatch.setattr(routes, "verify_firebase_id_token", lambda token: {"uid": "test", "auth_time": time.time()-601})
     assert client.post("/profile/account-deletion", json={"confirmation": "DELETE"}).status_code == 401
     assert client.post("/profile/account-deletion", headers=headers, json={"confirmation": "delete"}).status_code == 422
     assert client.post("/profile/account-deletion", headers=headers, json={"confirmation": "DELETE"}).status_code == 403
     monkeypatch.setattr(routes, "verify_firebase_id_token", lambda token: {"uid": "test", "auth_time": time.time()})
     monkeypatch.delenv("FIREBASE_ADMIN_CREDENTIALS_JSON", raising=False)
-    assert client.post("/profile/account-deletion", headers=headers, json={"confirmation": "DELETE"}).status_code == 503
-    assert not called
+    assert client.post("/profile/account-deletion", headers=headers, json={"confirmation": "DELETE"}).status_code == 202
+    assert called == ["test"]
 
 
 def test_deletion_isolated_and_retryable(monkeypatch, tmp_path):
@@ -42,7 +42,6 @@ def test_deletion_isolated_and_retryable(monkeypatch, tmp_path):
     monkeypatch.setattr(identity, "get_settings", lambda: {"auth_mode": "firebase", "app_env": "test"})
     monkeypatch.setattr(identity, "verify_firebase_id_token", lambda token: {"uid": uid})
     monkeypatch.setattr(routes, "verify_firebase_id_token", lambda token: {"uid": uid, "auth_time": time.time()})
-    monkeypatch.setattr(routes, "verify_deletion_ready", lambda uid: None)
     monkeypatch.setattr(deletion, "configured", lambda: True)
     monkeypatch.setattr(deletion, "admin_app", lambda: object())
     monkeypatch.setattr(deletion, "resolve_storage_path", lambda path: tmp_path / path)

@@ -56,15 +56,15 @@ function History({habit,events,today}:{habit:Habit;events:Event[];today:string})
   for(let d=start;d<=today;d=step(d,1))days.push(d);
   const months=new Map<string,string[]>();
   for(const d of days){const k=d.slice(0,7);months.set(k,[...(months.get(k)??[]),d]);}
-  const renderDays=(values:string[])=> <div className="streak-day-grid">{values.map(d=>{
+  const renderDays=(values:string[])=> <div className="streak-day-grid">{["M","T","W","T","F","S","S"].map((day,i)=><span key={"weekday"+i} className="streak-weekday" aria-hidden="true">{day}</span>)}{values.map((d,i)=>{
     const state=status(habit,d,today,byDate.get(d));
-    return <button type="button" key={d} className={`streak-day state-${state} ${currentDays.has(d)?"is-current":""} ${bestDays.has(d)?"is-best":""}`} aria-label={fmt(d)+": "+labels[state]+(bestDays.has(d)?", best run":"")} aria-pressed={selected===d} onClick={()=>setSelected(d)}>
+    return <button type="button" key={d} className={`streak-day state-${state} ${currentDays.has(d)?"is-current":""} ${bestDays.has(d)?"is-best":""}`} aria-label={fmt(d)+": "+labels[state]+(bestDays.has(d)?", best run":"")} aria-pressed={selected===d} style={i===0?{gridColumnStart:(new Date(d+"T00:00:00Z").getUTCDay()+6)%7+1}:undefined} title={fmt(d)+": "+labels[state]} onClick={()=>setSelected(d)}>
       <span className="sr-only">{fmt(d)}: {labels[state]}</span>
     </button>;
   })}</div>;
   return <section className="streak-expanded" aria-label={habit.name+" history"}>
     <div className="streak-period" role="group" aria-label="History period">{(["30","90","all"] as const).map(p=><button key={p} aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelected(null);}}>{p==="all"?"All":p+" days"}</button>)}</div>
-    {period==="all"?[...months].reverse().map(([month,values])=><details key={month} className="streak-month"><summary>{new Date(month+"-01T00:00:00Z").toLocaleDateString(undefined,{month:"long",year:"numeric",timeZone:"UTC"})}</summary>{renderDays(values)}</details>):renderDays(days)}
+    {[...months].reverse().map(([month,values])=><details key={period+":"+month} className="streak-month" open={period!=="all"}><summary>{new Date(month+"-01T00:00:00Z").toLocaleDateString(undefined,{month:"long",year:"numeric",timeZone:"UTC"})}</summary>{renderDays(values)}</details>)}
     {selected&&<div role="status" className="streak-day-detail"><b>{fmt(selected)} - {labels[status(habit,selected,today,byDate.get(selected))]}</b>{byDate.get(selected)?.reason&&<p>{byDate.get(selected)?.reason}</p>}</div>}
     <div className="streak-legend">{(["completed","failed","skipped","pending"] as Status[]).map(s=><span key={s}><i className={"state-"+s}/>{labels[s]}</span>)}</div>
   </section>;
