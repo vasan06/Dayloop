@@ -76,8 +76,15 @@ test.describe("Google sign-in", () => {
     });
   }
 
-  test("opens a Firebase Google popup in the browser", async ({ page, context }) => {
+  test("opens a Firebase Google popup in the browser", async ({ page }) => {
     await page.addInitScript(() => {
+      const open = window.open.bind(window);
+      window.open = (url, target, features) => {
+        // Exercise Firebase's popup call without navigating to an external provider.
+        const popup = open("about:blank", target, features);
+        if (popup) document.documentElement.dataset.googlePopupUrl = String(url);
+        return popup;
+      };
       const iframe = {
         async restyle() {},
         async ping() {},
@@ -95,7 +102,6 @@ test.describe("Google sign-in", () => {
         },
       });
     });
-    await context.route("https://dayloop-test.firebaseapp.com/__/auth/handler?*", (route) => route.fulfill({ body: "Google sign-in popup" }));
     await page.route("https://identitytoolkit.googleapis.com/**", (route) => route.fulfill({
       headers: { "access-control-allow-origin": "*" },
       json: { authorizedDomains: ["127.0.0.1"] },
@@ -103,13 +109,11 @@ test.describe("Google sign-in", () => {
 
     await page.goto("/");
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
-    const [popup] = await Promise.all([
-      page.waitForEvent("popup"),
-      page.getByRole("button", { name: "Continue with Google" }).click(),
-    ]);
-    await popup.waitForURL("https://dayloop-test.firebaseapp.com/__/auth/handler?*", { waitUntil: "commit" });
-    expect(new URL(popup.url()).searchParams.get("providerId")).toBe("google.com");
-    await popup.close();
+    await page.getByRole("button", { name: "Continue with Google" }).click();
+    const root = page.locator("html");
+    await expect(root).toHaveAttribute("data-google-popup-url", /^https:\/\/dayloop-test\.firebaseapp\.com\/__\/auth\/handler\?/);
+    const url = new URL((await root.getAttribute("data-google-popup-url"))!);
+    expect(url.searchParams.get("providerId")).toBe("google.com");
   });
 
   test("Android account picker cancellation allows another attempt", async ({ page }) => {
