@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import { useDismissNotification, useMarkAllNotificationsRead, useNotificationCenter, useProfile, useSearch, useStreakOverview } from "../hooks/data";
 import { toast } from "../lib/toast";
-import { initials } from "../lib/format";
 import { setTheme, useTheme } from "../hooks/useTheme";
 import { Modal, Toaster } from "./ui";
 import StreakTimeline from "./StreakTimeline";
@@ -18,6 +17,7 @@ import { isNativeMobile } from "../lib/mobileData";
 import { alertPermission, deadlinePreferences, taskDeadlineAlerts, nativeAlerts, requestAlertPermission, scheduleUpcomingAlerts, showAlert, type AlertPermission } from "../lib/notifications";
 
 import ReleaseInfo from "./ReleaseInfo";
+import IdentityAvatar from "./IdentityAvatar";
 import { savedAccounts, switchAccount } from "../lib/accounts";
 import { clearAccountAlerts } from "../lib/notifications";
 import { flushNoteDrafts } from "../pages/Notes";
@@ -35,6 +35,7 @@ const NAV = [
 ] as const;
 
 const mobileShortcuts = new Set<string>(["/", "/tasks", "/habits", "/finance"]);
+export const SWIPE_ROUTES = ["/","/tasks","/habits","/finance","/transactions","/budgets","/projects","/notes","/calendar","/analytics","/profile","/settings","/trackers"];
 
 const safeGet = (k: string) => { try { return window.localStorage.getItem(k); } catch { return null; } };
 const safeSet = (k: string, v: string) => { try { window.localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
@@ -69,7 +70,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     const overlay = document.querySelector('[role="dialog"], .profile-menu, .notification-center');
     if (!overlay && touch && event.touches.length === 1 && window.matchMedia("(max-width: 900px)").matches
       && touch.clientX > 16 && touch.clientX < window.innerWidth - 16
-      && (dock || !target?.closest("a,button,input,select,textarea,[contenteditable],svg,[role=slider],[role=dialog],[data-no-swipe]"))) {
+      && (dock || !target?.closest("input,select,textarea,[contenteditable],[role=slider],[role=dialog],[data-no-swipe]"))) {
       let scrollsHorizontally = false;
       for (let element = target; element && element !== event.currentTarget; element = element.parentElement) {
         if (element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)) {
@@ -101,7 +102,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     if (start && end && start.pathname === window.location.pathname) {
       const dx = end.clientX - start.x;
       const dy = end.clientY - start.y;
-      const shortcuts: string[] = [...mobileShortcuts, ...NAV.filter(item => !mobileShortcuts.has(item.to) && item.to !== "/trackers").map(item => item.to), "/transactions", "/budgets", "/profile", "/settings", "/trackers"];
+      const shortcuts = SWIPE_ROUTES;
       const current = start.pathname.startsWith("/tasks/") ? "/tasks" : start.pathname.startsWith("/projects/") ? "/projects" : start.pathname;
       const index = shortcuts.indexOf(current);
       const destination = shortcuts[((index < 0 ? 0 : index) + (dx < 0 ? 1 : -1) + shortcuts.length) % shortcuts.length];
@@ -356,7 +357,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
 
 
   const browseItems = (<nav className="browse-list" aria-label="Workspace sections">
-    {[...NAV.filter(item => !mobileShortcuts.has(item.to)), {to: "streaks", label: "Streak history", icon: Flame}]
+    {[...NAV.filter(item => !mobileShortcuts.has(item.to)), {to: "/transactions",label:"Transactions",icon:Wallet},{to:"/budgets",label:"Budgets",icon:Wallet},{to:"streaks", label: "Streak history", icon: Flame}]
       .sort((a,b) => a.label.localeCompare(b.label)).map(({to, icon: Icon, label}) =>
         to === "streaks" ? <button className="browse-row" key={to} type="button" data-tour="streaks" onClick={() => {setBrowseOpen(false);setStreakOpen(true);}}><Icon className="ic"/><span>{label}</span></button>
         : <NavLink className="browse-row" data-tour={label.toLowerCase()} key={to} to={to} onClick={() => setBrowseOpen(false)}><Icon className="ic"/><span>{label}</span></NavLink>)}
@@ -387,17 +388,16 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           {collapsed ? <b className="streak-collapsed-count">{streak}</b> : <div><b>{streak}-day streak</b><div className="sm" style={{ opacity: 0.7 }}>{streak ? "Keep the loop going" : "Check in a habit today"}</div></div>}
         </button>
         <div className="me">
-          <button className="av profile-avatar profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}>{initials(name)}</button>
+          <button className="av profile-avatar profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><IdentityAvatar name={name}/></button>
           <button className="profile-identity lab" onClick={() => navigate("/profile")} style={{ minWidth: 0, flex: 1 }}><b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</b><span className="sm" style={{ opacity: 0.7 }}>{profile.data?.username ? `@${profile.data.username}` : "Your profile"}</span></button>
           {profileOpen && createPortal(
             <div ref={profileMenuRef} className="profile-menu profile-menu-portal" role="group" aria-label="Account menu" style={{ left: collapsed ? 78 : 18 }}>
               <div className="profile-menu-heading">
-                <span className="profile-menu-avatar">{initials(name)}</span>
+                <IdentityAvatar name={name} className="profile-menu-avatar"/>
                 <span className="profile-menu-copy">
-                  <b>{name}</b>
+                  <span className="profile-menu-name-line"><b>{name}</b><button className="iconbtn profile-theme-toggle" onClick={()=>setTheme(nextTheme)} aria-label={`Switch to ${nextTheme} theme`}>{dark?<Sun className="ic"/>:<Moon className="ic"/>}</button></span>
                   {profile.data?.username && <small>{"@"+profile.data.username}</small>}
                 </span>
-                <button className="iconbtn profile-theme-toggle" onClick={()=>setTheme(nextTheme)} aria-label={`Switch to ${nextTheme} theme`}>{dark?<Sun className="ic"/>:<Moon className="ic"/>}</button>
               </div>
               <div className="profile-menu-actions">
                 <button onClick={() => { setProfileOpen(false); navigate("/profile"); }}>
@@ -420,7 +420,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
         </div>
       </nav>
 
-      <main className={`main ${entered ? "enter" : ""}`} id="main" tabIndex={-1} onTouchStart={startPull} onTouchMove={movePull} onTouchEnd={endPull} onTouchCancel={() => { pullStart.current = null; swipeStart.current = null; setPullDistance(0); }}>
+      <main className={`main ${entered ? "enter" : ""}`} id="main" tabIndex={-1} onTouchStart={event=>startPull(event,false)} onTouchMove={movePull} onTouchEnd={endPull} onTouchCancel={() => { pullStart.current = null; swipeStart.current = null; setPullDistance(0); }}>
         {staleCache && <div role="status" className="sm" style={{ padding: 8, textAlign: "center", background: "var(--butter)", color: "var(--ink)" }}>Showing saved data. Connect and pull down to refresh.</div>}
         {isNativeMobile && (pullDistance > 0 || refreshing) && <div role="status" aria-live="polite" style={{ textAlign: "center", padding: 8 }}>{refreshing ? "Refreshing…" : pullDistance >= 72 ? "Release to refresh" : "Pull to refresh"}</div>}
         <div className="bar">
@@ -429,7 +429,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           <div className="sp2" />
           <button className="kbar" onClick={() => setPaletteOpen(true)} aria-label="Open command palette"><Search className="ic" /><span>Search or jump to…</span><span className="kbd" style={{ flex: "none" }}>⌘K</span></button>
           <button className="iconbtn" aria-label="Open calendar" onClick={() => navigate("/calendar")}><CalendarDays className="ic" /></button>
-          <button className="iconbtn mobile-profile-trigger profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><UserCircle className="ic" /></button>
+          <button className="iconbtn mobile-profile-trigger profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><IdentityAvatar name={name}/></button>
           <div ref={notificationRef} style={{ position: "relative" }}>
             <button className="iconbtn" data-tour="notifications" aria-label={`Notifications, ${unreadCount} unread`} onClick={() => setNotificationsOpen((open) => !open)}>
               <Bell className="ic" />
@@ -445,12 +445,12 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
                 {(notificationCenter.data?.upcoming ?? []).filter((job) => job.source_type === "habit" && Date.parse(job.scheduled_at) <= Date.now()).slice(0, 8).map((job) => <button key={`due-habit-${job.id}`} className="notification-row is-overdue" onClick={() => navigate(job.source_id ? `/habits?highlight=${encodeURIComponent(job.source_id)}` : "/habits")}><span className="notification-kind">Habit</span><span><b>{job.title}</b><small>{job.body}</small></span></button>)}
               </div>
               <div className="notification-section"><b>Today</b>
-                {(notificationCenter.data?.events ?? []).filter((event) => new Date(event.start_at).toDateString() === new Date().toDateString()).map((event) => <button key={`event-${event.id}`} className={"notification-row"+(event.priority==="high"||event.priority==="urgent"?" priority-critical":"")} onClick={() => navigate(`/calendar?highlight=${encodeURIComponent(event.id)}`)}><span className="notification-kind">Event</span><span><b>{event.title}</b><small>{new Date(event.start_at).toLocaleTimeString()}</small></span></button>)}
+                {(notificationCenter.data?.events ?? []).filter((event) => new Date(event.start_at).toDateString() === new Date().toDateString()).map((event) => <button key={`event-${event.id}`} className={"notification-row"+(event.priority==="high"||event.priority==="urgent"?" priority-critical":"")} onClick={() => navigate(`/calendar?highlight=${encodeURIComponent(event.id)}`)}><span className="notification-kind">{event.priority==="urgent"?"Urgent":event.priority==="high"?"High":"Event"}</span><span><b>{event.title}</b><small>{new Date(event.start_at).toLocaleTimeString()}</small></span></button>)}
                 {(notificationCenter.data?.items ?? []).filter((item) => !item.read_at).slice(0, 6).map((item) => <button key={item.id} className="notification-row" onClick={() => navigate(item.source_type === "task" && item.source_id ? `/tasks/${item.source_id}` : item.source_type === "habit" && item.source_id ? `/habits?highlight=${item.source_id}` : item.source_type === "event" && item.source_id ? `/calendar?highlight=${item.source_id}` : item.click_path ?? "/")}><span className="notification-kind">Update</span><span><b>{item.title}</b><small>{item.body}</small></span><span className="notification-dismiss" role="button" aria-label={`Dismiss ${item.title}`} onClick={(event) => { event.stopPropagation(); dismissNotification.mutate(item.id); }}>×</span></button>)}
               </div>
               <div className="notification-section"><b>Upcoming</b>
                 {(notificationCenter.data?.upcoming ?? []).filter((job) => job.source_type === "habit").slice(0, 8).map((job) => <button key={job.id} className="notification-row" onClick={() => navigate("/habits")}><span className="notification-kind">Habit</span><span><b>{job.title}</b><small>{new Date(job.scheduled_at).toLocaleString()}</small></span></button>)}
-                {(notificationCenter.data?.events ?? []).filter((event) => new Date(event.start_at) > new Date()).slice(0, 8).map((event) => <button key={`upcoming-${event.id}`} className={"notification-row"+(event.priority==="high"||event.priority==="urgent"?" priority-high":"")} onClick={() => navigate(`/calendar?highlight=${encodeURIComponent(event.id)}`)}><span className="notification-kind">Event</span><span><b>{event.title}</b><small>{new Date(event.start_at).toLocaleString()}</small></span></button>)}
+                {(notificationCenter.data?.events ?? []).filter((event) => new Date(event.start_at) > new Date()).slice(0, 8).map((event) => <button key={`upcoming-${event.id}`} className={"notification-row"+(event.priority==="high"||event.priority==="urgent"?" priority-high":"")} onClick={() => navigate(`/calendar?highlight=${encodeURIComponent(event.id)}`)}><span className="notification-kind">{event.priority==="urgent"?"Urgent":event.priority==="high"?"High":"Event"}</span><span><b>{event.title}</b><small>{new Date(event.start_at).toLocaleString()}</small></span></button>)}
               </div>
             </div>}
           </div>

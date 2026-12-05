@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from app.features.admin import owner, routes
 
 
-def test_admin_requires_verified_owner_and_existing_key(monkeypatch):
+def test_admin_requires_verified_owner_without_separate_key(monkeypatch):
     configured_email = "owner@example.test"
     account_id = uuid4()
     settings = {"admin_owner_email": configured_email, "admin_key": "test-only-key"}
@@ -23,13 +23,13 @@ def test_admin_requires_verified_owner_and_existing_key(monkeypatch):
     application = FastAPI()
     application.include_router(routes.router)
     client = TestClient(application)
-    headers = {"Authorization": "Bearer synthetic-token", "X-DayLoop-Admin-Key": "test-only-key"}
+    headers = {"Authorization": "Bearer synthetic-token"}
     assert client.get("/admin/users", headers={"X-DayLoop-Admin-Key": "test-only-key"}).status_code == 401
     assert client.get("/admin/users", headers=headers).status_code == 403
     claims.update(email=configured_email, email_verified=False)
     assert client.get("/admin/users", headers=headers).status_code == 403
     claims.update(email_verified=True)
-    assert client.get("/admin/users", headers={**headers, "X-DayLoop-Admin-Key": "incorrect"}).status_code == 401
+    assert client.get("/admin/access", headers=headers).json() == {"allowed": True}
     result = client.get("/admin/users", headers=headers)
     assert result.status_code == 200
     assert result.json()["items"][0]["display_name"] == "Synthetic owner"
@@ -40,7 +40,6 @@ def test_admin_requires_verified_owner_and_existing_key(monkeypatch):
 
 def test_owner_deletion_protected_before_any_identity_operation(monkeypatch):
     account_id = uuid4()
-    monkeypatch.setattr(routes, "require_admin", lambda _: None)
     with pytest.raises(HTTPException) as exc:
-        routes.remove_user(account_id, {"confirmation": "DELETE", "email": "owner@example.test"}, {"id": account_id, "auth_time": time.time()}, "synthetic")
+        routes.remove_user(account_id, {"confirmation": "DELETE", "email": "owner@example.test"}, {"id": account_id, "auth_time": time.time()})
     assert exc.value.status_code == 403

@@ -107,7 +107,7 @@ export default function App() {
     }).catch((error) => console.warn("Notification actions unavailable", error instanceof Error ? error.message : "unknown"));
     return () => { active = false; dispose?.(); };
   }, [navigate]);
-  if (location.pathname.startsWith("/admin")) return <Suspense fallback={<div className="boot">Opening admin…</div>}><Admin /></Suspense>;
+
   return (
     <>
     <AndroidUpdate>
@@ -115,6 +115,7 @@ export default function App() {
       {(signOut, identity, profile) => (
         <WorkspaceSession key={identity} profile={profile}>
         <Routes>
+          <Route path="admin" element={<Suspense fallback={<div className="boot">Opening admin…</div>}><Admin /></Suspense>} />
           <Route path="notification-action" element={<LegacyNotificationRedirect />} />
           <Route element={<Shell onSignOut={signOut} identity={identity} />}>
             <Route index element={<Dashboard />} />

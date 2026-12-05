@@ -1,16 +1,33 @@
 {
-  "version": "1.2.3",
-  "build": 19,
+  "version": "1.2.4",
+  "build": 20,
   "releases": [
     {
-      "version": "1.2.3",
+      "version": "1.2.4",
       "status": "In development",
       "changes": [
-        "Appearance: Restored the twelve original workspace themes and their independent light and dark modes.",
-        "Profile: Replaced the theme menu row with a sun/moon icon and simplified account navigation.",
-        "Streaks: Monthly heatmaps with responsive cells and clear history spacing.",
-        "Tasks and habits: List, grid and compact matrix views, with priority-aware containers.",
-        "Account deletion: Erase the authenticated workspace first and attempt Firebase self-service identity removal; retain durable cleanup fallback."
+        "Tasks and Habits: Redesigned structured List rows, detailed Grid cards and compact icon-led Matrix tiles.",
+        "Priority Indicators: Replaced full-card warning tints with compact priority icons, labels and deadline indicators for tasks and calendar events.",
+        "Habits: Kept card surfaces and ordering stable when a daily check-in is completed, skipped or declined.",
+        "Profile: Added a custom geometric avatar and placed the light/dark toggle beside the profile name.",
+        "Administration: Removed the separate admin key and restricted navigation and API access to the configured, verified Firebase owner account.",
+        "Appearance: Preserved all 12 existing palettes, arranged them in a three-column selector and added a phone-oriented live preview.",
+        "Navigation: Included Transactions and Budgets next to Finance in the circular swipe route sequence.",
+        "Reliability: Added owner authorization and mobile layout regressions without changing accepted workspace features."
+      ]
+    },
+    {
+      "version": "1.2.3",
+      "status": "Released",
+      "changes": [
+        "Appearance: Restored all 12 original themes, including Forest and Lavender, with independent light and dark modes.",
+        "Profile: Replaced the labeled theme action with a sun/moon icon in the profile header. Removed the redundant Switch Account menu row; saved accounts remain accessible from Profile.",
+        "Streak History: Organized check-ins into monthly heatmaps with weekday labels, aligned cells and improved spacing on mobile screens.",
+        "Tasks and Habits: Added distinct List, Grid and Matrix layouts. Desktop views display one, two and four columns respectively; mobile views adapt to available space.",
+        "Priority Indicators: Added priority-aware task and habit containers, overdue deadline highlights and priority-based task ordering.",
+        "Account Deletion: Delete the authenticated workspace from the database before attempting Firebase identity removal. If identity removal fails, server cleanup remains queued and requires valid Firebase Admin configuration.",
+        "Charts: Stabilized responsive chart sizing and kept selected-point details below the chart.",
+        "Reliability: Corrected the desktop layout regression by using explicit grid tracks and verifying column counts, card positions, widths, overlap and overflow. All 41 browser regression tests passed."
       ]
     },
     {
@@ -100,5 +117,5 @@
       ]
     }
   ],
-  "androidVersionCode": 34
+  "androidVersionCode": 35
 }
