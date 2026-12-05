@@ -9,57 +9,30 @@ import { setTheme, useTheme } from "../hooks/useTheme";
 
 import ReleaseInfo from "../components/ReleaseInfo";
 
-type Preset = "forest" | "lavender" | "studio" | "copper" | "fjord" | "orchid" | "graphite" | "oat";
+type Preset = "default" | "paper" | "calm" | "mono" | "ocean" | "sunset" | "forest" | "lavender" | "terracotta" | "slate" | "rosewood" | "sandstone";
 type Density = "compact" | "comfortable" | "spacious";
 type Motion = "full" | "subtle" | "reduce";
 
 const PRESETS: Array<{ id: Preset; name: string; hint: string }> = [
-  {
-    "id": "studio",
-    "name": "Studio",
-    "hint": "Indigo and clean porcelain"
-  },
-  {
-    "id": "copper",
-    "name": "Copper",
-    "hint": "Warm copper on stone"
-  },
-  {
-    "id": "fjord",
-    "name": "Fjord",
-    "hint": "Petrol blue and mist"
-  },
-  {
-    "id": "orchid",
-    "name": "Orchid Ink",
-    "hint": "Deep orchid and warm grey"
-  },
-  {
-    "id": "graphite",
-    "name": "Graphite",
-    "hint": "Graphite with icy blue accents"
-  },
-  {
-    "id": "oat",
-    "name": "Oat",
-    "hint": "Muted oat and olive ink"
-  },
-  {
-    "id": "forest",
-    "name": "Forest",
-    "hint": "Soft woodland green"
-  },
-  {
-    "id": "lavender",
-    "name": "Lavender",
-    "hint": "Muted violet and lilac"
-  }
+  { id: "default", name: "DayLoop", hint: "Cobalt + cool neutral" },
+  { id: "paper", name: "Paper", hint: "Warm editorial neutral" },
+  { id: "calm", name: "Calm", hint: "Teal productivity" },
+  { id: "ocean", name: "Ocean", hint: "Blue + cyan contrast" },
+  { id: "sunset", name: "Sunset", hint: "Coral + amber warmth" },
+  { id: "mono", name: "Mono", hint: "Monochrome workspace" },
+  { id: "forest", name: "Forest", hint: "Soft woodland green" },
+  { id: "lavender", name: "Lavender", hint: "Muted violet and lilac" },
+  { id: "terracotta", name: "Terracotta", hint: "Clay and warm earth" },
+  { id: "slate", name: "Slate", hint: "Cool blue-grey" },
+  { id: "rosewood", name: "Rosewood", hint: "Rose and berry" },
+  { id: "sandstone", name: "Sandstone", hint: "Golden beige and ochre" },
+
 ];
 const stored = <T extends string>(k:string,f:T):T=>{try{return(localStorage.getItem(k) as T)||f}catch{return f}};
 
 export default function Settings(){
   const theme=useTheme();
-  const [preset,setPreset]=useState<Preset>(()=>{const saved=stored<string>("dayloop:appearance-preset","studio");return PRESETS.some(item=>item.id===saved)?saved as Preset:"studio";});
+  const [preset,setPreset]=useState<Preset>(()=>{const saved=stored<string>("dayloop:appearance-preset","default");return PRESETS.some(item=>item.id===saved)?saved as Preset:"default";});
   const [density,setDensity]=useState<Density>(()=>stored("dayloop:density","comfortable"));
   const [motion,setMotion]=useState<Motion>(()=>stored("dayloop:motion","full"));
   const [previewKey,setPreviewKey]=useState(0);
@@ -81,7 +54,7 @@ export default function Settings(){
     }
   }
 
-  useEffect(()=>{document.documentElement.dataset.preset=preset;try{localStorage.setItem("dayloop:appearance-preset",preset)}catch{}},[preset]);
+  useEffect(()=>{preset==="default"?document.documentElement.removeAttribute("data-preset"):document.documentElement.dataset.preset=preset;try{localStorage.setItem("dayloop:appearance-preset",preset)}catch{}},[preset]);
   useEffect(()=>{document.documentElement.dataset.density=density;try{localStorage.setItem("dayloop:density",density)}catch{}},[density]);
   useEffect(()=>{document.documentElement.dataset.motion=motion;try{localStorage.setItem("dayloop:motion",motion)}catch{};setPreviewKey((v)=>v+1)},[motion]);
 

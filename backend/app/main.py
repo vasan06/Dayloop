@@ -48,9 +48,8 @@ def create_app() -> FastAPI:
         apply_migrations()
         from app.worker import run_worker
         threading.Thread(target=run_worker, daemon=True, name="dayloop-notifications").start()
-        from app.features.profile.deletion import configured, run_deletion_worker
-        if configured():
-            threading.Thread(target=run_deletion_worker, daemon=True, name="dayloop-account-deletions").start()
+        from app.features.profile.deletion import run_deletion_worker
+        threading.Thread(target=run_deletion_worker, daemon=True, name="dayloop-account-deletions").start()
 
     # The web client sends the local development identity headers, which makes
     # browsers issue an OPTIONS preflight before every API request.  Without

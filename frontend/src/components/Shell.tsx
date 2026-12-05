@@ -397,6 +397,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
                   <b>{name}</b>
                   {profile.data?.username && <small>{"@"+profile.data.username}</small>}
                 </span>
+                <button className="iconbtn profile-theme-toggle" onClick={()=>setTheme(nextTheme)} aria-label={`Switch to ${nextTheme} theme`}>{dark?<Sun className="ic"/>:<Moon className="ic"/>}</button>
               </div>
               <div className="profile-menu-actions">
                 <button onClick={() => { setProfileOpen(false); navigate("/profile"); }}>
@@ -410,15 +411,8 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
                 <button className="profile-menu-logout" onClick={() => { setProfileOpen(false); onSignOut(); }}>
                   <span className="profile-menu-action-icon"><LogOut className="ic" /></span><span><b>Log out</b><small>End this session securely</small></span>
                 </button>
-                <button onClick={async () => {
-                  setProfileOpen(false);
-                  const target = savedAccounts().find(account => account.uid !== identity);
-                  if (!target) { navigate("/profile#accounts"); return; }
-                  try { await switchAccount(target.uid, async () => { await flushNoteDrafts(queryClient); await clearAccountAlerts(); }); navigate("/", {replace:true}); }
-                  catch (error) { toast(error instanceof Error ? error.message : "Could not switch accounts.", "error"); }
-                }}><span className="profile-menu-action-icon"><Repeat className="ic" /></span><span><b>Switch account</b><small>Switch to a saved workspace</small></span></button>
                 <button data-tour="feedback" onClick={() => { setProfileOpen(false); setFeedbackOpen(true); }}><span className="profile-menu-action-icon"><MessageSquare className="ic" /></span><span><b>Feedback</b><small>Share your suggestions</small></span></button>
-                <button onClick={() => setTheme(nextTheme)} aria-label={`Switch to ${nextTheme} theme`}><span className="profile-menu-action-icon">{dark ? <Sun className="ic"/> : <Moon className="ic"/>}</span><span><b>Switch theme</b><small>Toggle light or dark</small></span></button>
+
               </div>
             </div>,
             document.body

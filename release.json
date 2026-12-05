@@ -1,7 +1,18 @@
 {
-  "version": "1.2.2",
-  "build": 18,
+  "version": "1.2.3",
+  "build": 19,
   "releases": [
+    {
+      "version": "1.2.3",
+      "status": "In development",
+      "changes": [
+        "Appearance: Restored the twelve original workspace themes and their independent light and dark modes.",
+        "Profile: Replaced the theme menu row with a sun/moon icon and simplified account navigation.",
+        "Streaks: Monthly heatmaps with responsive cells and clear history spacing.",
+        "Tasks and habits: List, grid and compact matrix views, with priority-aware containers.",
+        "Account deletion: Erase the authenticated workspace first and attempt Firebase self-service identity removal; retain durable cleanup fallback."
+      ]
+    },
     {
       "version": "1.2.2",
       "status": "In development",
@@ -89,5 +100,5 @@
       ]
     }
   ],
-  "androidVersionCode": 33
+  "androidVersionCode": 34
 }

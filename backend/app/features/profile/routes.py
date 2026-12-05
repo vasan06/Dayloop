@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg.errors import UniqueViolation
 
 from app.core.auth import get_current_user, verify_firebase_id_token
-from app.features.profile.deletion import request_deletion, verify_deletion_ready
+from app.features.profile.deletion import request_deletion
 from app.core.database import fetch_one
 from app.schemas.inputs import ProfileFields
 
@@ -74,5 +74,4 @@ def delete_account(payload: dict, authorization: str | None = Header(default=Non
         raise HTTPException(401, "Invalid authentication.")
     if not math.isfinite(age) or not -30 <= age <= 300:
         raise HTTPException(403, "Sign in again before deleting your account.")
-    verify_deletion_ready(uid)
     return {"status": request_deletion(uid)}
