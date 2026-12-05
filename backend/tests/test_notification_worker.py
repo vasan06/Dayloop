@@ -47,3 +47,36 @@ def test_due_habit_job_creates_inbox_entry_and_next_reminder(monkeypatch):
     assert any(query.startswith("INSERT INTO notifications") and params[0] == user_id for query, params in calls)
     assert any(query.startswith("UPDATE notification_jobs SET status='sent'") and params == (job_id,) for query, params in calls)
     assert rescheduled == [(user_id, habit)]
+
+
+def test_due_job_for_completed_task_is_cancelled(monkeypatch):
+    job = {"id": uuid4(), "user_id": uuid4(), "source_id": uuid4(), "source_type": "task",
+           "title": "Task due", "body": "", "scheduled_at": datetime.now(UTC)}
+    calls = []
+
+    class Result:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def fetchall(self):
+            return self.rows
+
+        def fetchone(self):
+            return next(iter(self.rows), None)
+
+    class Connection:
+        def execute(self, query, params=()):
+            calls.append((query, params))
+            if query.startswith("SELECT id,user_id"):
+                return Result([job])
+            assert not query.startswith("INSERT INTO notifications")
+            return Result([])
+
+    @contextmanager
+    def connection():
+        yield Connection()
+
+    monkeypatch.setattr(worker, "get_connection", connection)
+    assert worker.process_due_notifications() == 0
+    assert any(query.startswith("UPDATE notification_jobs SET status='cancelled'") and params == (job["id"],)
+               for query, params in calls)

@@ -57,9 +57,8 @@ async function metrics(days: number): Promise<object> {
     },
   };
 }
-async function financeSummary(): Promise<object> {
+async function financeSummary(month = today().slice(0, 7)): Promise<object> {
   const [transactions,categories] = await Promise.all([rows("/finance/transactions"),rows("/finance/categories")]);
-  const month = new Date().toISOString().slice(0,7);
   const current = transactions.filter((t)=>day(t.transaction_date).startsWith(month));
   const expenses = current.filter((t)=>t.transaction_type==="expense");
   const income = current.filter((t)=>t.transaction_type==="income").reduce((a,v)=>a+num(v.amount),0);
@@ -122,8 +121,21 @@ async function searchLocal(query: string): Promise<object> {
   return {items:matches.slice(0,60)};
 }
 export async function deriveOffline(path: string): Promise<unknown | null> {
-  if (path.startsWith("/insights/overview?days=")) return metrics(Number(new URLSearchParams(path.split("?")[1]).get("days"))||35);
-  if (path==="/finance/summary") return financeSummary();
+  if (path.startsWith("/insights/overview?days=")) {
+    const params = new URLSearchParams(path.split("?")[1]);
+    // Historical views must use their exact saved response, never a current-period substitute.
+    return params.has("end_date") ? null : metrics(Number(params.get("days")) || 35);
+  }
+  if (path === "/finance/summary") return financeSummary();
+  if (path === "/finance/summary?month=" + today().slice(0, 7)) {
+    return await cachedResponse(path) ?? financeSummary();
+  }
+  if (path === "/finance/transactions?month=" + today().slice(0, 7)) {
+    const saved = await cachedResponse<{ items: Row[] }>("/finance/transactions");
+    return await cachedResponse(path) ?? (saved ? {
+      items: saved.items.filter((transaction) => day(transaction.transaction_date).startsWith(today().slice(0, 7))),
+    } : null);
+  }
   if (path.startsWith("/habits/insights?days=")) return habitInsights(Number(new URLSearchParams(path.split("?")[1]).get("days"))||42);
   if (path==="/habits/streaks/overview") return streakOverview();
   if (path.startsWith("/search?q=")) return searchLocal(decodeURIComponent(path.split("?q=")[1]));

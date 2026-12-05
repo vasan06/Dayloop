@@ -24,7 +24,7 @@ export const useHabits = () => useQuery({ queryKey: keys.habits, queryFn: items<
 export const useHabitInsights = (days = 42) =>
   useQuery({ queryKey: ["habit-insights", days], queryFn: () => apiRequest<HabitInsights>(`/habits/insights?days=${days}`) });
 export const useNotes = () => useQuery({ queryKey: keys.notes, queryFn: items<NotePage>("/notes") });
-export const useTransactions = () => useQuery({ queryKey: keys.transactions, queryFn: items<Transaction>("/finance/transactions") });
+export const useTransactions = (month?: string) => useQuery({ queryKey: month ? [...keys.transactions, month] : keys.transactions, queryFn: items<Transaction>("/finance/transactions" + (month ? "?month=" + month : "")) });
 export const useCategories = () => useQuery({ queryKey: keys.categories, queryFn: items<Category>("/finance/categories") });
 export const useBudgets = () => useQuery({ queryKey: keys.budgets, queryFn: items<Budget>("/finance/budgets") });
 export const useSavings = () => useQuery({ queryKey: keys.savings, queryFn: items<SavingsGoal>("/finance/savings") });
@@ -44,7 +44,12 @@ export const useArchiveTracker = () =>
   useAction((id: string) => apiRequest(`/trackers/${id}`, { method: "DELETE" }), [keys.trackers], "Tracker archived");
 export const useAddTrackerEntry = () => useAction(({ id, ...entry }: { id: string; numeric_value: number; notes: string }) =>
   apiRequest(`/trackers/${id}/entries`, { method: "POST", ...json(entry) }), [["tracker-entries"]], "Entry recorded");
-export const useSummary = () => useQuery({ queryKey: keys.summary, queryFn: () => apiRequest<FinanceSummary>("/finance/summary") });
+export const useUpdateTrackerEntry = () => useAction(
+  ({ trackerId, entryId, ...entry }: { trackerId: string; entryId: string; numeric_value: number; notes: string }) =>
+    apiRequest(`/trackers/${trackerId}/entries/${entryId}`, { method: "PUT", ...json(entry) }),
+  [["tracker-entries"]], "Entry updated",
+);
+export const useSummary = (month?: string) => useQuery({ queryKey: month ? [...keys.summary, month] : keys.summary, queryFn: () => apiRequest<FinanceSummary>("/finance/summary" + (month ? "?month=" + month : "")) });
 export const useEvents = () => useQuery({ queryKey: keys.events, queryFn: items<CalendarEvent>("/calendar/events") });
 export const useNotifications = (unreadOnly = false) => useQuery({ queryKey: [...keys.notifications, unreadOnly], queryFn: items<Notification>(`/notifications${unreadOnly ? "?unread_only=true" : ""}`) });
 export const useMarkNotificationRead = () => useAction((id: string) => apiRequest(`/notifications/${id}/read`, { method: "PATCH" }), [keys.notifications]);
@@ -68,8 +73,11 @@ export const useStreakOverview = () => useQuery({
     longest: number;
   }>("/habits/streaks/overview"),
 });
-export const useInsights = (days: number) =>
-  useQuery({ queryKey: [...keys.insights, days], queryFn: () => apiRequest<Insights>(`/insights/overview?days=${days}`) });
+export const useInsights = (days: number, endDate?: string) =>
+  useQuery({
+    queryKey: endDate ? [...keys.insights, days, endDate] : [...keys.insights, days],
+    queryFn: () => apiRequest<Insights>(`/insights/overview?days=${days}` + (endDate ? "&end_date=" + endDate : "")),
+  });
 export const useSearch = (q: string) =>
   useQuery({ queryKey: ["search", q], queryFn: items<SearchResult>(`/search?q=${encodeURIComponent(q)}`), enabled: q.trim().length >= 2 });
 export const useHabitEntries = (id: string | null) =>

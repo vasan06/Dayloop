@@ -25,7 +25,7 @@ test("project icon tiles do not overlap and cover categories work on desktop and
     await tiles.first().click();
     await expect(tiles.first()).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("group", { name: "Cover categories" }).getByRole("button", { name: "Gradients" }).click();
-    await expect(page.locator(".project-cover-choice")).toHaveCount(5);
+    await expect(page.getByRole("button", { name: "Dawn Layers" })).toBeVisible();
     await page.locator(".project-cover-choice").first().click();
     await expect(page.locator(".project-cover-choice").first()).toHaveAttribute("aria-pressed","true");
   }

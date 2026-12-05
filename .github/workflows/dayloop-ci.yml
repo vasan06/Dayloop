@@ -1,0 +1,78 @@
+name: DayLoop CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  merge_group:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-dayloop-ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: DayLoop required checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: dayloop
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: dayloop_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dayloop -d dayloop_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      CI: 'true'
+      DATABASE_URL: postgresql://dayloop:test-only-password@127.0.0.1:5432/dayloop_ci
+      DAYLOOP_TEST_POSTGRES_URL: postgresql://dayloop:test-only-password@127.0.0.1:5432/dayloop_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies
+        run: |
+          python -m pip install -r backend/requirements.txt
+          npm ci
+      - name: Test migrations and backend
+        working-directory: backend
+        run: |
+          python -m app.db.migrate
+          python -m pytest -q
+      - name: Check frontend types and unit tests
+        run: |
+          npm run typecheck
+          node --test frontend/tests/*.test.mjs
+      - name: Build frontend
+        run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser tests
+        run: npm run test:e2e -- --workers=1 --reporter=github
+      - name: Upload browser failure traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dayloop-browser-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 3

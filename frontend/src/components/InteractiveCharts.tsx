@@ -68,11 +68,11 @@ export function changeText(values: number[], index: number, labels: string[], fo
 type TrendProps = {
   labels: string[]; series: Series[]; height?: number; format?: Format; axisFormat?: Format;
   yLabel?: string; xLabel?: string; compare?: boolean; bar?: boolean;
-  spark?: boolean; width?: number; angledLabels?: boolean; details?: (string | null | undefined)[];
+  spark?: boolean; width?: number; angledLabels?: boolean; tickLabels?: string[]; details?: (string | null | undefined)[];
 };
 
 function TrendChart({ labels, series, height = 210, width = 620, format = numberFormat, axisFormat = format,
-  yLabel = "Completions", xLabel = "Date", compare = true, bar = false, spark = false, details, angledLabels = false }: TrendProps) {
+  yLabel = "Completions", xLabel = "Date", compare = true, bar = false, spark = false, details, angledLabels = false, tickLabels }: TrendProps) {
   const names = series.map(item => item.name);
   const state = useChartSelection(labels, names);
   if (!labels.length || !series.length) return <span className="sm mute">No observations yet.</span>;
@@ -128,7 +128,7 @@ function TrendChart({ labels, series, height = 210, width = 620, format = number
           <text x={left - 6} y={y(v) + 3} textAnchor="end">{axisFormat(v)}</text></g>;
       })}
       {!spark && labels.map((label, i) => i % interval === 0 || i === labels.length - 1 && (i % interval > interval / 2) ?
-        <text key={i} x={x(i)} y={angledLabels ? height - bottom + 12 : height - 22} textAnchor={angledLabels ? "start" : "middle"} transform={angledLabels ? `rotate(45 ${x(i)} ${height - bottom + 12})` : undefined}>{label}</text> : null)}
+        <text key={i} x={x(i)} y={angledLabels ? height - bottom + 12 : height - 22} textAnchor={angledLabels ? "start" : "middle"} transform={angledLabels ? `rotate(45 ${x(i)} ${height - bottom + 12})` : undefined}>{tickLabels?.[i] ?? label}</text> : null)}
       {!spark && <text className="axis-title" x={left + plotW / 2} y={height - 4} textAnchor="middle">{xLabel}</text>}
       {!spark && <text className="axis-title" x={12} y={top + plotH / 2} textAnchor="middle" transform={`rotate(-90 12 ${top + plotH / 2})`}>{yLabel}</text>}
       {selected !== null && <line className="chart-select-line" x1={x(selected)} x2={x(selected)} y1={top} y2={height - bottom} />}
