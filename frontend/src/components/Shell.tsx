@@ -64,8 +64,8 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     const target = event.target instanceof Element ? event.target : null;
     const overlay = document.querySelector('[role="dialog"], .profile-menu, .notification-center');
     if (!overlay && touch && event.touches.length === 1 && window.matchMedia("(max-width: 900px)").matches
-      && touch.clientX > 24 && touch.clientX < window.innerWidth - 24
-      && !target?.closest("a,button,input,select,textarea,[contenteditable],svg,[role=slider],[role=dialog]")) {
+      && touch.clientX > 16 && touch.clientX < window.innerWidth - 16
+      && !target?.closest("a,button,input,select,textarea,[contenteditable],svg,[role=slider],[role=dialog],[data-no-swipe]")) {
       let scrollsHorizontally = false;
       for (let element = target; element && element !== event.currentTarget; element = element.parentElement) {
         if (element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)) {
@@ -97,9 +97,9 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     if (start && end && start.pathname === window.location.pathname) {
       const dx = end.clientX - start.x;
       const dy = end.clientY - start.y;
-      const shortcuts = [...mobileShortcuts];
+      const shortcuts = NAV.map(item => item.to);
       const index = shortcuts.indexOf(start.pathname);
-      const destination = shortcuts[index + (dx < 0 ? 1 : -1)];
+      const destination = index >= 0 ? shortcuts[index + (dx < 0 ? 1 : -1)] : undefined;
       if (index >= 0 && destination && Math.abs(dx) >= 72 && Math.abs(dx) > 1.6 * Math.abs(dy)) {
         setPullDistance(0);
         navigate(destination);
