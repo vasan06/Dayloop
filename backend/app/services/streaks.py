@@ -1,4 +1,4 @@
-﻿from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import HTTPException
@@ -49,14 +49,14 @@ def measurable_status(value: float | None, target: float | None, target_type: st
     return "completed" if value >= target else "failed"
 
 
-def streak_history(entries: list[dict], schedule_type: str, schedule_config: dict, today: date) -> dict:
+def streak_history(entries: list[dict], schedule_type: str, schedule_config: dict, today: date, start: date | None = None) -> dict:
     by_date = {e["entry_date"]: e["status"] for e in entries if e["entry_date"] <= today}
     current = []
     previous = []
     longest = 0
     last_break = None
     events = []
-    day = min(by_date, default=today)
+    day = min(min(by_date, default=today), start or today)
     while day <= today:
         status = by_date.get(day)
         if habit_is_scheduled(day, schedule_type, schedule_config):

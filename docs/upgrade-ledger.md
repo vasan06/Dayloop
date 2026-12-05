@@ -11,7 +11,7 @@
 | Item | Status | Evidence / root cause |
 |---|---|---|
 | 1 Update logo | Needs physical device | Four browser acceptance tests passed at 360/412px light/dark; eight screenshots captured; native compile passed. |
-| 2 Streak history | Not done | Await item audit |
+| 2 Streak history | Browser verified | One expandable habit row; 4 mobile viewport tests, 3 streak unit tests, 4 screenshots. Physical device pending. |
 | 3 Habit heatmap | Not done | Await item audit |
 | 4 Reminder resolution | Not done | Await item audit |
 | 5 Notes | Not done | Await item audit |
@@ -39,3 +39,7 @@
 - Evidence: docs/screenshots/item-1-{360,412}-{light,dark}-{dot,popover}.png (8 actual Chromium renders, native bridge and API fixtures). Four tests assert header button hit targets, panel version text, persistence after dismissal, download failure/retry, verification, ready/install states, removal after installed version changes, and mandatory update policy. Direct image inspection through Desktop Commander was denied by its allowed-directory configuration; screenshots were captured and layout/interactivity assertions passed but no independent visual inspection or physical-device run was performed.
 - Validation: typecheck and production web build passed; 23 browser tests and 11 sync tests passed before final mandatory-policy/current-version test additions. Final typecheck, production build and 4 targeted tests passed after those changes. 17 backend tests passed against a fresh isolated PostgreSQL 17 database (unchanged backend). Android Java compile passed; no production-signed APK, real phone install, live updater download, or new-theme checks completed. No frontend lint script in package.json. Existing large-bundle warning remains.
 - Status: Needs physical device. Items 2-19 are not done and not represented as complete. Do not merge or release this partial corrective branch.
+
+### Item 2 - Streak overview
+- Removed duplicate habit chart/list/disclosure; one row per habit with current/best counts, expandable daily history, 30/90/all period controls, explicit status and run markers. API adds per-habit schedule and best streak; missed dates before first input included. Existing schedule history is not reconstructed.
+- Typecheck passed; 3 backend tests and 6 existing browser regressions passed. Four new viewport/theme browser tests passed after correcting locale-sensitive selectors. Screenshots item-2-*.png captured, independent visual review pending.

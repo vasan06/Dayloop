@@ -231,13 +231,20 @@ def streak_overview(user: dict = Depends(get_current_user)) -> dict:
     for habit in habits:
         habit_day = local_today(habit["timezone"])
         history = normalize_zero_target_entries(habit, entries[habit["id"]], habit_day)
-        result = streak_history(history, habit["schedule_type"] or "daily", habit["schedule_config"] or {}, habit_day)
+        start = habit_start_date(habit, habit_day)
+        result = streak_history(history, habit["schedule_type"] or "daily", habit["schedule_config"] or {}, habit_day, start=start)
         current = result["current"]
         longest = max(longest, result["longest"])
         individual.append({
             "habit_id": habit["id"], "name": habit["name"], "current": len(current),
             "start": current[0] if current else None, "last_update": habit_day,
-            "break_date": result["last_break"],
+            "break_date": result["last_break"], "best": result["longest"],
+            "created_day": min([start] + [e["entry_date"] for e in history]),
+            "schedule_type": habit["schedule_type"] or "daily",
+            "weekdays": (habit["schedule_config"] or {}).get("weekdays", []),
+            "color": habit.get("color"),
+            "active_today": habit_is_scheduled(habit_day, habit["schedule_type"] or "daily", habit["schedule_config"] or {}),
+            "today_status": next((e["status"] for e in history if e["entry_date"] == habit_day), None),
         })
         logged = {entry["entry_date"]: entry for entry in history}
         for event in result["events"]:

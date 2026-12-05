@@ -10,7 +10,6 @@ import { toast } from "../lib/toast";
 import { initials } from "../lib/format";
 import { setTheme, useTheme } from "../hooks/useTheme";
 import { Modal, Toaster } from "./ui";
-import { AxisBars } from "./InteractiveCharts";
 import StreakTimeline from "./StreakTimeline";
 import { apiRequest } from "../lib/api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -468,15 +467,8 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           {browseItems}
         </section>, document.body
       ) : browseOpen && <Modal title="Browse workspace" onClose={() => setBrowseOpen(false)}>{browseItems}</Modal>}
-      {streakOpen && <Modal title="Streak history" onClose={() => setStreakOpen(false)}>
-          <details className="streak-count-dropdown"><summary><span><small>Combined streak</small><strong>{streak} days</strong></span><span className="streak-count-disclosure">View all habit timelines <span aria-hidden="true">&#8964;</span></span></summary><StreakTimeline events={streakOverview.data?.events ?? []} habits={streakOverview.data?.habits ?? []} /></details>
-          <div className="streak-summary"><div><small>Longest streak</small><b>{streakOverview.data?.longest ?? streak} days</b></div><div><small>Combined update</small><b>{streakOverview.data?.combined?.last_update ?? "Today"}</b></div></div>
-          {(streakOverview.data?.habits?.length ?? 0) > 0 && <div className="streak-chart"><b>Individual habit streaks</b><AxisBars compare={false} labels={(streakOverview.data?.habits ?? []).map((habit) => habit.name)} values={(streakOverview.data?.habits ?? []).map((habit) => habit.current)} color="var(--amber)" height={210} angledLabels yLabel="Current streak (days)" xLabel="Habit" /></div>}
-          <div className="streak-habit-list">
-            {(streakOverview.data?.habits ?? []).map((habit) => <div className="streak-habit-row" key={habit.habit_id}><span className="fl"><Flame className="ic" /></span><div><b>{habit.name}</b><small>{habit.current} consecutive days · updated {habit.last_update}</small>{habit.break_date && <small>Last break: {habit.break_date}</small>}</div><strong>{habit.current}</strong></div>)}
-            {!streakOverview.data?.habits?.length && <div className="streak-empty">Create a habit to start your first streak.</div>}
-          </div>
-
+      {streakOpen && <Modal title="Streak overview" onClose={() => setStreakOpen(false)}>
+        {streakOverview.isError ? <div role="alert">Could not load streaks. <button className="btn" onClick={() => void streakOverview.refetch()}>Retry</button></div> : streakOverview.isLoading ? <p role="status">Loading streaks...</p> : <StreakTimeline events={streakOverview.data?.events ?? []} habits={streakOverview.data?.habits ?? []} combined={streak} longest={streakOverview.data?.longest ?? 0} today={streakOverview.data?.today} />}
       </Modal>}
       {paletteOpen && <Palette onClose={() => setPaletteOpen(false)} />}
       <Toaster />

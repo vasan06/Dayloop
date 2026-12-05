@@ -118,19 +118,16 @@ test("finance month navigation loads matching totals and transactions", async ({
 });
 
 test("streak history consolidates adjoining dates by outcome", async ({ page }) => {
-  await page.route("**/api/v1/habits/streaks/overview", (route) => route.fulfill({ json: {
-    combined: { current: 2 }, habits: [{ habit_id: "walk", name: "Walk", current: 2 }], events: [
-      { habit_id: "walk", event_type: "continued", event_date: "2026-12-03" },
-      { habit_id: "walk", event_type: "failed", event_date: "2026-12-01" },
-      { habit_id: "walk", event_type: "resumed", event_date: "2026-12-02" },
-    ],
-  } }));
+  await page.route("**/api/v1/habits/streaks/overview", route => route.fulfill({json:{
+    today:"2026-12-05",combined:{current:2},longest:2,
+    habits:[{habit_id:"walk",name:"Walk",current:2,best:2,created_day:"2026-12-01",schedule_type:"daily",active_today:true}],
+    events:[{habit_id:"walk",event_type:"continued",event_date:"2026-12-03"},{habit_id:"walk",event_type:"failed",event_date:"2026-12-01"},{habit_id:"walk",event_type:"resumed",event_date:"2026-12-02"}]
+  }}));
   await page.goto("/habits");
-  await page.getByRole("button", { name: /open streak panel/i }).click();
-  const dialog = page.getByRole("dialog", { name: "Streak history" });
-  await dialog.getByText(/View all habit timelines/).click();
-  await dialog.getByText("Walk · 2 ranges", { exact: true }).click();
-  await expect(dialog.getByRole("region", { name: "Continued" }).getByRole("listitem")).toHaveCount(1);
-  await expect(dialog.getByRole("region", { name: "Continued" })).toContainText("2 days");
-  await expect(dialog.getByRole("region", { name: "Failed" })).toContainText("1 day");
+  await page.getByRole("button",{name:/open streak panel/i}).click();
+  const dialog=page.getByRole("dialog",{name:"Streak overview"});
+  await dialog.getByRole("button",{name:/Walk/}).click();
+  await expect(dialog.getByLabel("Streak runs")).toContainText("2 days");
+  await expect(dialog.locator(".state-failed").first()).toBeVisible();
+  await expect(dialog.locator(".streak-overview-row")).toHaveCount(1);
 });
