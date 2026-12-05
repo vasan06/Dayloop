@@ -1,4 +1,5 @@
 import { TablePagination, useTablePagination } from "../components/TablePagination";
+import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import TransactionForm from "../components/TransactionForm";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -22,7 +23,8 @@ import type { Transaction } from "../lib/types";
 type TabType = "all" | "income" | "expense";
 
 export default function Transactions() {
-  const txs = useTransactions();
+  const period = useHistoryMonth();
+  const txs = useTransactions(period.key);
   const cats = useCategories();
   const deleteTx = useDeleteTransaction();
 
@@ -80,7 +82,7 @@ export default function Transactions() {
       .sort((a, b) => (b.transaction_date ?? "").localeCompare(a.transaction_date ?? ""));
   }, [allTxs, currency, tab, selectedCat, searchQuery, catMap]);
 
-  const pagination = useTablePagination(filtered, JSON.stringify([currency, tab, selectedCat, searchQuery]));
+  const pagination = useTablePagination(filtered, JSON.stringify([period.key, currency, tab, selectedCat, searchQuery]));
 
   return (
     <>
@@ -126,6 +128,7 @@ export default function Transactions() {
       </div>
 
       {/* Main Transactions List */}
+      <Card><MonthNavigation month={period} context="transactions" /></Card>
       <Card>
         <div className="row wrap" style={{ marginBottom: 14, gap: 10 }}>
           {/* Filter tabs */}

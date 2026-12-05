@@ -48,6 +48,7 @@ export function Logo({ light = true }: { light?: boolean }) {
 export default function Shell({ onSignOut, identity }: { onSignOut: () => void; identity: string }) {
   const queryClient = useQueryClient();
   const pullStart = useRef<number | null>(null);
+  const swipeStart = useRef<{ x: number; y: number; pathname: string } | null>(null);
   const [pullDistance, setPullDistance] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [staleCache, setStaleCache] = useState(false);
@@ -59,6 +60,21 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   }, []);
   const refreshable = /^\/(?:$|habits(?:\/|$)|tasks(?:\/|$)|projects(?:\/|$)|finance(?:\/|$)|calendar(?:\/|$)|notes(?:\/|$)|analytics(?:\/|$))/.test(window.location.pathname);
   const startPull = (event: TouchEvent<HTMLElement>) => {
+    const touch = event.touches[0];
+    swipeStart.current = null;
+    const target = event.target instanceof Element ? event.target : null;
+    if (touch && event.touches.length === 1 && window.matchMedia("(max-width: 900px)").matches
+      && touch.clientX > 24 && touch.clientX < window.innerWidth - 24
+      && !target?.closest("a,button,input,select,textarea,[contenteditable],svg,[role=slider],[role=dialog]")) {
+      let scrollsHorizontally = false;
+      for (let element = target; element && element !== event.currentTarget; element = element.parentElement) {
+        if (element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)) {
+          scrollsHorizontally = true;
+          break;
+        }
+      }
+      if (!scrollsHorizontally) swipeStart.current = { x: touch.clientX, y: touch.clientY, pathname: window.location.pathname };
+    }
     if (!isNativeMobile || !refreshable || refreshing || window.scrollY > 0 || event.currentTarget.scrollTop > 0) return;
     pullStart.current = event.touches[0]?.clientY ?? null;
   };
@@ -66,8 +82,23 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     if (pullStart.current === null) return;
     setPullDistance(Math.min(110, Math.max(0, (event.touches[0]?.clientY ?? pullStart.current) - pullStart.current)));
   };
-  const endPull = () => {
+  const endPull = (event: TouchEvent<HTMLElement>) => {
     pullStart.current = null;
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    const end = event.changedTouches[0];
+    if (start && end && start.pathname === window.location.pathname) {
+      const dx = end.clientX - start.x;
+      const dy = end.clientY - start.y;
+      const shortcuts = [...mobileShortcuts];
+      const index = shortcuts.indexOf(start.pathname);
+      const destination = shortcuts[index + (dx < 0 ? 1 : -1)];
+      if (index >= 0 && destination && Math.abs(dx) >= 72 && Math.abs(dx) > 1.6 * Math.abs(dy)) {
+        setPullDistance(0);
+        navigate(destination);
+        return;
+      }
+    }
     if (pullDistance < 72 || refreshing) { setPullDistance(0); return; }
     setRefreshing(true);
     void queryClient.invalidateQueries({ refetchType: "active" }).finally(() => { setPullDistance(0); setRefreshing(false); });
@@ -285,7 +316,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   }, [location.pathname]);
 
 
-  const streak = streakOverview.data?.combined.current ?? 0;
+  const streak = streakOverview.data?.combined?.current ?? 0;
   const deadlineTasks = (notificationCenter.data?.tasks ?? []).filter(t => t.status !== "completed" && t.status !== "cancelled" && t.due_at);
   const overdue = deadlineTasks.filter(t => Date.parse(t.due_at!) <= deadlineNow).length;
   const approaching = deadlinePrefs.before ? deadlineTasks.filter(t => Date.parse(t.due_at!) > deadlineNow && Date.parse(t.due_at!) <= deadlineNow + deadlinePrefs.before * 60000).length : 0;
@@ -375,7 +406,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
         </div>
       </nav>
 
-      <main className={`main ${entered ? "enter" : ""}`} id="main" tabIndex={-1} onTouchStart={startPull} onTouchMove={movePull} onTouchEnd={endPull} onTouchCancel={() => { pullStart.current = null; setPullDistance(0); }}>
+      <main className={`main ${entered ? "enter" : ""}`} id="main" tabIndex={-1} onTouchStart={startPull} onTouchMove={movePull} onTouchEnd={endPull} onTouchCancel={() => { pullStart.current = null; swipeStart.current = null; setPullDistance(0); }}>
         {staleCache && <div role="status" className="sm" style={{ padding: 8, textAlign: "center", background: "var(--butter)", color: "var(--ink)" }}>Showing saved data. Connect and pull down to refresh.</div>}
         {isNativeMobile && (pullDistance > 0 || refreshing) && <div role="status" aria-live="polite" style={{ textAlign: "center", padding: 8 }}>{refreshing ? "Refreshing…" : pullDistance >= 72 ? "Release to refresh" : "Pull to refresh"}</div>}
         <div className="bar">
@@ -430,11 +461,11 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
       ) : browseOpen && <Modal title="Browse workspace" onClose={() => setBrowseOpen(false)}>{browseItems}</Modal>}
       {streakOpen && <Modal title="Streak history" onClose={() => setStreakOpen(false)}>
           <details className="streak-count-dropdown"><summary><span><small>Combined streak</small><strong>{streak} days</strong></span><span className="streak-count-disclosure">View all habit timelines <span aria-hidden="true">&#8964;</span></span></summary><StreakTimeline events={streakOverview.data?.events ?? []} habits={streakOverview.data?.habits ?? []} /></details>
-          <div className="streak-summary"><div><small>Longest streak</small><b>{streakOverview.data?.longest ?? streak} days</b></div><div><small>Combined update</small><b>{streakOverview.data?.combined.last_update ?? "Today"}</b></div></div>
+          <div className="streak-summary"><div><small>Longest streak</small><b>{streakOverview.data?.longest ?? streak} days</b></div><div><small>Combined update</small><b>{streakOverview.data?.combined?.last_update ?? "Today"}</b></div></div>
           {(streakOverview.data?.habits?.length ?? 0) > 0 && <div className="streak-chart"><b>Individual habit streaks</b><AxisBars compare={false} labels={(streakOverview.data?.habits ?? []).map((habit) => habit.name)} values={(streakOverview.data?.habits ?? []).map((habit) => habit.current)} color="var(--amber)" height={210} angledLabels yLabel="Current streak (days)" xLabel="Habit" /></div>}
           <div className="streak-habit-list">
             {(streakOverview.data?.habits ?? []).map((habit) => <div className="streak-habit-row" key={habit.habit_id}><span className="fl"><Flame className="ic" /></span><div><b>{habit.name}</b><small>{habit.current} consecutive days · updated {habit.last_update}</small>{habit.break_date && <small>Last break: {habit.break_date}</small>}</div><strong>{habit.current}</strong></div>)}
-            {!streakOverview.data?.habits.length && <div className="streak-empty">Create a habit to start your first streak.</div>}
+            {!streakOverview.data?.habits?.length && <div className="streak-empty">Create a habit to start your first streak.</div>}
           </div>
 
       </Modal>}

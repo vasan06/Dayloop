@@ -17,6 +17,18 @@ def process_due_notifications(batch_size: int = 50) -> int:
             (batch_size,),
         ).fetchall()
         for job in jobs:
+            if job["source_type"] == "task" and job["source_id"]:
+                active = connection.execute(
+                    "SELECT id FROM tasks WHERE id=%s AND user_id=%s AND deleted_at IS NULL "
+                    "AND status NOT IN ('completed','cancelled') FOR SHARE",
+                    (job["source_id"], job["user_id"]),
+                ).fetchone()
+                if not active:
+                    connection.execute(
+                        "UPDATE notification_jobs SET status='cancelled' WHERE id=%s",
+                        (job["id"],),
+                    )
+                    continue
             click_path = {
                 "habit": "/habits",
                 "task": f"/tasks/{job['source_id']}" if job["source_id"] else "/tasks",

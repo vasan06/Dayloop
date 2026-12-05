@@ -19,15 +19,27 @@ export function groupStreakDates(events: Event[]): Range[] {
   }
   return ranges.reverse();
 }
-export default function StreakTimeline({events,habits}:{events:Event[];habits:Habit[]}) {
-  const groups = habits.map(h=>({...h,ranges:groupStreakDates(events.filter(e=>e.habit_id===h.habit_id))})).filter(h=>h.ranges.length);
-  return <section className="streak-timeline"><b>Streak timeline</b>
+export default function StreakTimeline({ events, habits }: { events: Event[]; habits: Habit[] }) {
+  const groups = habits.map((habit) => ({
+    ...habit, ranges: groupStreakDates(events.filter((event) => event.habit_id === habit.habit_id)),
+  })).filter((habit) => habit.ranges.length)
+    .sort((left, right) => right.ranges[0].end.localeCompare(left.ranges[0].end) || left.name.localeCompare(right.name));
+  const outcomes: Status[] = ["Continued", "Failed", "Missed"];
+  return <section className="streak-timeline" aria-label="Streak timeline">
     {!groups.length && <small className="mute">No recorded streak ranges available.</small>}
-    {groups.map(h=><div key={h.habit_id} className="streak-range-group">
-      <b className="streak-range-name">{h.name}</b>
-      {h.ranges.map((r,i)=><div className={`streak-event streak-range ${r.status.toLowerCase()}`} key={r.start+"-"+i}>
-        <i/><div><b>{r.status}</b><small>{format(r.start)}{r.start!==r.end?" – "+format(r.end):""} · {r.count} {r.count===1?"day":"days"}</small></div>
-      </div>)}
-    </div>)}
+    {groups.map((habit) => <details key={habit.habit_id} className="streak-range-group">
+      <summary className="streak-range-name">{habit.name} · {habit.ranges.length} {habit.ranges.length === 1 ? "range" : "ranges"}</summary>
+      {outcomes.map((status) => {
+        const ranges = habit.ranges.filter((range) => range.status === status);
+        return ranges.length > 0 && <section key={status} aria-label={status}>
+          <b>{status}</b>
+          <ul>
+            {ranges.map(({ start, end, count }) => <li key={start} className="sm">
+              {format(start)}{start !== end ? " – " + format(end) : ""} · {count} {count === 1 ? "day" : "days"}
+            </li>)}
+          </ul>
+        </section>;
+      })}
+    </details>)}
   </section>;
 }

@@ -305,3 +305,13 @@ test("a successful mobile delete removes cached child resources immediately", as
   assert.equal(cache.has("/tasks/removed/subtasks"), false);
   assert.deepEqual(cache.get("/tasks"), { items: [] });
 });
+
+test("updating a historical tracker entry replaces the matching cached row", async () => {
+  const original = { id: "entry", numeric_value: 1, recorded_at: "2026-10-13T12:00:00Z" };
+  const path = "/trackers/water/entries";
+  await mobileRequest(path, {}, async () => ({ items: [original] }));
+  const updated = { ...original, numeric_value: 2 };
+  await mobileRequest(path + "/entry", { method: "PUT", body: JSON.stringify({ numeric_value: 2 }) },
+    async () => ({ item: updated }));
+  assert.deepEqual(mock.account().cache.get(path), { items: [updated] });
+});

@@ -120,6 +120,14 @@ async function patchCache(uid: string, path: string, method: string, payload: Js
     if (rest.startsWith("entries")) {
       const entriesPath = list + "/" + id + "/entries";
       const entries = await listItems(entriesPath);
+      if (list === "/trackers" && method === "PUT" && serverItem && rest.startsWith("entries/")) {
+        const entryId = rest.substring(8);
+        const updated = entries.some((item) => item.id === entryId)
+          ? entries.map((item) => item.id === entryId ? serverItem : item)
+          : [...entries, serverItem].sort((left, right) => Date.parse(String(right.recorded_at)) - Date.parse(String(left.recorded_at)));
+        await save(entriesPath, { items: updated });
+        return { item: serverItem };
+      }
       const entryDate = rest.startsWith("entries/") ? rest.substring(8) : null;
       const row = { ...payload, ...(entryDate ? { entry_date: entryDate } : { id: crypto.randomUUID(), recorded_at: timestamp() }), ...serverItem };
       const key = entryDate ? "entry_date" : "id";

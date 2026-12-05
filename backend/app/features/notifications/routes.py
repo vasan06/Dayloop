@@ -94,6 +94,10 @@ def notification_center(user: dict = Depends(get_current_user)) -> dict:
     upcoming = fetch_all(
         "SELECT id,title,body,source_type,source_id,scheduled_at FROM notification_jobs "
         "WHERE user_id=%s AND status='pending' AND channel='in_app' "
+        "AND (source_type IS DISTINCT FROM 'task' OR source_id IS NULL OR EXISTS ("
+        "SELECT 1 FROM tasks WHERE tasks.id=notification_jobs.source_id "
+        "AND tasks.user_id=notification_jobs.user_id AND tasks.deleted_at IS NULL "
+        "AND tasks.status NOT IN ('completed','cancelled'))) "
         "AND scheduled_at > now() - interval '7 days' AND scheduled_at <= now() + interval '30 days' "
         "ORDER BY scheduled_at ASC LIMIT 50",
         (user["id"],),

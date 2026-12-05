@@ -9,3 +9,6 @@ python-dotenv>=1.0,<2
 pytest>=8.3,<9
 httpx>=0.28,<1
 ruff>=0.9,<1
+
+# FastAPI telemetry still uses the pre-1.46 logger call signature.
+opentelemetry-api<1.46

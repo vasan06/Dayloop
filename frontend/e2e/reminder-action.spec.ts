@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("a measurable habit reminder requires its progress and note before saving", async ({ page }) => {
+test("a legacy habit notification opens its habit and requires progress and note before saving", async ({ page }) => {
   const saved: Array<Record<string, unknown>> = [];
   await page.addInitScript(() => localStorage.setItem("dayloop:local-access", "true"));
   await page.route("**/api/v1/**", async (route) => {
@@ -22,14 +22,17 @@ test("a measurable habit reminder requires its progress and note before saving",
   });
 
   await page.goto("/notification-action?type=habit&sourceId=habit-test");
-  await expect(page.getByRole("heading", { name: "Walk" })).toBeVisible();
-  await expect(page.getByLabel("Progress (steps)")).toHaveAttribute("required", "");
-  await expect(page.getByLabel("Note or response")).toHaveAttribute("required", "");
-  await page.getByRole("button", { name: "Apply action" }).click();
+  await expect(page).toHaveURL(/\/habits\?highlight=habit-test$/);
+  const habit = page.locator(".notification-highlight");
+  await expect(habit.getByRole("heading", { name: "Walk" })).toBeVisible();
+  await habit.getByRole("button", { name: "Input", exact: true }).click();
+  await expect(page.getByLabel("Amount (steps)")).toHaveAttribute("required", "");
+  await expect(page.getByLabel("What did you do?")).toHaveAttribute("required", "");
+  await page.getByRole("button", { name: "Save" }).click();
   expect(saved).toHaveLength(0);
-  await page.getByLabel("Progress (steps)").fill("1000");
-  await page.getByLabel("Note or response").fill("Walked after lunch");
-  await page.getByRole("button", { name: "Apply action" }).click();
+  await page.getByLabel("Amount (steps)").fill("1000");
+  await page.getByLabel("What did you do?").fill("Walked after lunch");
+  await page.getByRole("button", { name: "Save" }).click();
   await expect.poll(() => saved.length).toBe(1);
   expect(saved[0]).toMatchObject({ status: "completed", value: 1000, note: "Walked after lunch" });
 });

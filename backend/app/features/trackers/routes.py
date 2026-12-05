@@ -111,13 +111,35 @@ def add_entry(tracker_id: UUID, payload: TrackerEntry, user: dict = Depends(get_
     with get_connection() as connection:
         tracker = lock_tracker(connection, tracker_id, user["id"])
         value = payload["numeric_value"]
-        if tracker["metric_type"] == "boolean" and value not in (0, 1):
-            raise HTTPException(422, "A yes/no tracker accepts 0 or 1.")
-        if tracker["metric_type"] == "duration" and value < 0:
-            raise HTTPException(422, "Duration cannot be negative.")
+        validate_value(tracker["metric_type"], value)
         entry = connection.execute(
             "INSERT INTO tracker_entries (tracker_id,numeric_value,text_value,notes) "
             "VALUES (%s,%s,%s,%s) RETURNING *",
             (tracker_id, value, payload.get("text_value"), payload.get("notes", "")),
         ).fetchone()
+    return {"item": entry}
+
+
+def validate_value(metric_type: str, value) -> None:
+    if metric_type == "boolean" and value not in (0, 1):
+        raise HTTPException(422, "A yes/no tracker accepts 0 or 1.")
+    if metric_type == "duration" and value < 0:
+        raise HTTPException(422, "Duration cannot be negative.")
+
+
+@router.put("/{tracker_id}/entries/{entry_id}")
+def update_entry(
+    tracker_id: UUID, entry_id: UUID, payload: TrackerEntry, user: dict = Depends(get_current_user)
+) -> dict:
+    with get_connection() as connection:
+        tracker = lock_tracker(connection, tracker_id, user["id"])
+        value = payload["numeric_value"]
+        validate_value(tracker["metric_type"], value)
+        entry = connection.execute(
+            "UPDATE tracker_entries SET numeric_value=%s,notes=%s "
+            "WHERE tracker_id=%s AND id=%s RETURNING *",
+            (value, payload.get("notes", ""), tracker_id, entry_id),
+        ).fetchone()
+        if not entry:
+            raise HTTPException(404, "Tracker entry not found.")
     return {"item": entry}

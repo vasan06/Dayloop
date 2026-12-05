@@ -31,6 +31,15 @@ def parse_amount(value: object) -> Decimal:
     return amount
 
 
+def month_start(month: str) -> date:
+    try:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}", month):
+            raise ValueError
+        return date.fromisoformat(month + "-01")
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail="Month must use YYYY-MM format.") from error
+
+
 @router.get("/summary")
 def get_summary(month: str | None = None, currency: str = "INR", user: dict = Depends(get_current_user)) -> dict:
     currency = currency_code(currency)
@@ -39,12 +48,7 @@ def get_summary(month: str | None = None, currency: str = "INR", user: dict = De
             "SELECT to_char(now() AT TIME ZONE timezone,'YYYY-MM') AS month FROM users WHERE id=%s",
             (user["id"],),
         )["month"]
-    try:
-        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}", month):
-            raise ValueError
-        start = date.fromisoformat(month + "-01")
-    except ValueError as error:
-        raise HTTPException(status_code=422, detail="Month must use YYYY-MM format.") from error
+    start = month_start(month)
     rows = fetch_all(
         "SELECT t.transaction_type, COALESCE(c.name,'Uncategorised') AS label, SUM(t.amount) AS value "
         "FROM finance_transactions t LEFT JOIN finance_categories c ON c.id=t.category_id "
@@ -61,13 +65,15 @@ def get_summary(month: str | None = None, currency: str = "INR", user: dict = De
 
 
 @router.get("/transactions")
-def get_transactions(user: dict = Depends(get_current_user)) -> dict:
+def get_transactions(month: str | None = None, user: dict = Depends(get_current_user)) -> dict:
+    start = month_start(month) if month else None
+    date_filter = "AND transaction_date >= %s AND transaction_date < %s::date + interval '1 month' " if start else ""
     return {
         "items": fetch_all(
             "SELECT id,category_id,transaction_type,amount,currency,transaction_date,description,created_at "
             "FROM finance_transactions WHERE user_id=%s AND voided_at IS NULL "
-            "ORDER BY transaction_date DESC,created_at DESC LIMIT 250",
-            (user["id"],),
+            + date_filter + "ORDER BY transaction_date DESC,created_at DESC LIMIT 250",
+            (user["id"], start, start) if start else (user["id"],),
         )
     }
 

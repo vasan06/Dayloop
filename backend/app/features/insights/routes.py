@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, Query
 
 from app.core.auth import get_current_user
@@ -9,7 +11,9 @@ router = APIRouter(prefix="/insights", tags=["insights"])
 
 @router.get("/overview")
 def get_overview(
-    days: int = Query(default=30, ge=1, le=365), user: dict = Depends(get_current_user)
+    days: int = Query(default=30, ge=1, le=365),
+    end_date: date | None = Query(default=None, ge=date(1900, 1, 1)),
+    user: dict = Depends(get_current_user),
 ) -> dict:
     """Daily activity series and headline counters that power the dashboard and analytics."""
     owner = user["id"]
@@ -21,7 +25,7 @@ def get_overview(
     series = fetch_all(
         """
         WITH date_range AS (
-            SELECT (now() AT TIME ZONE %(tz)s)::date AS last_day
+            SELECT LEAST(%(end)s::date, (now() AT TIME ZONE %(tz)s)::date) AS last_day
         ), bounds AS (
             SELECT last_day - (%(days)s - 1) AS first_day, last_day,
                    -- Use a padded UTC range for timestamp filtering. Grouping by
@@ -93,7 +97,7 @@ def get_overview(
         LEFT JOIN finance expenses ON expenses.day = d.day AND expenses.transaction_type = 'expense'
         ORDER BY d.day
         """,
-        {"tz": timezone, "days": days, "u": owner},
+        {"tz": timezone, "days": days, "u": owner, "end": end_date},
     )
     totals = fetch_one(
         "SELECT "

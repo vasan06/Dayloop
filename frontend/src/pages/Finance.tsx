@@ -1,4 +1,5 @@
 import { TablePagination, useTablePagination } from "../components/TablePagination";
+import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import TransactionForm from "../components/TransactionForm";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -12,8 +13,9 @@ import { isoDate, money, num, shortDate } from "../lib/format";
 import type { Transaction } from "../lib/types";
 
 export default function Finance() {
-  const summary = useSummary();
-  const txs = useTransactions();
+  const period = useHistoryMonth();
+  const summary = useSummary(period.key);
+  const txs = useTransactions(period.key);
   const cats = useCategories();
   const budgets = useBudgets();
   const savings = useSavings();
@@ -27,7 +29,7 @@ export default function Finance() {
 
   const catName = (id: string | null) => cats.data?.find((c) => c.id === id)?.name ?? "Uncategorised";
   const list = (txs.data ?? []).filter((t) => filter === "all" || t.transaction_type === filter);
-  const pagination = useTablePagination(list, filter);
+  const pagination = useTablePagination(list, period.key + filter);
   const spend = spendingByCategory(summary.data, 6);
   const month = new Date();
   const monthStart = isoDate(new Date(month.getFullYear(), month.getMonth(), 1));
@@ -41,6 +43,7 @@ export default function Finance() {
         <button className="btn pri" onClick={showNew}><Plus className="ic" />Transaction</button>
       </PageHead>
       <div className="g">
+        <Card className="s12"><MonthNavigation month={period} context="finance" /></Card>
         <Card tone="mint" className="s4"><div className="mono">Income · {summary.data?.month}</div><div className="big">{!summary.data ? "—" : money(summary.data?.income)}</div></Card>
         <Card tone="blush" className="s4"><div className="mono">Expenses</div><div className="big">{!summary.data ? "—" : money(summary.data?.expenses)}</div></Card>
         <Card tone="sky" className="s4"><div className="mono">Net</div><div className="big">{!summary.data ? "—" : money(summary.data?.net)}</div></Card>
@@ -70,7 +73,7 @@ export default function Finance() {
           )}
         </Card>
         <div className="s5" style={{ display: "grid", gap: 14, alignContent: "start" }}>
-          <Card><CardHead mono="This month" title="Spending mix" />{summary.isError ? <ErrorBox error={summary.error} retry={() => void summary.refetch()} /> : !summary.data ? <Skeleton rows={3} /> : spend.length ? <><Donut size={150} slices={spend.map((s, i) => ({ ...s, color: PALETTE[i % PALETTE.length] }))} center={money(spend.reduce((a, s) => a + s.value, 0))} sub="spent" /></> : <Empty title="No spending yet" hint="Expenses appear here." />}</Card>
+          <Card><CardHead mono={period.label} title="Spending mix" />{summary.isError ? <ErrorBox error={summary.error} retry={() => void summary.refetch()} /> : !summary.data ? <Skeleton rows={3} /> : spend.length ? <><Donut size={150} slices={spend.map((s, i) => ({ ...s, color: PALETTE[i % PALETTE.length] }))} center={money(spend.reduce((a, s) => a + s.value, 0))} sub="spent" /></> : <Empty title="No spending yet" hint="Expenses appear here." />}</Card>
           <Card><CardHead title="Budgets" right={<Link to="/budgets" className="btn sm ghost">Manage</Link>} />{budgets.isError ? <ErrorBox error={budgets.error} retry={() => void budgets.refetch()} /> : budgets.isLoading ? <Skeleton rows={3} /> : (budgets.data ?? []).length === 0 ? <Empty title="No budgets" hint="Set a monthly limit to stay on track." /> : <div className="list">{budgets.data!.map((b) => { const pct = num(b.total_limit) ? (num(b.spent) / num(b.total_limit)) * 100 : 0; return <div key={b.id} className="li" style={{ display: "block" }}><div className="row sb"><b>{b.name}</b><span className="mono">{money(b.spent, b.currency)} / {money(b.total_limit, b.currency)}</span></div><Progress value={pct} label={b.name} detail={`${money(b.spent, b.currency)} spent out of ${money(b.total_limit, b.currency)} budgeted.`} color={pct > 100 ? "var(--rose)" : pct > 80 ? "var(--amber)" : undefined} /></div>; })}</div>}</Card>
           <Card><CardHead title="Savings goals" />{savings.isError ? <ErrorBox error={savings.error} retry={() => void savings.refetch()} /> : savings.isLoading ? <Skeleton rows={3} /> : (savings.data ?? []).length === 0 ? <Empty title="No savings goals" hint="Name something you're saving for." /> : <div className="list">{savings.data!.map((s) => <div key={s.id} className="li" style={{ display: "block" }}><div className="row sb"><b>{s.name}</b><span className="mono">{money(s.current_amount, s.currency)} / {money(s.target_amount, s.currency)}</span></div><Progress value={(num(s.current_amount) / num(s.target_amount)) * 100} label={s.name} detail={`${money(s.current_amount, s.currency)} saved toward ${money(s.target_amount, s.currency)}.`} /></div>)}</div>}</Card>
         </div>

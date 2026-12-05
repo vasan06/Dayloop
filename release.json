@@ -1,7 +1,17 @@
 {
-  "version": "1.1.2",
-  "build": 14,
+  "version": "1.1.3",
+  "build": 15,
   "releases": [
+    {
+      "version": "1.1.3",
+      "status": "In development",
+      "changes": [
+        "Edit recorded tracker values and notes with a simpler Number or Yes/No setup.",
+        "Navigate past months across dated views and review consolidated streak ranges.",
+        "Swipe between adjacent mobile tabs and read day numbers on Analytics axes.",
+        "Suppress pending reminders for completed tasks and run automated checks before Android release builds."
+      ]
+    },
     {
       "version": "1.1.2",
       "status": "In development",
@@ -37,5 +47,5 @@
       ]
     }
   ],
-  "androidVersionCode": 27
+  "androidVersionCode": 28
 }
