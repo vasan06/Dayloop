@@ -110,4 +110,5 @@ class EventFields(TypedDict, total=False):
     start_at: Required[AwareDatetime]
     end_at: Required[AwareDatetime]
     timezone: str
+    priority: Literal["low", "normal", "high", "urgent"]
     recurrence_rule: str | None

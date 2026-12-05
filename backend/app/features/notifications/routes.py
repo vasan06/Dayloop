@@ -96,14 +96,14 @@ def notification_center(user: dict = Depends(get_current_user)) -> dict:
         (user["id"],),
     )
     tasks = fetch_all(
-        "SELECT id,title,due_at,status FROM tasks "
+        "SELECT id,title,due_at,status,priority FROM tasks "
         "WHERE user_id=%s AND deleted_at IS NULL "
         "AND status NOT IN ('completed','cancelled') AND due_at IS NOT NULL "
         "ORDER BY due_at ASC LIMIT 50",
         (user["id"],),
     )
     events = fetch_all(
-        "SELECT id,title,description,start_at,end_at,completed_at FROM calendar_events "
+        "SELECT id,title,description,start_at,end_at,completed_at,priority FROM calendar_events "
         "WHERE user_id=%s AND completed_at IS NULL AND end_at >= now() ORDER BY start_at ASC LIMIT 50",
         (user["id"],),
     )

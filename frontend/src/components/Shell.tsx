@@ -18,6 +18,9 @@ import { isNativeMobile } from "../lib/mobileData";
 import { alertPermission, deadlinePreferences, taskDeadlineAlerts, nativeAlerts, requestAlertPermission, scheduleUpcomingAlerts, showAlert, type AlertPermission } from "../lib/notifications";
 
 import ReleaseInfo from "./ReleaseInfo";
+import { savedAccounts, switchAccount } from "../lib/accounts";
+import { clearAccountAlerts } from "../lib/notifications";
+import { flushNoteDrafts } from "../pages/Notes";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -31,7 +34,7 @@ const NAV = [
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
 ] as const;
 
-const mobileShortcuts = new Set<string>(["/", "/tasks", "/habits", "/calendar"]);
+const mobileShortcuts = new Set<string>(["/", "/tasks", "/habits", "/finance"]);
 
 const safeGet = (k: string) => { try { return window.localStorage.getItem(k); } catch { return null; } };
 const safeSet = (k: string, v: string) => { try { window.localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
@@ -59,14 +62,14 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     return () => window.removeEventListener("dayloop:cache-state", update);
   }, []);
   const refreshable = /^\/(?:$|habits(?:\/|$)|tasks(?:\/|$)|projects(?:\/|$)|finance(?:\/|$)|calendar(?:\/|$)|notes(?:\/|$)|analytics(?:\/|$))/.test(window.location.pathname);
-  const startPull = (event: TouchEvent<HTMLElement>) => {
+  const startPull = (event: TouchEvent<HTMLElement>, dock = false) => {
     const touch = event.touches[0];
     swipeStart.current = null;
     const target = event.target instanceof Element ? event.target : null;
     const overlay = document.querySelector('[role="dialog"], .profile-menu, .notification-center');
     if (!overlay && touch && event.touches.length === 1 && window.matchMedia("(max-width: 900px)").matches
       && touch.clientX > 16 && touch.clientX < window.innerWidth - 16
-      && !target?.closest("a,button,input,select,textarea,[contenteditable],svg,[role=slider],[role=dialog],[data-no-swipe]")) {
+      && (dock || !target?.closest("a,button,input,select,textarea,[contenteditable],svg,[role=slider],[role=dialog],[data-no-swipe]"))) {
       let scrollsHorizontally = false;
       for (let element = target; element && element !== event.currentTarget; element = element.parentElement) {
         if (element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)) {
@@ -74,10 +77,10 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           break;
         }
       }
-      if (!scrollsHorizontally) swipeStart.current = { x: touch.clientX, y: touch.clientY, pathname: window.location.pathname };
+      if (dock || !scrollsHorizontally) swipeStart.current = { x: touch.clientX, y: touch.clientY, pathname: window.location.pathname };
     }
     pullStart.current = null;
-    if (overlay || !touch || event.touches.length !== 1 || target?.closest("input,select,textarea,[contenteditable],svg,[role=slider]") || !isNativeMobile || !refreshable || refreshing || window.scrollY > 0 || event.currentTarget.scrollTop > 0) return;
+    if (dock || overlay || !touch || event.touches.length !== 1 || target?.closest("input,select,textarea,[contenteditable],svg,[role=slider]") || !isNativeMobile || !refreshable || refreshing || window.scrollY > 0 || event.currentTarget.scrollTop > 0) return;
     pullStart.current = event.touches[0]?.clientY ?? null;
   };
   const movePull = (event: TouchEvent<HTMLElement>) => {
@@ -98,9 +101,10 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     if (start && end && start.pathname === window.location.pathname) {
       const dx = end.clientX - start.x;
       const dy = end.clientY - start.y;
-      const shortcuts: string[] = [...mobileShortcuts, ...NAV.filter(item => !mobileShortcuts.has(item.to)).map(item => item.to)];
-      const index = shortcuts.indexOf(start.pathname);
-      const destination = index >= 0 ? shortcuts[index + (dx < 0 ? 1 : -1)] : undefined;
+      const shortcuts: string[] = [...mobileShortcuts, ...NAV.filter(item => !mobileShortcuts.has(item.to) && item.to !== "/trackers").map(item => item.to), "/transactions", "/budgets", "/profile", "/settings", "/trackers"];
+      const current = start.pathname.startsWith("/tasks/") ? "/tasks" : start.pathname.startsWith("/projects/") ? "/projects" : start.pathname;
+      const index = shortcuts.indexOf(current);
+      const destination = shortcuts[((index < 0 ? 0 : index) + (dx < 0 ? 1 : -1) + shortcuts.length) % shortcuts.length];
       if (index >= 0 && destination && Math.abs(dx) >= 72 && Math.abs(dx) > 1.6 * Math.abs(dy)) {
         setPullDistance(0);
         navigate(destination);
@@ -277,7 +281,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
       const future = [
         ...(notificationCenter.data?.tasks ?? []).filter(task => task.status !== "completed" && task.status !== "cancelled").flatMap(task => taskDeadlineAlerts(task, deadlinePrefs)),
         ...(notificationCenter.data?.events ?? []).filter(event => !event.completed_at).map((event) => ({
-          key: `event:${event.id}:${event.start_at}`, title: "Calendar event", body: event.title, when: Date.parse(event.start_at),
+          key: `event:${event.id}:${event.start_at}`, title: event.priority==="urgent"?"Urgent event":event.priority==="high"?"High-priority event":"Calendar event", body: event.title, priority: event.priority, when: Date.parse(event.start_at),
           sourceType: "event" as const, sourceId: event.id,
         })),
         ...(notificationCenter.data?.native_habits ?? []).map((alert) => ({
@@ -361,8 +365,8 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   return (
     <div className="app">
       <a className="skip" href="#main">Skip to content</a>
-      <nav className={`rail ${collapsed ? "c" : ""} ${browseOpen || tourBrowse ? "dock-browse-open" : ""}`} aria-label="Primary">
-        <div className="mobile-dock-track" aria-hidden="true"><span style={{ left: `${(browseOpen || tourBrowse ? 4 : Math.max(0, ["/", "/tasks", "/habits", "/calendar"].includes("/" + location.pathname.split("/")[1]) ? ["/", "/tasks", "/habits", "/calendar"].indexOf("/" + location.pathname.split("/")[1]) : 4)) * 20 + 10}%` }} /></div>
+      <nav className={`rail ${collapsed ? "c" : ""} ${browseOpen || tourBrowse ? "dock-browse-open" : ""}`} aria-label="Primary" onTouchStart={event => startPull(event, true)} onTouchEnd={endPull} onTouchCancel={() => { swipeStart.current = null; }}>
+        <div className="mobile-dock-track" aria-hidden="true"><span style={{ left: `${(browseOpen || tourBrowse ? 4 : Math.max(0, ["/", "/tasks", "/habits", "/finance"].includes("/" + location.pathname.split("/")[1]) ? ["/", "/tasks", "/habits", "/finance"].indexOf("/" + location.pathname.split("/")[1]) : 4)) * 20 + 10}%` }} /></div>
         <div className="rl">
           <Logo />
           <button className="railbtn" data-tour="sidebar" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed((c) => !c)}><ChevronsLeft className="ic" /></button>
@@ -395,10 +399,6 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
                 </span>
               </div>
               <div className="profile-menu-actions">
-                <button onClick={() => { setProfileOpen(false); navigate("/profile#accounts"); }}>
-                  <span className="profile-menu-action-icon"><Repeat className="ic" /></span>
-                  <span><b>Switch accounts</b><small>Manage saved sign-ins</small></span>
-                </button>
                 <button onClick={() => { setProfileOpen(false); navigate("/profile"); }}>
                   <span className="profile-menu-action-icon"><UserCircle className="ic" /></span>
                   <span><b>Profile</b><small>Account and personal details</small></span>
@@ -407,12 +407,18 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
                   <span className="profile-menu-action-icon"><Settings className="ic" /></span>
                   <span><b>Settings</b><small>Appearance and preferences</small></span>
                 </button>
-              </div>
-              <div className="profile-menu-footer">
                 <button className="profile-menu-logout" onClick={() => { setProfileOpen(false); onSignOut(); }}>
-                  <span className="profile-menu-action-icon"><LogOut className="ic" /></span>
-                  <span><b>Log out</b><small>End this session securely</small></span>
+                  <span className="profile-menu-action-icon"><LogOut className="ic" /></span><span><b>Log out</b><small>End this session securely</small></span>
                 </button>
+                <button onClick={async () => {
+                  setProfileOpen(false);
+                  const target = savedAccounts().find(account => account.uid !== identity);
+                  if (!target) { navigate("/profile#accounts"); return; }
+                  try { await switchAccount(target.uid, async () => { await flushNoteDrafts(queryClient); await clearAccountAlerts(); }); navigate("/", {replace:true}); }
+                  catch (error) { toast(error instanceof Error ? error.message : "Could not switch accounts.", "error"); }
+                }}><span className="profile-menu-action-icon"><Repeat className="ic" /></span><span><b>Switch account</b><small>Switch to a saved workspace</small></span></button>
+                <button data-tour="feedback" onClick={() => { setProfileOpen(false); setFeedbackOpen(true); }}><span className="profile-menu-action-icon"><MessageSquare className="ic" /></span><span><b>Feedback</b><small>Share your suggestions</small></span></button>
+                <button onClick={() => setTheme(nextTheme)} aria-label={`Switch to ${nextTheme} theme`}><span className="profile-menu-action-icon">{dark ? <Sun className="ic"/> : <Moon className="ic"/>}</span><span><b>Switch theme</b><small>Toggle light or dark</small></span></button>
               </div>
             </div>,
             document.body
@@ -428,9 +434,8 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           <div className="workspace-release desktop-release"><ReleaseInfo compact /></div>
           <div className="sp2" />
           <button className="kbar" onClick={() => setPaletteOpen(true)} aria-label="Open command palette"><Search className="ic" /><span>Search or jump to…</span><span className="kbd" style={{ flex: "none" }}>⌘K</span></button>
-          <button className="iconbtn" data-tour="feedback" aria-label="Send feedback" onClick={() => setFeedbackOpen(true)}><MessageSquare className="ic" /></button>
+          <button className="iconbtn" aria-label="Open calendar" onClick={() => navigate("/calendar")}><CalendarDays className="ic" /></button>
           <button className="iconbtn mobile-profile-trigger profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><UserCircle className="ic" /></button>
-          <button className="iconbtn" aria-label={`Switch to ${nextTheme} theme`} onClick={() => setTheme(nextTheme)}>{dark ? <Sun className="ic" /> : <Moon className="ic" />}</button>
           <div ref={notificationRef} style={{ position: "relative" }}>
             <button className="iconbtn" data-tour="notifications" aria-label={`Notifications, ${unreadCount} unread`} onClick={() => setNotificationsOpen((open) => !open)}>
               <Bell className="ic" />
@@ -446,12 +451,12 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
                 {(notificationCenter.data?.upcoming ?? []).filter((job) => job.source_type === "habit" && Date.parse(job.scheduled_at) <= Date.now()).slice(0, 8).map((job) => <button key={`due-habit-${job.id}`} className="notification-row is-overdue" onClick={() => navigate(job.source_id ? `/habits?highlight=${encodeURIComponent(job.source_id)}` : "/habits")}><span className="notification-kind">Habit</span><span><b>{job.title}</b><small>{job.body}</small></span></button>)}
               </div>
               <div className="notification-section"><b>Today</b>
-                {(notificationCenter.data?.events ?? []).filter((event) => new Date(event.start_at).toDateString() === new Date().toDateString()).map((event) => <button key={`event-${event.id}`} className="notification-row" onClick={() => navigate(`/calendar?highlight=${encodeURIComponent(event.id)}`)}><span className="notification-kind">Event</span><span><b>{event.title}</b><small>{new Date(event.start_at).toLocaleTimeString()}</small></span></button>)}
+                {(notificationCenter.data?.events ?? []).filter((event) => new Date(event.start_at).toDateString() === new Date().toDateString()).map((event) => <button key={`event-${event.id}`} className={"notification-row"+(event.priority==="high"||event.priority==="urgent"?" priority-critical":"")} onClick={() => navigate(`/calendar?highlight=${encodeURIComponent(event.id)}`)}><span className="notification-kind">Event</span><span><b>{event.title}</b><small>{new Date(event.start_at).toLocaleTimeString()}</small></span></button>)}
                 {(notificationCenter.data?.items ?? []).filter((item) => !item.read_at).slice(0, 6).map((item) => <button key={item.id} className="notification-row" onClick={() => navigate(item.source_type === "task" && item.source_id ? `/tasks/${item.source_id}` : item.source_type === "habit" && item.source_id ? `/habits?highlight=${item.source_id}` : item.source_type === "event" && item.source_id ? `/calendar?highlight=${item.source_id}` : item.click_path ?? "/")}><span className="notification-kind">Update</span><span><b>{item.title}</b><small>{item.body}</small></span><span className="notification-dismiss" role="button" aria-label={`Dismiss ${item.title}`} onClick={(event) => { event.stopPropagation(); dismissNotification.mutate(item.id); }}>×</span></button>)}
               </div>
               <div className="notification-section"><b>Upcoming</b>
                 {(notificationCenter.data?.upcoming ?? []).filter((job) => job.source_type === "habit").slice(0, 8).map((job) => <button key={job.id} className="notification-row" onClick={() => navigate("/habits")}><span className="notification-kind">Habit</span><span><b>{job.title}</b><small>{new Date(job.scheduled_at).toLocaleString()}</small></span></button>)}
-                {(notificationCenter.data?.events ?? []).filter((event) => new Date(event.start_at) > new Date()).slice(0, 8).map((event) => <button key={`upcoming-${event.id}`} className="notification-row" onClick={() => navigate(`/calendar?highlight=${encodeURIComponent(event.id)}`)}><span className="notification-kind">Event</span><span><b>{event.title}</b><small>{new Date(event.start_at).toLocaleString()}</small></span></button>)}
+                {(notificationCenter.data?.events ?? []).filter((event) => new Date(event.start_at) > new Date()).slice(0, 8).map((event) => <button key={`upcoming-${event.id}`} className={"notification-row"+(event.priority==="high"||event.priority==="urgent"?" priority-high":"")} onClick={() => navigate(`/calendar?highlight=${encodeURIComponent(event.id)}`)}><span className="notification-kind">Event</span><span><b>{event.title}</b><small>{new Date(event.start_at).toLocaleString()}</small></span></button>)}
               </div>
             </div>}
           </div>

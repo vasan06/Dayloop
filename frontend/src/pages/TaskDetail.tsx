@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useState } from "react";
 import { Editor } from "./Notes";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -48,7 +49,7 @@ export default function TaskDetail() {
   const projects = useProjects();
   const update = useUpdateTask();
   const remove = useDeleteTask();
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditing, setIsEditing] = useWorkspaceState("isEditing", false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   if (tasks.isLoading || projects.isLoading) {

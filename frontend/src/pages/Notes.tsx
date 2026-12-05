@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertCircle, BookOpen, Check, ChevronDown, Clock3, Code2, FileText, GripVertical, Heading1, Heading2, List, ListOrdered, Plus, Quote, Search, Trash2, Type, X } from "lucide-react";
@@ -373,9 +374,9 @@ export default function Notes() {
   const remove = useDeleteNote();
   const [params, setParams] = useSearchParams();
   const [isNew, closeNew, showNew] = useNewParam();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useWorkspaceState("q", "");
   const [deleting, setDeleting] = useState(false);
-  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useWorkspaceState("libraryOpen", false);
   const searchRef = useRef<HTMLInputElement>(null);
   const list = (notes.data ?? []).filter((note) => !q || note.title.toLowerCase().includes(q.toLowerCase()));
   const selected = params.get("open") ?? notes.data?.[0]?.id ?? null;

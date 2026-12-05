@@ -286,15 +286,9 @@ def get_entries(habit_id: UUID, user: dict = Depends(get_current_user)) -> dict:
     }
 
 
-@router.put("/{habit_id}/entries/{entry_date}")
-def save_entry(
-    habit_id: UUID, entry_date: date, payload: dict, user: dict = Depends(get_current_user)
-) -> dict:
+def validate_entry(habit, entry_date, payload):
     if payload.get("status") not in ("completed", "skipped", "missed", "failed"):
-        raise HTTPException(status_code=422, detail="Unsupported habit entry status.")
-    habit = fetch_one("SELECT * FROM habits WHERE id=%s AND user_id=%s AND archived_at IS NULL", (habit_id, user["id"]))
-    if not habit:
-        raise HTTPException(status_code=404, detail="Habit not found.")
+        raise HTTPException(422, "Unsupported habit entry status.")
     if entry_date > local_today(habit.get("timezone") or "Asia/Kolkata"):
         raise HTTPException(status_code=422, detail="Habit entries cannot be dated in the future.")
     status = payload["status"]
@@ -319,6 +313,19 @@ def save_entry(
         )
         if status == "missed":
             status = "failed"
+    return status, value, note
+
+
+@router.put("/{habit_id}/entries/{entry_date}")
+def save_entry(
+    habit_id: UUID, entry_date: date, payload: dict, user: dict = Depends(get_current_user)
+) -> dict:
+    if payload.get("status") not in ("completed", "skipped", "missed", "failed"):
+        raise HTTPException(status_code=422, detail="Unsupported habit entry status.")
+    habit = fetch_one("SELECT * FROM habits WHERE id=%s AND user_id=%s AND archived_at IS NULL", (habit_id, user["id"]))
+    if not habit:
+        raise HTTPException(status_code=404, detail="Habit not found.")
+    status, value, note = validate_entry(habit, entry_date, payload)
     entry = fetch_one(
         "INSERT INTO habit_entries (habit_id,entry_date,status,value,note) VALUES (%s,%s,%s,%s,%s) "
         "ON CONFLICT (habit_id,entry_date) DO UPDATE SET status=EXCLUDED.status,value=EXCLUDED.value,"

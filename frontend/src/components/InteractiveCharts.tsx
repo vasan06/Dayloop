@@ -68,7 +68,7 @@ export function ChartLegend({ items, active, onToggle }: {
 }
 
 export function ChartDetail({ title, children, clear, floating = false }: { title: string; children: ReactNode; clear: () => void; floating?: boolean }) {
-  return <div className={floating ? "plot-detail plot-detail-floating" : "plot-detail"}><div role="status"><strong>{title}</strong>{children}</div><button type="button" onClick={clear} aria-label="Clear chart selection">Clear</button></div>;
+  return <div className={floating ? "plot-detail plot-detail-below" : "plot-detail"}><div role="status"><strong>{title}</strong>{children}</div><button type="button" onClick={clear} aria-label="Clear chart selection">Clear</button></div>;
 }
 
 export function changeText(values: number[], index: number, labels: string[], format = numberFormat) {

@@ -1,7 +1,24 @@
 {
-  "version": "1.2.1",
-  "build": 17,
+  "version": "1.2.2",
+  "build": 18,
   "releases": [
+    {
+      "version": "1.2.2",
+      "status": "In development",
+      "changes": [
+        "Navigation: Circular screen and dock swipes, calendar in the header, and finance in the dock.",
+        "Accounts: Redesigned profile and account management, direct account switching, and a choice to retain or end saved sessions.",
+        "Appearance: Six new paired light and dark palettes, with Forest and Lavender retained.",
+        "Habits and streaks: Grid, list and compact layouts, individual icons, heatmaps, and a combined activity chart.",
+        "Trackers: Stopwatch, countdown and manual duration logging, with optional countdown reminders.",
+        "Calendar: Event priority levels and deadline-aware visual indicators.",
+        "Notifications: Source-scoped Android actions with inline input and background synchronization; device acceptance testing required.",
+        "Administration: Verified owner authorization, named workspace members, searchable pagination, activity statistics and account management.",
+        "Reliability: Account-scoped drafts and filters, non-overlapping chart details, and regression checks in CI.",
+        "Updates: Installation controls inside What’s New in DayLoop, with clear release history and update indicators.",
+        "Deployment: Configure the verified admin owner and Firebase Admin credentials before enabling account provisioning and permanent deletion."
+      ]
+    },
     {
       "version": "1.2.1",
       "status": "In development",
@@ -72,5 +89,5 @@
       ]
     }
   ],
-  "androidVersionCode": 32
+  "androidVersionCode": 33
 }

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { UserRoundPlus, Users } from "lucide-react";
-import { addAccount, forgetAccount, savedAccounts, switchAccount } from "../lib/accounts";
+import { UserRoundPlus, Users, LogOut, ShieldCheck } from "lucide-react";
+import { addAccount, forgetAccount, savedAccounts, switchAccount, signOutAllAccounts } from "../lib/accounts";
 import { firebaseAuth } from "../lib/firebase";
 import { clearAccountAlerts } from "../lib/notifications";
 import { flushNoteDrafts } from "../pages/Notes";
@@ -13,6 +13,7 @@ export default function AccountSwitcher() {
   const navigate = useNavigate();
   const [saved, setSaved] = useState(savedAccounts);
   const [open, setOpen] = useState(false);
+  const [step,setStep]=useState<"choice"|"signin">("choice");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [email, setEmail] = useState("");
@@ -48,16 +49,20 @@ export default function AccountSwitcher() {
         <button className="btn sm ghost" disabled={busy} onClick={() => void run(() => forgetAccount(account.uid), false)}>Remove</button>
       </div>)}
     </div>
-    <button className="btn" disabled={busy} onClick={() => { setError(""); setOpen(true); }}><UserRoundPlus className="ic" />Add account</button>
+    <button className="btn" disabled={busy} onClick={() => { setError(""); setStep("choice"); setOpen(true); }}><UserRoundPlus className="ic" />Add account</button>
     {!open && error && <p role="alert" className="err">{error}</p>}
     {open && <Modal title="Add another account" onClose={() => { if (!busy) { setOpen(false); setPassword(""); setError(""); } }}>
-      <p className="mute sm">Your current account remains signed in if the new sign-in is cancelled or fails.</p>
+      {step==="choice"?<div className="account-add-options">
+      <p className="mute">Choose how to sign in to a different DayLoop workspace.</p>
+      <button className="account-add-option" disabled={busy} onClick={()=>setStep("signin")}><UserRoundPlus className="ic"/><span><b>Add another account</b><small>Keep your existing accounts and switch between them.</small></span></button>
+      <button className="account-add-option" disabled={busy} onClick={()=>void run(()=>signOutAllAccounts(prepare))}><LogOut className="ic"/><span><b>Sign out of all accounts</b><small>End all saved sessions on this device. Your data stays intact.</small></span></button>
+      </div>:<div className="account-add-options"><p className="mute sm"><ShieldCheck className="ic"/> Your current account stays signed in if the new sign-in is cancelled or fails.</p>
       <button className="btn" type="button" disabled={busy} onClick={() => void run(() => addAccount("google", "", "", prepare))}>Continue with Google</button>
       <form onSubmit={e => { e.preventDefault(); void run(() => addAccount("email", email, password, prepare)); }}>
         <div className="field"><label htmlFor="switch-email">Email</label><input id="switch-email" type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></div>
         <div className="field"><label htmlFor="switch-password">Password</label><input id="switch-password" type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></div>
         <button className="btn pri" disabled={busy}>{busy ? "Signing in..." : "Add and switch"}</button>
-      </form>
+      </form><button className="btn ghost" disabled={busy} onClick={()=>{setPassword("");setStep("choice");}}>Back</button></div>}
       {error && <p className="err" role="alert">{error}</p>}
     </Modal>}
   </Card>;

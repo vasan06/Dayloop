@@ -57,27 +57,19 @@ jobs:
         working-directory: backend
         run: |
           python -m app.db.migrate
-      - name: Backend tests (when available)
+      - name: Backend tests
         working-directory: backend
-        if: ${{ hashFiles('backend/tests/**/test_*.py') != '' }}
         run: python -m pytest -q
       - name: Check frontend types
         run: npm run typecheck
-      - name: Frontend unit tests (when available)
-        if: ${{ hashFiles('frontend/tests/*.test.mjs') != '' }}
+      - name: Frontend unit tests
         run: node --test frontend/tests/*.test.mjs
       - name: Build frontend
         run: npm run build
       - name: Install Chromium
-        if: ${{ hashFiles('frontend/e2e/**/*.spec.ts') != '' && hashFiles('playwright.config.ts') != '' }}
         run: npx playwright install --with-deps chromium
       - name: Run browser tests
-        if: ${{ hashFiles('frontend/e2e/**/*.spec.ts') != '' && hashFiles('playwright.config.ts') != '' }}
         run: npm run test:e2e -- --workers=1 --reporter=github
-      - name: Report local-only test policy
-        if: ${{ hashFiles('backend/tests/**/test_*.py') == '' || hashFiles('frontend/tests/*.test.mjs') == '' || hashFiles('frontend/e2e/**/*.spec.ts') == '' || hashFiles('playwright.config.ts') == '' }}
-        run: |
-          echo "::notice::Some test suites are local-only and were not run in CI. Validate them locally before approving a release."
       - name: Upload browser failure traces
         if: failure()
         uses: actions/upload-artifact@v4
@@ -86,3 +78,37 @@ jobs:
           path: test-results/
           if-no-files-found: ignore
           retention-days: 3
+
+  android:
+    name: Android compile and unit checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VITE_API_URL: https://example.invalid/api/v1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare native workspace
+        run: |
+          npm ci
+          npm run build
+          npm ci --prefix mobile
+          cd mobile
+          npx cap sync android
+      - name: Compile Android and run native unit tests
+        working-directory: mobile/android
+        run: bash gradlew :app:compileDebugJavaWithJavac :app:testDebugUnitTest --no-daemon

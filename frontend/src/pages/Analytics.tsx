@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { includesRecord, largestTransaction } from "../lib/derive";
 import { useState } from "react";
 import { Card, CardHead, Empty, ErrorBox, PageHead, Seg, Skeleton } from "../components/ui";
@@ -8,7 +9,7 @@ import { useHabits, useInsights } from "../hooks/data";
 import { compact, isoDate, money, num, shortDate } from "../lib/format";
 
 export default function Analytics() {
-  const [range, setRange] = useState<"1" | "7" | "30" | "90" | "365">("30");
+  const [range, setRange] = useWorkspaceState<"1" | "7" | "30" | "90" | "365">("range", "30");
   const period = useHistoryMonth();
   const days = range === "30" && period.offset > 0 ? period.end.getDate() : Number(range);
   const data = useInsights(days, period.offset > 0 ? isoDate(period.end) : undefined);

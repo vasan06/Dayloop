@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Check, CircleAlert, X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -113,7 +114,12 @@ export function FormModal({ title, fields, initial = {}, submit = "Save", busy, 
   title: string; fields: FieldDef[]; initial?: Record<string, string>; submit?: string; busy?: boolean; error?: Error | null;
   onSubmit: (values: Record<string, string>) => void; onClose: () => void;
 }) {
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((f) => [f.name, initial[f.name] ?? ((f.type === "select" || f.type === "banner") ? f.options?.[0]?.[0] ?? "" : "")])));
+  const draftKey = "form:"+title+":"+JSON.stringify(initial);
+  const [values, setValues, clearDraft] = useWorkspaceState<Record<string, string>>(draftKey, () => Object.fromEntries(fields.map((f) => [f.name, initial[f.name] ?? ((f.type === "select" || f.type === "banner") ? f.options?.[0]?.[0] ?? "" : "")])));
+  const path = useRef(window.location.pathname);
+  const mounted = useRef(0);
+  useEffect(()=>{const generation=++mounted.current;return()=>{queueMicrotask(()=>{if(mounted.current===generation&&window.location.pathname===path.current)clearDraft();});};},[]);
+  const close = () => { clearDraft(); onClose(); };
   const set = (name: string, v: string) => setValues((cur) => ({ ...cur, [name]: v }));
   const handle = (e: FormEvent) => { e.preventDefault(); onSubmit(values); };
   const rows: FieldDef[][] = [];
@@ -122,7 +128,7 @@ export function FormModal({ title, fields, initial = {}, submit = "Save", busy, 
     if (f.half && last && last.length === 1 && last[0].half) last.push(f); else rows.push([f]);
   }
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={close}>
       <form onSubmit={handle}>
         {rows.map((row) => (
           <div key={row[0].name} className={row.length > 1 ? "fr" : ""}>
@@ -140,7 +146,7 @@ export function FormModal({ title, fields, initial = {}, submit = "Save", busy, 
         ))}
         {error && <p role="alert" className="sm">{error.message}</p>}
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 6 }}>
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn ghost" onClick={close}>Cancel</button>
           <button className="btn pri" disabled={busy}>{busy ? "Saving…" : submit}</button>
         </div>
       </form>

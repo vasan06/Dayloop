@@ -22,6 +22,7 @@ from app.features.habits.routes import router as habits_router
 from app.features.insights.routes import router as insights_router
 from app.features.notes.routes import router as notes_router
 from app.features.notifications.routes import router as notifications_router
+from app.features.notifications.native_actions import router as native_actions_router
 from app.features.profile.routes import router as profile_router
 from app.features.projects.routes import router as projects_router
 from app.features.search.routes import router as search_router
@@ -146,6 +147,7 @@ def create_app() -> FastAPI:
         trackers_router,
         calendar_router,
         notifications_router,
+        native_actions_router,
         search_router,
         attachments_router,
     ]

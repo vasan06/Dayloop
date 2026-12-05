@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { TablePagination, useTablePagination } from "../components/TablePagination";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import TransactionForm from "../components/TransactionForm";
@@ -23,9 +24,9 @@ export default function Finance() {
   const createSaving = useCreateSavings();
   const remove = useDeleteTransaction();
   const [isNew, closeNew, showNew] = useNewParam();
-  const [modal, setModal] = useState<"budget" | "saving" | null>(null);
+  const [modal, setModal] = useWorkspaceState<"budget" | "saving" | null>("modal", null);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
-  const [filter, setFilter] = useState<"all" | "income" | "expense">("all");
+  const [filter, setFilter] = useWorkspaceState<"all" | "income" | "expense">("filter", "all");
 
   const catName = (id: string | null) => cats.data?.find((c) => c.id === id)?.name ?? "Uncategorised";
   const list = (txs.data ?? []).filter((t) => filter === "all" || t.transaction_type === filter);
