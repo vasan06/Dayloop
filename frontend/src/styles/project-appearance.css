@@ -53,3 +53,9 @@
 @media(max-width:480px) {
   .project-appearance .project-icon-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 }
+
+.project-appearance input{width:100%;min-height:44px}
+.project-appearance .project-cover-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-height:330px}
+.project-cover-choice{min-width:0}
+.project-cover-choice>span:last-child{overflow-wrap:anywhere}
+@media(max-width:480px){.project-appearance .project-cover-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.project-appearance .project-icon-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}

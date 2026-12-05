@@ -48,11 +48,11 @@ export default function Finance() {
         <Card tone="blush" className="s4"><div className="mono">Expenses</div><div className="big">{!summary.data ? "—" : money(summary.data?.expenses)}</div></Card>
         <Card tone="sky" className="s4"><div className="mono">Net</div><div className="big">{!summary.data ? "—" : money(summary.data?.net)}</div></Card>
 
-        <Card className="s7">
+        <Card className="s7 finance-transactions-card">
           <CardHead
             title="Transactions"
             right={
-              <div className="row wrap" style={{ gap: 8 }}>
+              <div className="finance-transaction-controls">
                 <Link to="/transactions" className="btn sm ghost">View all</Link>
                 <div className="tabs" style={{ margin: 0 }}>
                   {(["all", "income", "expense"] as const).map((k) => (

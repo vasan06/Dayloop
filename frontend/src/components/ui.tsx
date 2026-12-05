@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Check, CircleAlert, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { ToastDetail } from "../lib/toast";
-import { ProjectBannerPicker, ProjectIconPicker } from "./ProjectAppearancePicker";
+const ProjectBannerPicker = lazy(() => import("./ProjectAppearancePicker").then(m=>({default:m.ProjectBannerPicker})));
+const ProjectIconPicker = lazy(() => import("./ProjectAppearancePicker").then(m=>({default:m.ProjectIconPicker})));
 
 // Kept in the shared UI barrel so module pages can use the same reference progress treatment.
 export { Progress } from "./charts";
@@ -130,8 +131,8 @@ export function FormModal({ title, fields, initial = {}, submit = "Save", busy, 
                 <label htmlFor={`f-${f.name}`}>{f.label}{f.required ? " *" : ""}</label>
                 {f.type === "textarea" ? <textarea id={`f-${f.name}`} required={f.required} placeholder={f.placeholder} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} />
                   : f.type === "select" ? <select id={`f-${f.name}`} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)}>{f.options?.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-                  : f.type === "banner" ? <ProjectBannerPicker id={`f-${f.name}`} options={f.options ?? []} value={values[f.name]} onChange={v => set(f.name,v)} />
-                  : f.type === "icon" ? <ProjectIconPicker id={`f-${f.name}`} options={f.options ?? []} value={values[f.name]} onChange={v => set(f.name,v)} />
+                  : f.type === "banner" ? <Suspense fallback={<p role="status">Loading covers...</p>}><ProjectBannerPicker id={`f-${f.name}`} options={f.options ?? []} value={values[f.name]} onChange={v => set(f.name,v)} /></Suspense>
+                  : f.type === "icon" ? <Suspense fallback={<p role="status">Loading icons...</p>}><ProjectIconPicker id={`f-${f.name}`} options={f.options ?? []} value={values[f.name]} onChange={v => set(f.name,v)} /></Suspense>
                   : <input id={`f-${f.name}`} type={f.type ?? "text"} required={f.required} placeholder={f.placeholder} step={f.step} min={f.min} max={f.max} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} />}
               </div>
             ))}

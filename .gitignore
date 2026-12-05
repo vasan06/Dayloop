@@ -58,7 +58,15 @@ frontend/tsconfig.tsbuildinfo
 # ==========================================
 # Test Files & Test Outputs
 # ==========================================
-# Keep test source in Git. Ignore generated reports and caches only.
+# Tests, test configuration, and generated reports stay local.
+/backend/tests/
+/frontend/tests/
+/frontend/e2e/
+/playwright.config.ts
+/pytest.ini
+/backend/pytest.ini
+/coverage/
+
 playwright-report/
 test-results/
 cypress/screenshots/

@@ -96,7 +96,7 @@ function noteAutosave(client: QueryClient, id: string, kind: 'note' | 'task') {
   return queue;
 }
 
-export function Editor({ id, onDelete, kind = "note", taskTitle = "" }: { id: string; onDelete?: () => void; kind?: "note" | "task"; taskTitle?: string }) {
+export function Editor({ id, onDelete, kind = "note", taskTitle = "", embedded = false }: { id: string; onDelete?: () => void; kind?: "note" | "task"; taskTitle?: string; embedded?: boolean }) {
   const note = useNote(kind === "note" ? id : null);
   const task = useTaskNotes(kind === "task" ? id : null);
   const source = kind === "note" ? note : task;
@@ -270,14 +270,14 @@ export function Editor({ id, onDelete, kind = "note", taskTitle = "" }: { id: st
   const StatusIcon = status === "error" ? AlertCircle : status === "saved" ? Check : Clock3;
 
   return (
-    <div className={kind === "task" ? "note-editor embedded-note-editor" : "note-editor"}>
+    <div className={kind === "task" || embedded ? "note-editor embedded-note-editor" : "note-editor"}>
       <div className="note-toolbar">
         <span className="note-save-status" role="status" data-status={status}>
           <StatusIcon aria-hidden="true" />
           {status === "error" ? queue.error : status === "saved" ? "All changes saved" : status === "pending" ? "Changes pending" : "Saving…"}
         </span>
         {status === "error" && <button className="note-retry" type="button" onClick={() => void queue.flush()}>Retry save</button>}
-        {kind === "task" && <button className="btn sm ghost" type="button" onClick={() => void queue.flush()} disabled={status === "saved" || status === "saving"}>Save notes</button>}
+        {(kind === "task" || embedded) && <button className="btn sm ghost" type="button" onClick={() => void queue.flush()} disabled={status === "saved" || status === "saving"}>Save notes</button>}
         {onDelete && <button className="note-delete" type="button" onClick={onDelete} aria-label="Delete note"><Trash2 aria-hidden="true" />Delete</button>}
       </div>
       <div className="note-paper" ref={paper}>

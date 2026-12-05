@@ -11,14 +11,17 @@ const categories = (options: Props["options"]) => ["All", ...new Set(options.map
 
 export function ProjectBannerPicker({ id, options, value, onChange }: Props) {
   const [filter, setFilter] = useState("All");
+  const [search,setSearch]=useState("");
   const selected = options.find(([key]) => key === value);
-  const visible = options.filter(([,label]) => filter === "All" || category(label) === filter);
+  const visible = options.filter(([key,label]) => (filter === "All" || category(label) === filter) && (key+" "+label).toLowerCase().includes(search.trim().toLowerCase()));
   return <div id={id} className="project-appearance">
     {value && <div className={`project-cover-current banner-${value}`} style={{background: bannerBackground(value)}}><span>{selected ? title(selected[1]) : "Current cover"}</span></div>}
+    <input aria-label="Search project covers" placeholder="Search covers" value={search} onChange={e=>setSearch(e.target.value)}/>
     <div className="project-picker-tabs" role="group" aria-label="Cover categories">{categories(options).map(c => <button type="button" className="project-picker-tab" key={c} aria-pressed={filter === c} onClick={() => setFilter(c)}>{c}</button>)}</div>
     <div className="project-cover-grid">{visible.map(([key,label]) => <button type="button" className="project-cover-choice" key={key} aria-pressed={value === key} onClick={() => onChange(key)}>
-      <span className="project-cover-sample" style={{background: bannerBackground(key)}}>{value === key && <Check size={16} className="project-choice-check"/>}</span><span>{title(label)}</span>
+      <span className={"project-cover-sample banner-"+key} style={{background: bannerBackground(key)}}>{value === key && <Check size={16} className="project-choice-check"/>}</span><span>{title(label)}</span>
     </button>)}</div>
+    {!visible.length&&<p className="mute sm">No matching covers.</p>}
   </div>;
 }
 

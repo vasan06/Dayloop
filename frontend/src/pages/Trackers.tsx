@@ -45,6 +45,7 @@ function TrackerCard({ tracker, i, onEdit, onArchive, onRecord, onEditEntry }: T
         {historyEntries.length === 0 && <p className="sm mute">No entries this month.</p>}
         <ul>{historyEntries.map((entry) => <li key={entry.id} className="li row wrap">
           <span>{shortDate(entry.recorded_at)} · {timeOf(entry.recorded_at)}</span>
+          {entry.notes && <p className="tracker-entry-note mute sm">{entry.notes}</p>}
           <span>{entry.numeric_value == null ? "—" : format(num(entry.numeric_value))}</span>
           <button type="button" className="btn sm" onClick={() => onEditEntry(entry)} aria-label={`Edit entry from ${shortDate(entry.recorded_at)} at ${timeOf(entry.recorded_at)}`}>Edit entry</button>
         </li>)}</ul>
@@ -89,11 +90,8 @@ export default function Trackers() {
       : <div className="pc">{list.map((tracker, i) => <TrackerCard key={tracker.id} tracker={tracker} i={i}
           onRecord={() => { setEntry(null); setRecording(tracker); }} onEditEntry={(item) => { setEntry(item); setRecording(tracker); }} onArchive={() => setArchiving(tracker)} onEdit={(canChangeType) => setEditing({ tracker, canChangeType })} />)}</div>}
     {(isNew || editing) && <FormModal title={editing ? "Edit tracker" : "New tracker"} submit={editing ? "Save changes" : "Create tracker"}
-      fields={editing
-        ? fields.filter((field) => editing.canChangeType || field.name !== "metric_type")
-        : fields.filter((field) => ["name", "metric_type", "unit"].includes(field.name)).map((field) =>
-          field.name === "metric_type" ? { ...field, options: [["number", typeLabels.number], ["boolean", typeLabels.boolean]] } : field)}
-      initial={editing ? Object.fromEntries(fields.map(({ name }) => [name, String(editing.tracker[name as keyof Tracker] ?? "")])) : {}}
+      fields={fields.filter(field => !editing || editing.canChangeType || field.name !== "metric_type")}
+      initial={editing ? Object.fromEntries(fields.map(({ name }) => [name, String(editing.tracker[name as keyof Tracker] ?? "")])) : { metric_type:"number",frequency:"daily" }}
       busy={create.isPending || update.isPending} error={editing ? update.error : create.error} onClose={closeForm} onSubmit={submit} />}
     {archiving && <ConfirmModal title="Archive tracker?" body={`“${archiving.name}” will be removed from this list. Its existing entries will be retained.`}
       confirm="Archive" busy={archive.isPending} error={archive.error} onConfirm={() => archive.mutate(archiving.id, { onSuccess: closeArchive })} onClose={closeArchive} />}

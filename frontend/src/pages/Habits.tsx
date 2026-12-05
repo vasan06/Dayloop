@@ -142,6 +142,8 @@ export default function Habits() {
   const [declining, setDeclining] = useState<Habit | null>(null);
   const [editing, setEditing] = useState<Habit | null>(null);
   const [historyOpen, setHistoryOpen] = useState<Set<string>>(() => new Set());
+  const [view,setView]=useState<"cards"|"list">(()=>{try{return localStorage.getItem("dayloop:habit-view")==="list"?"list":"cards";}catch{return "cards";}});
+  const changeView=(mode:"cards"|"list")=>{setView(mode);try{localStorage.setItem("dayloop:habit-view",mode);}catch{}};
   const records = habits.data ?? [];
   // Older deployed APIs may omit today_status; use the actual daily entry in that case.
   const entryQueries = useQueries({ queries: records.map(h => ({
@@ -184,8 +186,9 @@ export default function Habits() {
   return (
     <>
       <PageHead title="Habits" sub={list.length ? `${done} of ${list.length} done today` : "Small things, done daily"}><button className="btn pri" onClick={showNew}><Plus className="ic" />New habit</button></PageHead>
+      {list.length>0&&<div className="habit-view-controls" role="group" aria-label="Habit view"><button className="btn sm" aria-pressed={view==="cards"} onClick={()=>changeView("cards")}>Cards</button><button className="btn sm" aria-pressed={view==="list"} onClick={()=>changeView("list")}>List</button></div>}
       {habits.isLoading ? <Card><Skeleton rows={4} /></Card> : habits.isError ? <ErrorBox error={habits.error} retry={() => void habits.refetch()} /> : list.length === 0 ? <Card><Empty title="No habits yet" hint="Pick one small habit and check in daily to build a streak." action={<button className="btn pri sm" onClick={showNew}>Create habit</button>} /></Card> : (
-        <div className="pc habit-grid">{list.map((h, i) => (
+        <div className={"pc habit-grid habit-view-"+view}>{list.map((h, i) => (
           <Card key={h.id} i={i} className={highlightedHabit === h.id ? "habit-card notification-highlight" : "habit-card"} data-habit-status={h.today_status ?? (h.completed_today ? "completed" : "pending")} tone={h.completed_today ? "mint" : h.today_status === "failed" || h.today_status === "missed" ? "blush" : undefined}><span id={"habit-" + h.id} aria-hidden="true" />
             <div className="row sb"><button type="button" className="habit-name" onClick={() => setEditing(h)} aria-label={`Edit ${h.name}`}><h3>{h.name}</h3></button><div className="row"><span className="pill md"><Flame className="ic" style={{ width: 12, height: 12 }} />{h.current_streak}d</span><button className="iconbtn" aria-label={`Archive ${h.name}`} onClick={() => setDeleting(h)}><Trash2 className="ic" style={{ width: 14, height: 14 }} /></button></div></div>
             <p className="mute sm" style={{ margin: "4px 0 12px" }}>{h.description || (h.schedule_type === "daily" ? "Every day" : "Scheduled days")}</p>

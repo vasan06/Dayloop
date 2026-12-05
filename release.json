@@ -1,7 +1,21 @@
 {
-  "version": "1.2.0",
-  "build": 16,
+  "version": "1.2.1",
+  "build": 17,
   "releases": [
+    {
+      "version": "1.2.1",
+      "status": "In development",
+      "changes": [
+        "Update availability is anchored to the DayLoop logo, without covering header controls.",
+        "Consolidated streak history, aligned habit heatmaps, persistent card/list views and responsive charts.",
+        "Resolved source reminders are filtered while future recurring habit reminders are preserved.",
+        "Shared project note editor, expanded tracker creation, chronological calendar agenda and clearer task deadlines.",
+        "Six additional paired light/dark presets, searchable cover catalog and account-switch shortcut.",
+        "Improved workspace swipes, reduced-motion tour logo, native system bar handling and deferred appearance picker.",
+        "Account deletion retains identity confirmation and attempts each device cleanup step; production configuration and phone validation required.",
+        "Disabled pinch-to-zoom in the native Android workspace while preserving browser accessibility zoom."
+      ]
+    },
     {
       "version": "1.2.0",
       "status": "In development",
@@ -58,5 +72,5 @@
       ]
     }
   ],
-  "androidVersionCode": 31
+  "androidVersionCode": 32
 }

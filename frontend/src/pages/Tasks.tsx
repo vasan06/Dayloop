@@ -66,8 +66,8 @@ export default function Tasks() {
           <div key={t.id} className={`li task-list-row ${t.status === "completed" ? "done" : ""}`}>
             <Check22 on={t.status === "completed"} label={`Toggle ${t.title}`} onClick={() => { const completing=t.status !== "completed"; update.mutate({ id: t.id, status: completing ? "completed" : "not_started" }, { onSuccess: () => { if (completing) confetti(); } }); }} />
             <Link to={`/tasks/${t.id}`} className="t lnk task-list-title" style={{ textDecoration: "none", color: "inherit", padding: 0 }}><b>{t.title}</b>{projectName(t.project_id) && <span className="mute sm">{projectName(t.project_id)}</span>}</Link>
-            <div className="task-list-meta"><span className={`pill ${PRI_CLASS[t.priority]}`}>{priorityLabel[t.priority]}</span>
-            {t.due_at && <span className={`pill ${isOverdue(t) ? "hi" : ""}`}>{shortDate(t.due_at)}</span>}</div>
+            <div className="task-list-meta"><span className={`pill task-priority task-priority-${t.priority} ${PRI_CLASS[t.priority]}`}>{priorityLabel[t.priority]}</span>
+            {t.due_at && <span className={`pill task-due ${isOverdue(t) ? "is-overdue" : ""}`}>{isOverdue(t) ? "Overdue - " : ""}{shortDate(t.due_at)}</span>}</div>
             <div className="task-list-actions"><button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Edit ${t.title}`} onClick={() => setEditing(t)}><Edit2 className="ic" style={{ width: 14, height: 14 }} /></button>
             <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Delete ${t.title}`} onClick={() => setDeleting(t)}><Trash2 className="ic" style={{ width: 15, height: 15 }} /></button></div>
           </div>

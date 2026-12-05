@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useContext, useEffect, useState } from "react";
 import { sendPasswordResetEmail } from "firebase/auth";
 import { KeyRound, Save, ShieldCheck } from "lucide-react";
@@ -13,6 +14,8 @@ const ROLES: [string, string][] = [["school_student", "School student"], ["stude
 
 export default function Profile() {
   const profile = useProfile();
+  const location = useLocation();
+  useEffect(() => { if (location.hash === "#accounts" && profile.data) document.getElementById("accounts")?.scrollIntoView({block:"start"}); }, [location.hash, profile.data]);
   const replayTour = useContext(ReplayTour);
   const save = useSaveProfile();
   const [f, setF] = useState({ display_name: "", username: "", age: "", role: "other" });

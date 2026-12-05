@@ -1,3 +1,4 @@
+import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -10,7 +11,6 @@ import { toast } from "../lib/toast";
 import { initials } from "../lib/format";
 import { setTheme, useTheme } from "../hooks/useTheme";
 import { Modal, Toaster } from "./ui";
-import { AxisBars } from "./InteractiveCharts";
 import StreakTimeline from "./StreakTimeline";
 import { apiRequest } from "../lib/api";
 import { useQueryClient } from "@tanstack/react-query";
@@ -65,8 +65,8 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     const target = event.target instanceof Element ? event.target : null;
     const overlay = document.querySelector('[role="dialog"], .profile-menu, .notification-center');
     if (!overlay && touch && event.touches.length === 1 && window.matchMedia("(max-width: 900px)").matches
-      && touch.clientX > 24 && touch.clientX < window.innerWidth - 24
-      && !target?.closest("a,button,input,select,textarea,[contenteditable],svg,[role=slider],[role=dialog]")) {
+      && touch.clientX > 16 && touch.clientX < window.innerWidth - 16
+      && !target?.closest("a,button,input,select,textarea,[contenteditable],svg,[role=slider],[role=dialog],[data-no-swipe]")) {
       let scrollsHorizontally = false;
       for (let element = target; element && element !== event.currentTarget; element = element.parentElement) {
         if (element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)) {
@@ -98,9 +98,9 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     if (start && end && start.pathname === window.location.pathname) {
       const dx = end.clientX - start.x;
       const dy = end.clientY - start.y;
-      const shortcuts = [...mobileShortcuts];
+      const shortcuts: string[] = [...mobileShortcuts, ...NAV.filter(item => !mobileShortcuts.has(item.to)).map(item => item.to)];
       const index = shortcuts.indexOf(start.pathname);
-      const destination = shortcuts[index + (dx < 0 ? 1 : -1)];
+      const destination = index >= 0 ? shortcuts[index + (dx < 0 ? 1 : -1)] : undefined;
       if (index >= 0 && destination && Math.abs(dx) >= 72 && Math.abs(dx) > 1.6 * Math.abs(dy)) {
         setPullDistance(0);
         navigate(destination);
@@ -161,6 +161,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   useEffect(() => {
     if (theme === "system") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
+    if (Capacitor.getPlatform() === "android") void SystemBars.setStyle({style:theme === "dark" ? SystemBarsStyle.Dark : theme === "light" ? SystemBarsStyle.Light : SystemBarsStyle.Default}).catch(()=>{});
   }, [theme]);
   useEffect(() => { safeSet("dl-rail", collapsed ? "1" : "0"); }, [collapsed]);
   useEffect(() => {
@@ -394,6 +395,10 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
                 </span>
               </div>
               <div className="profile-menu-actions">
+                <button onClick={() => { setProfileOpen(false); navigate("/profile#accounts"); }}>
+                  <span className="profile-menu-action-icon"><Repeat className="ic" /></span>
+                  <span><b>Switch accounts</b><small>Manage saved sign-ins</small></span>
+                </button>
                 <button onClick={() => { setProfileOpen(false); navigate("/profile"); }}>
                   <span className="profile-menu-action-icon"><UserCircle className="ic" /></span>
                   <span><b>Profile</b><small>Account and personal details</small></span>
@@ -468,15 +473,8 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           {browseItems}
         </section>, document.body
       ) : browseOpen && <Modal title="Browse workspace" onClose={() => setBrowseOpen(false)}>{browseItems}</Modal>}
-      {streakOpen && <Modal title="Streak history" onClose={() => setStreakOpen(false)}>
-          <details className="streak-count-dropdown"><summary><span><small>Combined streak</small><strong>{streak} days</strong></span><span className="streak-count-disclosure">View all habit timelines <span aria-hidden="true">&#8964;</span></span></summary><StreakTimeline events={streakOverview.data?.events ?? []} habits={streakOverview.data?.habits ?? []} /></details>
-          <div className="streak-summary"><div><small>Longest streak</small><b>{streakOverview.data?.longest ?? streak} days</b></div><div><small>Combined update</small><b>{streakOverview.data?.combined?.last_update ?? "Today"}</b></div></div>
-          {(streakOverview.data?.habits?.length ?? 0) > 0 && <div className="streak-chart"><b>Individual habit streaks</b><AxisBars compare={false} labels={(streakOverview.data?.habits ?? []).map((habit) => habit.name)} values={(streakOverview.data?.habits ?? []).map((habit) => habit.current)} color="var(--amber)" height={210} angledLabels yLabel="Current streak (days)" xLabel="Habit" /></div>}
-          <div className="streak-habit-list">
-            {(streakOverview.data?.habits ?? []).map((habit) => <div className="streak-habit-row" key={habit.habit_id}><span className="fl"><Flame className="ic" /></span><div><b>{habit.name}</b><small>{habit.current} consecutive days · updated {habit.last_update}</small>{habit.break_date && <small>Last break: {habit.break_date}</small>}</div><strong>{habit.current}</strong></div>)}
-            {!streakOverview.data?.habits?.length && <div className="streak-empty">Create a habit to start your first streak.</div>}
-          </div>
-
+      {streakOpen && <Modal title="Streak overview" onClose={() => setStreakOpen(false)}>
+        {streakOverview.isError ? <div role="alert">Could not load streaks. <button className="btn" onClick={() => void streakOverview.refetch()}>Retry</button></div> : streakOverview.isLoading ? <p role="status">Loading streaks...</p> : <StreakTimeline events={streakOverview.data?.events ?? []} habits={streakOverview.data?.habits ?? []} combined={streak} longest={streakOverview.data?.longest ?? 0} today={streakOverview.data?.today} />}
       </Modal>}
       {paletteOpen && <Palette onClose={() => setPaletteOpen(false)} />}
       <Toaster />
