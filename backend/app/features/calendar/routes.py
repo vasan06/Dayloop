@@ -45,8 +45,8 @@ def create_event(payload: EventFields, user: dict = Depends(get_current_user)) -
         raise HTTPException(422, "Event end must be on or after its start.")
     return {
         "item": fetch_one(
-            "INSERT INTO calendar_events (user_id,title,description,start_at,end_at,timezone,recurrence_rule) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING *",
+            "INSERT INTO calendar_events (user_id,title,description,start_at,end_at,timezone,recurrence_rule,priority) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *",
             (
                 user["id"],
                 payload["title"],
@@ -55,6 +55,7 @@ def create_event(payload: EventFields, user: dict = Depends(get_current_user)) -
                 end_at,
                 payload.get("timezone", "Asia/Kolkata"),
                 payload.get("recurrence_rule"),
+                payload.get("priority","normal"),
             ),
         )
     }
@@ -64,6 +65,11 @@ def create_event(payload: EventFields, user: dict = Depends(get_current_user)) -
 def update_event(event_id: UUID, payload: dict, user: dict = Depends(get_current_user)) -> dict:
     updates = []
     parameters = []
+    if "priority" in payload:
+        if payload["priority"] not in {"low","normal","high","urgent"}:
+            raise HTTPException(422,"Invalid event priority.")
+        updates.append("priority=%s")
+        parameters.append(payload["priority"])
     if "completed" in payload:
         updates.append("completed_at=CASE WHEN %s THEN COALESCE(completed_at,now()) ELSE NULL END")
         parameters.append(bool(payload["completed"]))

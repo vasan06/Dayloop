@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, Trash2 } from "lucide-react";
@@ -22,10 +23,10 @@ export default function Projects() {
   const update = useUpdateProject();
   const remove = useDeleteProject();
   const [isNew, closeNew, showNew] = useNewParam();
-  const [editing, setEditing] = useState<Project | null>(null);
+  const [editing, setEditing] = useWorkspaceState<Project | null>("editing", null);
   const [deleting, setDeleting] = useState<Project | null>(null);
   const [goalOpen, closeGoal, showGoal] = useNewParam("goal");
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useWorkspaceState("filter", "all");
   const progress = useMemo(() => projectProgress(tasks.data ?? []), [tasks.data]);
   const list = (projects.data ?? []).filter((p) => filter === "all" || p.status === filter);
 

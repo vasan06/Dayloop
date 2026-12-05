@@ -1,6 +1,7 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { firebaseAuth } from "./firebase";
+import { setActionOwner, clearActionAlerts, showActionAlert, replaceActionAlerts, listenForNativeAlertOpen } from "./nativeActionAlerts";
 
 export type AlertPermission = "granted" | "denied" | "default";
 export const nativeAlerts = Capacitor.isNativePlatform();
@@ -16,6 +17,7 @@ function nativeOperation(work: () => Promise<void>): Promise<void> {
 export async function clearAccountAlerts(): Promise<void> {
   if (!nativeAlerts) return;
   await nativeOperation(async () => {
+    await clearActionAlerts();
     const pending = (await LocalNotifications.getPending()).notifications.filter(n => n.extra?.dayloop === true && n.extra?.focus !== true);
     if (pending.length) await LocalNotifications.cancel({ notifications: pending.map(({ id }) => ({ id })) });
     const delivered = (await LocalNotifications.getDeliveredNotifications()).notifications.filter(n => n.extra?.dayloop === true && n.extra?.focus !== true);
@@ -28,6 +30,7 @@ export async function syncAlertOwner(uid: string | null): Promise<void> {
   try { previous = localStorage.getItem("dayloop:alert-owner"); } catch { /* private mode */ }
   if (previous && previous !== uid) await clearAccountAlerts();
   if (currentOwner() !== uid) return;
+  await setActionOwner(uid);
   try {
     if (uid) localStorage.setItem("dayloop:alert-owner", uid);
     else localStorage.removeItem("dayloop:alert-owner");
@@ -86,17 +89,19 @@ function alertId(key: string): number {
   return (value >>> 1) || 1;
 }
 
-export type AlertDestination = { sourceType?: "task" | "event" | "habit"; sourceId?: string; notificationId?: string; clickPath?: string };
+export type AlertDestination = { sourceType?: "task" | "event" | "habit"; sourceId?: string; notificationId?: string; clickPath?: string; priority?:string };
 export async function showAlert(title: string, body: string, key: string, target?: AlertDestination, owner = currentOwner()): Promise<void> {
   if (nativeAlerts) return nativeOperation(async () => {
     if (owner !== currentOwner()) return;
     const sound = await soundSettings();
     if (owner !== currentOwner()) return;
+    if (await showActionAlert({key,title,body,when:Date.now(),sourceType:target?.sourceType,sourceId:target?.sourceId,priority:target?.priority},owner,sound.channelId??"dayloop-system-v2",alertId)) return;
+    if (owner !== currentOwner()) return;
     await LocalNotifications.schedule({
       // Omitting schedule delivers immediately through Android notification
       // manager, without requesting exact-alarm access for a banner.
       notifications: [{ id: alertId(key), title, body, ...sound, foreground: true,
-        actionTypeId: target?.sourceType ? "dayloop-" + target.sourceType : undefined,
+        iconColor:target?.priority==="high"||target?.priority==="urgent"?"#D64747":undefined,
         extra: { dayloop: true, owner, ...target } }],
     });
   });
@@ -111,7 +116,7 @@ export async function showAlert(title: string, body: string, key: string, target
   new Notification(title, { body, tag: key });
 }
 
-export type UpcomingAlert = { key: string; title: string; body: string; when: number; notificationId?: string; sourceType?: "task" | "habit" | "event"; sourceId?: string };
+export type UpcomingAlert = { key: string; title: string; body: string; when: number; notificationId?: string; sourceType?: "task" | "habit" | "event"; sourceId?: string; priority?:string };
 export async function registerNotificationActions(onOpen: (path: string) => void): Promise<() => void> {
   if (!nativeAlerts) return () => {};
   await LocalNotifications.registerActionTypes({ types: [
@@ -143,7 +148,8 @@ export async function registerNotificationActions(onOpen: (path: string) => void
     if (extra.sourceType === "event") { onOpen("/calendar" + (id ? "?highlight=" + id : "")); return; }
     if (typeof extra.clickPath === "string" && extra.clickPath.startsWith("/") && !extra.clickPath.startsWith("//")) onOpen(extra.clickPath);
   });
-  return () => { void listener.remove(); };
+  const disposeNative=await listenForNativeAlertOpen(onOpen);
+  return () => { void listener.remove(); disposeNative(); };
 }
 export async function scheduleUpcomingAlerts(items: UpcomingAlert[], owner = currentOwner()): Promise<void> {
   if (!nativeAlerts) return;
@@ -152,19 +158,20 @@ export async function scheduleUpcomingAlerts(items: UpcomingAlert[], owner = cur
   const now = Date.now();
   const future = items.filter((item) => Number.isFinite(item.when) && item.when > now + 1000 && item.when <= now + 30 * 86400000)
     .sort((a, b) => a.when - b.when).slice(0, 50);
-  const ids = future.map((item) => alertId(item.key));
-  const previous = await LocalNotifications.getPending();
-  // Do not cancel focus timers/alarms when refreshing task/event reminders.
-  const managed = previous.notifications.filter((notification) => notification.extra?.scheduledByDayLoop === true);
-  const stale = managed.filter((notification) => !ids.includes(notification.id));
-  if (stale.length) await LocalNotifications.cancel({ notifications: stale.map(({ id }) => ({ id })) });
-  if (!future.length) return;
   const sound = await soundSettings();
   if (owner !== currentOwner()) return;
+  const nativeIds=await replaceActionAlerts(future,owner,sound.channelId??"dayloop-system-v2",alertId);
+  if (owner !== currentOwner()) return;
+  const fallback=future.filter(item=>!nativeIds.has(alertId(item.key)));
+  const ids=fallback.map(item=>alertId(item.key));
+  const previous=await LocalNotifications.getPending();
+  const managed=previous.notifications.filter(notification=>notification.extra?.scheduledByDayLoop===true);
+  const stale=managed.filter(notification=>!ids.includes(notification.id));
+  if(stale.length)await LocalNotifications.cancel({notifications:stale.map(({id})=>({id}))});
+  if(!fallback.length)return;
   await LocalNotifications.schedule({
-    notifications: future.map(({ key, title, body, when, notificationId, sourceType, sourceId }) => ({
-      id: alertId(key), title, body, ...sound, foreground: true,
-      actionTypeId: sourceType ? `dayloop-${sourceType}` : undefined,
+    notifications: fallback.map(({ key, title, body, when, notificationId, sourceType, sourceId, priority }) => ({
+      id: alertId(key), title, body, ...sound, iconColor:priority==="high"||priority==="urgent"?"#D64747":undefined, foreground: true,
       extra: { dayloop: true, owner, scheduledByDayLoop: true, notificationId, sourceType, sourceId }, schedule: { at: new Date(when), allowWhileIdle: true },
       isExactNotification: false,
     })),
@@ -179,9 +186,10 @@ export async function scheduleHabitSnooze(habitId: string, at: number): Promise<
   return nativeOperation(async () => {
   const sound = await soundSettings();
   if (owner !== currentOwner()) return;
+  if(await showActionAlert({key:"habit-snooze:"+habitId,title:"Habit reminder",body:"Your DayLoop habit needs attention.",when:at,sourceType:"habit",sourceId:habitId},owner,sound.channelId??"dayloop-system-v2",alertId))return;
   await LocalNotifications.schedule({ notifications: [{
     id: alertId(`habit-snooze:${habitId}`), title: "Habit reminder", body: "Your DayLoop habit needs attention.",
-    ...sound, foreground: true, actionTypeId: "dayloop-habit",
+    ...sound, foreground: true,
     extra: { dayloop: true, owner, sourceType: "habit", sourceId: habitId },
     schedule: { at: new Date(at), allowWhileIdle: true }, isExactNotification: false,
   }] });
@@ -200,13 +208,28 @@ export function setDeadlinePreferences(value: DeadlinePreferences) {
   localStorage.setItem("dayloop:deadline-preferences", JSON.stringify(value));
   window.dispatchEvent(new Event("dayloop:deadline-preferences"));
 }
-export function taskDeadlineAlerts(task: {id:string;title:string;due_at?:string|null}, prefs:DeadlinePreferences): UpcomingAlert[] {
+export function taskDeadlineAlerts(task: {id:string;title:string;due_at?:string|null;priority?:string}, prefs:DeadlinePreferences): UpcomingAlert[] {
   const due = Date.parse(task.due_at || "");
   if (!Number.isFinite(due)) return [];
-  const base = { body: task.title, sourceType: "task" as const, sourceId: task.id };
+  const base = { body: task.title, priority:task.priority, sourceType: "task" as const, sourceId: task.id };
   return [
     ...(prefs.before ? [{ ...base, key: `task:${task.id}:${due}:before`, title: "Task deadline approaching", when: due - prefs.before * 60000 }] : []),
     { ...base, key: `task:${task.id}:${due}:due`, title: "Task due now", when: due },
     ...(prefs.after ? [{ ...base, key: `task:${task.id}:${due}:after`, title: "Task overdue", when: due + prefs.after * 60000 }] : []),
   ];
+}
+
+export async function scheduleDurationReminder(trackerId:string, name:string, at:number|null) {
+  if (!nativeAlerts) return;
+  const owner=currentOwner();
+  return nativeOperation(async()=>{
+    if(owner!==currentOwner())return;
+    const id=alertId("duration:"+owner+":"+trackerId);
+    await LocalNotifications.cancel({notifications:[{id}]});
+    if(at===null||at<=Date.now())return;
+    if(await alertPermission()!=="granted")throw new Error("Allow notifications to use countdown reminders.");
+    const sound=await soundSettings();
+    if(owner!==currentOwner())return;
+    await LocalNotifications.schedule({notifications:[{id,title:"Timer complete",body:name, ...sound, extra:{dayloop:true,owner,clickPath:"/trackers"},schedule:{at:new Date(at),allowWhileIdle:true},isExactNotification:false}]});
+  });
 }

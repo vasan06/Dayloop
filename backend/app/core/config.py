@@ -15,6 +15,7 @@ def get_settings() -> dict:
         "database_url": os.getenv("DATABASE_URL", ""),
         "firebase_project_id": os.getenv("FIREBASE_PROJECT_ID", ""),
         "admin_key": os.getenv("DAYLOOP_ADMIN_KEY", "dayloop-admin-local" if os.getenv("DAYLOOP_ENV", "development").strip().lower() == "development" else ""),
+        "admin_owner_email": os.getenv("DAYLOOP_ADMIN_OWNER_EMAIL", "").strip().casefold(),
         "attachment_root": os.getenv("ATTACHMENT_ROOT", "../storage/attachments"),
         "cors_origins": os.getenv(
             "CORS_ORIGINS",

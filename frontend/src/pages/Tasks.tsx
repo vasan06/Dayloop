@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Edit2, Plus, Search, Trash2 } from "lucide-react";
@@ -20,10 +21,10 @@ export default function Tasks() {
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const [isNew, closeNew, showNew] = useNewParam();
-  const [tab, setTab] = useState<Tab>("open");
-  const [q, setQ] = useState("");
-  const [project, setProject] = useState("");
-  const [editing, setEditing] = useState<Task | null>(null);
+  const [tab, setTab] = useWorkspaceState<Tab>("tab", "open");
+  const [q, setQ] = useWorkspaceState("q", "");
+  const [project, setProject] = useWorkspaceState("project", "");
+  const [editing, setEditing] = useWorkspaceState<Task | null>("editing", null);
   const [deleting, setDeleting] = useState<Task | null>(null);
 
   const all = (tasks.data ?? []).filter((t) => !t.parent_task_id);

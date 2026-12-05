@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useState } from "react";
 import { AlertTriangle, Plus } from "lucide-react";
 import {
@@ -17,7 +18,7 @@ export default function Budgets() {
   const budgets = useBudgets();
   const createBudget = useCreateBudget();
 
-  const [isNewOpen, setIsNewOpen] = useState(false);
+  const [isNewOpen, setIsNewOpen] = useWorkspaceState("isNewOpen", false);
 
   const budgetList = budgets.data ?? [];
 

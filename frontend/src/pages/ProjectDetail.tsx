@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -64,10 +65,10 @@ export default function ProjectDetail() {
   const deleteTask = useDeleteTask();
   const createNote = useCreateNote();
 
-  const [noteEditor, setNoteEditor] = useState<string | null>(null);
-  const [isEditing, setIsEditing] = useState(false);
+  const [noteEditor, setNoteEditor] = useWorkspaceState<string | null>("noteEditor", null);
+  const [isEditing, setIsEditing] = useWorkspaceState("isEditing", false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isNewTaskOpen, setIsNewTaskOpen] = useState(false);
+  const [isNewTaskOpen, setIsNewTaskOpen] = useWorkspaceState("isNewTaskOpen", false);
   const [deletingTask, setDeletingTask] = useState<Task | null>(null);
 
   const project = projects.data?.find((p) => p.id === id);

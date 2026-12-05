@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { TablePagination, useTablePagination } from "../components/TablePagination";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import TransactionForm from "../components/TransactionForm";
@@ -28,16 +29,16 @@ export default function Transactions() {
   const cats = useCategories();
   const deleteTx = useDeleteTransaction();
 
-  const [tab, setTab] = useState<TabType>("all");
-  const [selectedCat, setSelectedCat] = useState<string>("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [isNewOpen, setIsNewOpen] = useState(false);
+  const [tab, setTab] = useWorkspaceState<TabType>("tab", "all");
+  const [selectedCat, setSelectedCat] = useWorkspaceState<string>("selectedCat", "all");
+  const [searchQuery, setSearchQuery] = useWorkspaceState("searchQuery", "");
+  const [isNewOpen, setIsNewOpen] = useWorkspaceState("isNewOpen", false);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
 
   const categories = cats.data ?? [];
   const allTxs = txs.data ?? [];
 
-  const [currency, setCurrency] = useState("INR");
+  const [currency, setCurrency] = useWorkspaceState("currency", "INR");
   const currencies = [...new Set(["INR", ...allTxs.map((item) => item.currency)])].sort();
 
   const catMap = useMemo(() => {

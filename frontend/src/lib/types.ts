@@ -127,7 +127,7 @@ export type Goal = {
   status: string;
 };
 
-export type CalendarEvent = { id: string; title: string; description: string; start_at: string; end_at: string; completed_at?: string | null };
+export type CalendarEvent = { id: string; title: string; description: string; start_at: string; end_at: string; priority?: TaskPriority; completed_at?: string | null };
 export type SearchResult = { entity_type: "task" | "project" | "note" | "habit" | "goal"; id: string; title: string; detail: string };
 
 export type Profile = {

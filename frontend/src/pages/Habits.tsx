@@ -1,3 +1,4 @@
+import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useSearchParams as useNotificationParams } from "react-router-dom";
 import { useEffect as useNotificationEffect } from "react";
 import { useState } from "react";
@@ -137,13 +138,13 @@ export default function Habits() {
       return ["year","month","day"].map(key=>parts.find(p=>p.type===key)?.value).join("-");
     } catch { return isoDate(); }
   };
-  const [logging, setLogging] = useState<Habit | null>(null);
-  const [skipping, setSkipping] = useState<Habit | null>(null);
-  const [declining, setDeclining] = useState<Habit | null>(null);
-  const [editing, setEditing] = useState<Habit | null>(null);
-  const [historyOpen, setHistoryOpen] = useState<Set<string>>(() => new Set());
-  const [view,setView]=useState<"cards"|"list">(()=>{try{return localStorage.getItem("dayloop:habit-view")==="list"?"list":"cards";}catch{return "cards";}});
-  const changeView=(mode:"cards"|"list")=>{setView(mode);try{localStorage.setItem("dayloop:habit-view",mode);}catch{}};
+  const [logging, setLogging] = useWorkspaceState<Habit | null>("logging", null);
+  const [skipping, setSkipping] = useWorkspaceState<Habit | null>("skipping", null);
+  const [declining, setDeclining] = useWorkspaceState<Habit | null>("declining", null);
+  const [editing, setEditing] = useWorkspaceState<Habit | null>("editing", null);
+  const [historyOpen, setHistoryOpen] = useWorkspaceState<Set<string>>("historyOpen", () => new Set());
+  const [view,setView]=useState<"grid"|"list"|"compact">(()=>{try{const saved=localStorage.getItem("dayloop:habit-view");return saved==="list"||saved==="compact"?saved:"grid";}catch{return "grid";}});
+  const changeView=(mode:"grid"|"list"|"compact")=>{setView(mode);try{localStorage.setItem("dayloop:habit-view",mode);}catch{}};
   const records = habits.data ?? [];
   // Older deployed APIs may omit today_status; use the actual daily entry in that case.
   const entryQueries = useQueries({ queries: records.map(h => ({
@@ -186,7 +187,7 @@ export default function Habits() {
   return (
     <>
       <PageHead title="Habits" sub={list.length ? `${done} of ${list.length} done today` : "Small things, done daily"}><button className="btn pri" onClick={showNew}><Plus className="ic" />New habit</button></PageHead>
-      {list.length>0&&<div className="habit-view-controls" role="group" aria-label="Habit view"><button className="btn sm" aria-pressed={view==="cards"} onClick={()=>changeView("cards")}>Cards</button><button className="btn sm" aria-pressed={view==="list"} onClick={()=>changeView("list")}>List</button></div>}
+      {list.length>0&&<div className="habit-view-controls" role="group" aria-label="Habit view">{(["grid","list","compact"] as const).map(mode=><button key={mode} className="btn sm" aria-pressed={view===mode} onClick={()=>changeView(mode)}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</div>}
       {habits.isLoading ? <Card><Skeleton rows={4} /></Card> : habits.isError ? <ErrorBox error={habits.error} retry={() => void habits.refetch()} /> : list.length === 0 ? <Card><Empty title="No habits yet" hint="Pick one small habit and check in daily to build a streak." action={<button className="btn pri sm" onClick={showNew}>Create habit</button>} /></Card> : (
         <div className={"pc habit-grid habit-view-"+view}>{list.map((h, i) => (
           <Card key={h.id} i={i} className={highlightedHabit === h.id ? "habit-card notification-highlight" : "habit-card"} data-habit-status={h.today_status ?? (h.completed_today ? "completed" : "pending")} tone={h.completed_today ? "mint" : h.today_status === "failed" || h.today_status === "missed" ? "blush" : undefined}><span id={"habit-" + h.id} aria-hidden="true" />

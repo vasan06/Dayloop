@@ -1,15 +1,21 @@
 package com.dayloop.app;
 
 import android.os.Bundle;
+import android.content.Intent;
 import android.webkit.WebSettings;
 import com.getcapacitor.BridgeActivity;
 
 // Android back presses are handled by @capacitor/app in the React router.
 public class MainActivity extends BridgeActivity {
+    @Override protected void onNewIntent(Intent intent) {
+        setIntent(intent);
+        super.onNewIntent(intent);
+    }
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(DayLoopGoogleSignInPlugin.class);
         registerPlugin(DayLoopUpdaterPlugin.class);
+        registerPlugin(DayLoopNotificationPlugin.class);
         super.onCreate(savedInstanceState);
 
         // Keep the native app at its responsive layout scale. Do not intercept

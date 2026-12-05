@@ -1,11 +1,14 @@
-import { useCallback } from "react";
+import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useWorkspaceState } from "./useWorkspaceState";
 
-/** `?new=1` opens the page's create dialog (used by the top bar and command palette). */
+/** Keep an open create form and its draft when moving between workspace pages. */
 export function useNewParam(value = "1"): [boolean, () => void, () => void] {
-  const [params, setParams] = useSearchParams();
-  const open = params.get("new") === value;
-  const close = useCallback(() => setParams((p) => { p.delete("new"); return p; }, { replace: true }), [setParams]);
-  const show = useCallback(() => setParams((p) => { p.set("new", value); return p; }, { replace: true }), [setParams, value]);
-  return [open, close, show];
+  const [params,setParams]=useSearchParams();
+  const requested=params.get("new")===value;
+  const [stored,setStored]=useWorkspaceState("create:"+value,requested);
+  useEffect(()=>{if(requested&&!stored)setStored(true);},[requested,stored]);
+  const close=()=>{setStored(false);setParams(p=>{const next=new URLSearchParams(p);if(next.get("new")===value)next.delete("new");return next;},{replace:true});};
+  const show=()=>{setStored(true);setParams(p=>{const next=new URLSearchParams(p);next.set("new",value);return next;},{replace:true});};
+  return [requested||stored,close,show];
 }

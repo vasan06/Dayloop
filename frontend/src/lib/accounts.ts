@@ -108,3 +108,15 @@ export async function addAccount(method: "google" | "email", email: string, pass
     return result.user;
   }, beforeChange).finally(() => temp ? signOut(temp).catch(() => {}) : undefined);
 }
+
+/** Sign out every saved session without deleting any account or workspace. */
+export async function signOutAllAccounts(beforeChange:()=>Promise<void>) {
+  if(changing)throw new Error("An account change is already in progress.");
+  if(!firebaseAuth?.currentUser)return;
+  changing=true;
+  try{
+    await beforeChange();
+    for(const account of savedAccounts())await forgetAccount(account.uid);
+    await signOut(firebaseAuth);
+  }finally{changing=false;}
+}

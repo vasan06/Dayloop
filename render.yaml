@@ -19,3 +19,7 @@ services:
         sync: false
       - key: DAYLOOP_ADMIN_KEY
         sync: false
+      - key: FIREBASE_ADMIN_CREDENTIALS_JSON
+        sync: false
+      - key: DAYLOOP_ADMIN_OWNER_EMAIL
+        sync: false
