@@ -393,6 +393,10 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
                 </span>
               </div>
               <div className="profile-menu-actions">
+                <button onClick={() => { setProfileOpen(false); navigate("/profile#accounts"); }}>
+                  <span className="profile-menu-action-icon"><Repeat className="ic" /></span>
+                  <span><b>Switch accounts</b><small>Manage saved sign-ins</small></span>
+                </button>
                 <button onClick={() => { setProfileOpen(false); navigate("/profile"); }}>
                   <span className="profile-menu-action-icon"><UserCircle className="ic" /></span>
                   <span><b>Profile</b><small>Account and personal details</small></span>

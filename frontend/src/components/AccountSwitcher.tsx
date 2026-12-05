@@ -38,7 +38,7 @@ export default function AccountSwitcher() {
       setSaved(savedAccounts());
     } finally { setBusy(false); }
   }
-  return <Card className="s12" >
+  return <Card className="s12" id="accounts">
     <CardHead title="Switch accounts" mono="ON THIS DEVICE" />
     <p className="mute sm">Keep separate DayLoop workspaces without sharing their data. Add accounts only on a device you trust.</p>
     <div className="account-switch-list">
