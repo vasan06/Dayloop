@@ -25,3 +25,9 @@
 :root[data-motion="reduce"] .dl-tour-browse-panel{animation:none}
 
 @keyframes dl-tour-panel-in{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* Keep the guide's existing logo moving, without animating its surrounding text. */
+.dl-tour-head>img{flex:none;animation:dl-tour-logo-spin 2.4s linear infinite;transform-origin:50% 50%}
+@keyframes dl-tour-logo-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.dl-tour-head>img{animation:none!important}}
+:root[data-motion="reduce"] .dl-tour-head>img{animation:none!important}
