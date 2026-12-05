@@ -1,6 +1,7 @@
 package com.dayloop.app;
 
 import android.os.Bundle;
+import android.webkit.WebSettings;
 import com.getcapacitor.BridgeActivity;
 
 // Android back presses are handled by @capacitor/app in the React router.
@@ -10,5 +11,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DayLoopGoogleSignInPlugin.class);
         registerPlugin(DayLoopUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
+
+        // Keep the native app at its responsive layout scale. Do not intercept
+        // touch events: scrolling, swipes and interactive chart gestures still work.
+        WebSettings settings = getBridge().getWebView().getSettings();
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
     }
 }

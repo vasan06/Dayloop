@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: "com.dayloop.app",
   appName: "DayLoop",
   webDir: "../frontend/dist",
-  android: { allowMixedContent: false },
+  android: { allowMixedContent: false, zoomEnabled: false },
   plugins: {
     SystemBars: { insetsHandling: "css", initialViewportFitValueHint: "cover" },
     FirebaseAuthentication: {
