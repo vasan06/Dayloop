@@ -1600,7 +1600,7 @@ button:disabled { cursor: not-allowed; }
 
 .finance-transaction-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .finance-transaction-controls .tabs{display:flex;flex-wrap:nowrap;min-width:0}
-@media(max-width:640px){.finance-transactions-card .ch{display:flex;align-items:flex-start;flex-direction:column;gap:10px}.finance-transaction-controls{width:100%;justify-content:space-between}.finance-transaction-controls .tabs button{padding:9px 10px;min-height:44px}.finance-transaction-controls>a{min-height:44px}}
+@media(max-width:640px){.finance-transactions-card .hd{display:flex;align-items:flex-start;flex-direction:column;gap:10px}.finance-transaction-controls{width:100%;justify-content:space-between}.finance-transaction-controls .tabs button{padding:9px 10px;min-height:44px}.finance-transaction-controls>a{min-height:44px}}
 
 .habit-view-controls{display:flex;justify-content:flex-end;gap:6px;margin-bottom:12px}
 .habit-view-controls button{min-height:44px}

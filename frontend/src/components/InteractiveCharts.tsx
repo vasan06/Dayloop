@@ -11,7 +11,7 @@ export function usePlotWidth(fallback: number) {
     resize();
     const observer=new ResizeObserver(resize);observer.observe(node);
     return ()=>observer.disconnect();
-  },[]);
+  });
   return {ref,width};
 }
 export type Series = { name: string; values: number[]; color: string; details?: string[] };

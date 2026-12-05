@@ -47,7 +47,8 @@ test("combined chart shows every day and mobile selection stays inside the chart
   await expect(chart).toBeVisible();
   await expect(card.locator(".habit-chart-stats")).toContainText("28");
   const width = await chart.evaluate(el => el.getBoundingClientRect().width);
-  expect(width).toBeGreaterThanOrEqual(550);
+  expect(width).toBeLessThanOrEqual(390);
+  expect(await card.locator(".chart-scroll-region").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
   await chart.focus();
   await chart.press("Home");
   const detail = card.locator(".chart-inspect-region .plot-detail-floating");
