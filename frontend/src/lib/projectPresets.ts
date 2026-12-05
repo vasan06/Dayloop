@@ -71,6 +71,6 @@ const covers: BannerPreset[] = [
   {id:"studio-minimal-offset",name:"Offset",category:"Minimal",background:art("#ede9df",'<rect x="510" y="0" width="290" height="320" fill="#b3b9ad"/><circle cx="510" cy="160" r="110" fill="#383f3b"/><path d="M510 0V320" stroke="#ede9df" stroke-width="2"/>')},
   {id:"studio-modern-signal",name:"Signal",category:"Modern",background:art("#192d48",'<path d="M430 0H800V320H430Z" fill="#29466b"/><path d="M450 250L560 140L620 200L800 20" fill="none" stroke="#8fbdba" stroke-width="14"/><path d="M450 285L560 175L620 235L800 55" fill="none" stroke="#d0a46c" stroke-width="3"/><circle cx="560" cy="140" r="13" fill="#e7dec9"/>')},
 ];
-export const BANNER_PRESETS = covers;
+export const BANNER_PRESETS = [...covers,...legacy,...generated];
 export const bannerBackground = (key: string) => [...covers, ...legacy, ...generated].find(p => p.id === key)?.background || undefined;
 export { PROJECT_ICONS } from "./projectIcons";
