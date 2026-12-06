@@ -236,7 +236,7 @@ def streak_overview(user: dict = Depends(get_current_user)) -> dict:
         current = result["current"]
         longest = max(longest, result["longest"])
         individual.append({
-            "habit_id": habit["id"], "name": habit["name"], "current": len(current),
+            "habit_id": habit["id"], "name": habit["name"], "icon": (habit.get("frequency_config") or {}).get("icon"), "current": len(current),
             "start": current[0] if current else None, "last_update": habit_day,
             "break_date": result["last_break"], "best": result["longest"],
             "created_day": min([start] + [e["entry_date"] for e in history]),
@@ -333,6 +333,17 @@ def save_entry(
         (habit_id, entry_date, status, value, note),
     )
     return {"item": entry}
+
+
+@router.delete("/{habit_id}/entries/{entry_date}", status_code=204)
+def clear_entry(habit_id: UUID, entry_date: date, user: dict = Depends(get_current_user)) -> Response:
+    with get_connection() as conn:
+        conn.execute(
+            "DELETE FROM habit_entries e USING habits h WHERE e.habit_id=h.id "
+            "AND h.id=%s AND h.user_id=%s AND h.archived_at IS NULL AND e.entry_date=%s",
+            (habit_id, user["id"], entry_date),
+        )
+    return Response(status_code=204)
 
 
 @router.delete("/{habit_id}", status_code=204)

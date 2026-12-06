@@ -14,18 +14,22 @@ test.beforeEach(async({page})=>{
 for(const width of [360,412,1280])test("distinct layouts and priority surfaces "+width,async({page})=>{
   await page.setViewportSize({width,height:850});
   for(const [route,selector,label] of [["/tasks",".task-collection","Task view"],["/habits",".habit-grid","Habit view"]]){
-    await page.goto(route);
+
     const group=page.getByRole("group",{name:label});
     const collection=page.locator(selector).first();
     const layouts:Record<string,{columns:number;firstRow:number;cardWidth:number;containerWidth:number}>={};
-    for(const mode of ["List","Grid","Matrix"]){
+    for(const mode of ["Grid","Matrix"]){
+      await page.goto("/settings");
+      await expect(group.getByRole("button")).toHaveCount(2);
       const control=group.getByRole("button",{name:mode,exact:true});
       await control.click();
       await expect(control).toHaveAttribute("aria-pressed","true");
+      await page.goto(route);
+      await expect(group).toHaveCount(0);
       const modeClass=(route==="/tasks"?"collection-":"habit-view-")+mode.toLowerCase();
       await expect(collection).toHaveClass(new RegExp(modeClass));
       await expect(collection.locator(".priority-surface")).toHaveCount(4);
-      const expected=mode==="List"?1:mode==="Grid"?(width>760?2:1):(width>=1100?4:width>760?3:2);
+      const expected=mode==="Grid"?(width>760?2:1):(width>=1100?4:width>760?3:2);
       await expect.poll(()=>collection.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length),{message:route+" "+mode+" column count"}).toBe(expected);
       // All measurements use layout coordinates in one evaluation, independent
       // of entrance animation transforms and platform-specific font metrics.
@@ -53,8 +57,6 @@ for(const width of [360,412,1280])test("distinct layouts and priority surfaces "
         else await expect(description).toBeVisible();
       }
     }
-    expect(layouts.List.cardWidth).toBeGreaterThan(layouts.Matrix.cardWidth);
-    if(width>760)expect(layouts.List.cardWidth).toBeGreaterThan(layouts.Grid.cardWidth);
     expect(layouts.Grid.cardWidth).toBeGreaterThan(layouts.Matrix.cardWidth);
     await expect(collection.locator(route==="/tasks"?".deadline-overdue":".priority-high")).toHaveCount(1);
   }

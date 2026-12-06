@@ -23,7 +23,7 @@ test("mobile theme matrix and phone preview preserve the 12 themes",async({page}
  await page.getByRole("button",{name:"Open profile menu"}).click();
  const menu=page.getByRole("group",{name:"Account menu"});
  await expect(menu.locator(".identity-avatar")).toBeVisible();
- await expect(menu.locator(".profile-menu-name-line .profile-theme-toggle")).toBeVisible();
+ await expect(menu.locator(".profile-menu-heading > .profile-theme-toggle")).toBeVisible();
  await expect(page.getByRole("link",{name:"Open admin workspace"})).toHaveCount(0);
 });
 test("secondary swipe loop includes finance pages in both directions",async({page})=>{
@@ -47,11 +47,13 @@ test("habit completion keeps geometry and neutral surface",async({page})=>{
  let completed=false;
  const fixture=()=>[0,1].map(i=>({id:String(i),name:"Habit "+i,description:"Daily check-in",timezone:"UTC",measurement_type:"boolean",today_status:i===0&&completed?"completed":null,completed_today:i===0&&completed,current_streak:0,consistency_30d:0,scheduled_days_30d:30,reminder_config:{type:"daily"}}));
  await page.route("**/api/v1/habits",route=>route.fulfill({json:{items:fixture()}}));
- await page.route("**/api/v1/habits/0/entries/**",route=>{completed=true;return route.fulfill({json:{item:{id:"entry",habit_id:"0",status:"completed"}}});});
+ await page.route("**/api/v1/habits/0/entries/**",route=>{completed=route.request().method()!=="DELETE";return route.fulfill({json:{item:{id:"entry",habit_id:"0",status:"completed"}}});});
  await page.goto("/habits");
  const group=page.getByRole("group",{name:"Habit view"});
- for(const mode of ["List","Grid","Matrix"]){
+ for(const mode of ["Grid","Matrix"]){
+  await page.goto("/settings");
   await group.getByRole("button",{name:mode,exact:true}).click();
+  await page.goto("/habits");
   const card=page.locator('[data-habit-id="0"]');
   await expect(card).toBeVisible();
   const before=await card.evaluate(el=>({height:el.offsetHeight,width:el.offsetWidth,bg:getComputedStyle(el).backgroundColor}));
@@ -60,7 +62,8 @@ test("habit completion keeps geometry and neutral surface",async({page})=>{
   await expect(card).toContainText("Completed today");
   const after=await card.evaluate(el=>({height:el.offsetHeight,width:el.offsetWidth,bg:getComputedStyle(el).backgroundColor}));
   expect(after).toEqual(before);
-  expect(await page.locator(".habit-grid [data-habit-id]").first().getAttribute("data-habit-id")).toBe("0");
-  completed=false;await page.reload();
+  expect(await page.locator(".habit-grid [data-habit-id]").first().getAttribute("data-habit-id")).toBe("1");
+  await card.getByRole("button",{name:"Undo completion"}).click();
+  await expect(page.locator(".habit-grid [data-habit-id]").first()).toHaveAttribute("data-habit-id","0");
  }
 });

@@ -99,7 +99,7 @@ async function streakOverview(): Promise<object> {
   return {timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,today:today(),
     combined:{current:maximum,last_update:today()},longest:maximum,events:[],
     habits:habits.map((h)=>({
-      habit_id:h.id,name:h.name,current:num(h.current_streak),start:h.current_streak_start??null,
+      habit_id:h.id,name:h.name,icon:(h.frequency_config as Record<string,unknown> | undefined)?.icon,current:num(h.current_streak),start:h.current_streak_start??null,
       last_update:h.current_streak_end??null,break_date:h.last_break_date??null,
     }))};
 }

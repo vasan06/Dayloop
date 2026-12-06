@@ -135,6 +135,19 @@ async function patchCache(uid: string, path: string, method: string, payload: Js
         ? entries.filter((item) => item[key] !== entryDate)
         : [...entries.filter((item) => item[key] !== row[key]), row];
       await save(entriesPath, { items: updated });
+      if (list === "/habits" && entryDate) {
+        const habits = await listItems(list);
+        const habit = habits.find(item => item.id === id);
+        if (habit) {
+          const today = new Intl.DateTimeFormat("en-CA", { timeZone: String(habit.timezone || "UTC") }).format(new Date());
+          if (entryDate === today) {
+            const status = method === "DELETE" ? null : (row as JsonRecord).status;
+            await save(list, { items: habits.map(item => item.id === id
+              ? { ...item, today_status: status, completed_today: status === "completed" }
+              : item) });
+          }
+        }
+      }
       return { item: row };
     }
     return { item: serverItem ?? payload };

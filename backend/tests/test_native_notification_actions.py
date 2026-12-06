@@ -50,6 +50,7 @@ def test_native_actions_are_owner_scoped_and_idempotent(monkeypatch):
         moved=actions.perform_action(event_payload)
         again=actions.perform_action(event_payload)
         assert moved["scheduled_at"]==again["scheduled_at"]
+        assert moved["scheduled_at"].endswith("+00:00")
         with pytest.raises(HTTPException) as error:
             actions.perform_action({"ticket":tickets["habit"],"action":"complete","input":"not numeric"})
         assert error.value.status_code==422

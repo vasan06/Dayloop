@@ -1,3 +1,6 @@
+import os
+
+import psycopg
 from datetime import UTC, date, datetime
 from uuid import uuid4
 
@@ -35,3 +38,29 @@ def test_habit_check_in_requires_note_and_numeric_progress(monkeypatch):
     with pytest.raises(HTTPException) as missing_progress:
         routes.save_entry(habit_id, date(2026, 11, 22), {"status": "completed", "note": "Walked"}, {"id": user_id})
     assert missing_progress.value.status_code == 422
+
+
+def test_undo_only_clears_the_owners_selected_date(monkeypatch):
+    url = os.getenv("DAYLOOP_TEST_POSTGRES_URL")
+    if not url:
+        pytest.skip("Isolated migrated PostgreSQL required.")
+    owner, other, habit_id = uuid4(), uuid4(), uuid4()
+    day = date(2026, 10, 2)
+    with psycopg.connect(url) as db:
+        for account in (owner, other):
+            db.execute("INSERT INTO users(id,firebase_uid) VALUES (%s,%s)", (account, str(account)))
+        db.execute("INSERT INTO habits(id,user_id,name) VALUES (%s,%s,'Read')", (habit_id, owner))
+        db.execute("INSERT INTO habit_entries(habit_id,entry_date,status) VALUES "
+                   "(%s,'2026-10-01','completed'),(%s,%s,'completed')", (habit_id, habit_id, day))
+    monkeypatch.setattr(routes, "get_connection", lambda: psycopg.connect(url))
+    try:
+        with psycopg.connect(url) as db:
+            routes.clear_entry(habit_id, day, {"id": other})
+            query = "SELECT entry_date FROM habit_entries WHERE habit_id=%s ORDER BY entry_date"
+            assert db.execute(query, (habit_id,)).fetchall() == [(date(2026, 10, 1),), (day,)]
+            for _ in range(2):
+                assert routes.clear_entry(habit_id, day, {"id": owner}).status_code == 204
+            assert db.execute(query, (habit_id,)).fetchall() == [(date(2026, 10, 1),)]
+    finally:
+        with psycopg.connect(url) as db:
+            db.execute("DELETE FROM users WHERE id IN (%s,%s)", (owner, other))

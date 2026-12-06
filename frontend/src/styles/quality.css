@@ -1859,3 +1859,54 @@ button:disabled { cursor: not-allowed; }
 .habit-view-list .habit-card:has(.habit-history-panel){grid-template-rows:auto auto auto auto}
 .habit-grid .habit-status-line{height:34px;min-height:34px;align-content:center}
 .habit-grid .habit-outcome>span{white-space:nowrap}
+
+/* Keep the selected palette's accent on a consistent dark reading surface. */
+:root[data-theme="dark"], :root[data-preset][data-theme="dark"] {
+  --bg: #07080a;
+  --rail: #0b0c10;
+  --card: #121418;
+  --hero: #17191e;
+  --ink: #f4f5f8;
+  --mute: #b6bcc8;
+  --line: #494e59;
+  --track: #343841;
+  --spot: #191c22;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]), :root[data-preset]:not([data-theme]) {
+  --bg: #07080a;
+  --rail: #0b0c10;
+  --card: #121418;
+  --hero: #17191e;
+  --ink: #f4f5f8;
+  --mute: #b6bcc8;
+  --line: #494e59;
+  --track: #343841;
+  --spot: #191c22;
+  }
+}
+.profile-menu-heading { grid-template-columns: 44px minmax(0, 1fr) auto !important; }
+.profile-menu-heading .profile-theme-toggle { justify-self: end; }
+.habit-view-grid .habit-name { display: flex; align-items: center; gap: 8px; }
+.habit-name .matrix-habit-icon { flex: none; }
+.task-list-meta .priority-mark {
+  display: inline-flex;
+  gap: 5px;
+  border: 1px solid color-mix(in srgb, var(--level) 50%, var(--line));
+  background: color-mix(in srgb, var(--level) 14%, var(--card));
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 2px 6px;
+  --level: var(--mute);
+}
+.task-list-meta .priority-mark-urgent { --level: var(--rose); }
+.task-list-meta .priority-mark-high { --level: var(--amber); }
+.task-list-meta .priority-mark-low { --level: var(--blue); }
+.habit-status-line .habit-undo {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}

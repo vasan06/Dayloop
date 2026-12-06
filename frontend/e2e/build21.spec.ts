@@ -1,0 +1,105 @@
+import { expect, test } from "playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("dayloop:local-access", "true"));
+  await page.route("**/api/v1/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/profile")) return route.fulfill({ json: { item: { username: "reviewer", display_name: "Reviewer", age: 30, role: "working", tour_completed: true } } });
+    if (path.endsWith("/streaks/overview")) return route.fulfill({ json: { combined: {current: 0}, habits: [], events: [] } });
+    if (path.endsWith("/notifications/center")) return route.fulfill({ json: { items: [], tasks: [], events: [], upcoming: [], native_habits: [] } });
+    return route.fulfill({json: {items: []}});
+  });
+});
+
+for (const entity of ["task","habit"] as const) test(entity + " creation retains errors, saves once and closes", async ({page}) => {
+  const path = "/" + entity + "s";
+  const records: Record<string, unknown>[] = [];
+  let attempts = 0;
+  await page.route("**/api/v1" + path, async route => {
+    if (route.request().method() === "GET") return route.fulfill({json: {items: records}});
+    attempts++;
+    if (attempts === 1) return route.fulfill({status:409,json:{detail:"Choose another title"}});
+    const item = {id:"sample", timezone:"UTC", today_status:null, ...route.request().postDataJSON()};
+    records.push(item);
+    return route.fulfill({status:201,json:{item}});
+  });
+  await page.goto(path + "?new=1");
+  const dialog = page.getByRole("dialog",{name:"New "+entity});
+  const save = dialog.getByRole("button",{name:"Save",exact:true});
+  await save.click();
+  expect(attempts).toBe(0);
+  await dialog.getByLabel("Title").fill("Reading");
+  if (entity === "habit") {
+    await dialog.getByLabel("Question").fill("Read today?");
+    await dialog.getByLabel("Habit icon").selectOption("book");
+  }
+  await save.click();
+  await expect(dialog.getByRole("alert")).toContainText("Choose another title");
+  await expect(dialog.getByLabel("Title")).toHaveValue("Reading");
+  await dialog.locator("form").evaluate(form => {form.requestSubmit(); form.requestSubmit();});
+  await expect(dialog).toHaveCount(0);
+  expect(attempts).toBe(2);
+  expect(records).toHaveLength(1);
+  await page.reload();
+  await expect(dialog).toHaveCount(0);
+  if (entity === "habit") {
+    await expect(page.locator('[data-icon="book"]')).toBeVisible();
+    await page.getByRole("button",{name:"Edit Reading"}).click();
+    await expect(page.getByLabel("Habit icon")).toHaveValue("book");
+  }
+});
+
+for (const mode of ["Grid","Matrix"]) test("task completion and undo in "+mode, async ({page}) => {
+  const records = ["high","low"].map((priority,i)=>({id:String(i),title:"Task "+i,priority,status:"not_started"}));
+  await page.route("**/api/v1/tasks",route=>route.fulfill({json:{items:records}}));
+  await page.route("**/api/v1/tasks/0",route=>{
+    Object.assign(records[0],route.request().postDataJSON());
+    return route.fulfill({json:{item:records[0]}});
+  });
+  await page.goto("/settings");
+  await page.getByRole("group",{name:"Task view"}).getByRole("button",{name:mode}).click();
+  await page.goto("/tasks");
+  await page.getByRole("button",{name:/^All 2/}).click();
+  const first = page.locator("[data-task-id]").first();
+  await expect(first).toHaveAttribute("data-task-id","0");
+  const toggle = page.getByRole("button",{name:"Toggle Task 0"});
+  await toggle.click();
+  await expect(first).toHaveAttribute("data-task-id","1");
+  await toggle.click();
+  await expect(first).toHaveAttribute("data-task-id","0");
+});
+
+test("mobile Browse, Finance and account header", async ({page}) => {
+  await page.setViewportSize({width:360,height:800});
+  await page.goto("/finance");
+  await expect(page.locator('main a[href="/transactions"]')).toBeVisible();
+  await expect(page.locator('main a[href="/budgets"]')).toBeVisible();
+  await expect(page.getByRole("button",{name:"Open calendar"})).toBeVisible();
+  await page.getByRole("button",{name:"Browse",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Browse workspace"});
+  await expect(dialog).toBeVisible();
+  for (const name of ["Calendar","Transactions","Budgets"]) await expect(dialog.getByRole("link",{name,exact:true})).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Open profile menu"}).click();
+  const menu = page.getByRole("group",{name:"Account menu"});
+  await expect(menu.locator(".identity-avatar")).toHaveText("R");
+  await expect(menu.locator(".profile-menu-heading > button:last-child")).toBeVisible();
+});
+
+test("dark mode uses near-black surfaces and legible text in every preset",async ({page})=>{
+  await page.goto("/settings");
+  const presets=page.getByRole("group",{name:"Theme presets"}).getByRole("button");
+  const light=await page.locator("html").evaluate(el=>getComputedStyle(el).getPropertyValue("--card"));
+  await page.getByRole("button",{name:"Dark",exact:true}).click();
+  for(let i=0;i<await presets.count();i++){
+    await presets.nth(i).click();
+    const colors=await page.locator("html").evaluate(el=>{
+      const css=getComputedStyle(el);
+      return ["--bg","--card","--ink","--mute"].map(key=>css.getPropertyValue(key).trim());
+    });
+    expect(colors).toEqual(["#07080a","#121418","#f4f5f8","#b6bcc8"]);
+  }
+  await presets.first().click();
+  await page.getByRole("button",{name:"Light",exact:true}).click();
+  expect(await page.locator("html").evaluate(el=>getComputedStyle(el).getPropertyValue("--card"))).toBe(light);
+});
