@@ -2,10 +2,11 @@ import PriorityMark from "../components/PriorityMark";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Edit2, Plus, Search, Trash2, List, LayoutGrid, Grid3X3, CalendarClock, ListTodo } from "lucide-react";
+import { Edit2, Plus, Search, Trash2, CalendarClock, ListTodo } from "lucide-react";
 import { Card, ConfirmModal, Empty, ErrorBox, FormModal, PageHead, Check22, Skeleton, confetti, type FieldDef } from "../components/ui";
 import { useCreateTask, useDeleteTask, useProjects, useTasks, useUpdateTask } from "../hooks/data";
-import { useNewParam } from "../hooks/useNewParam";
+import { useCollectionCreate } from "../hooks/useCollectionCreate";
+import { useCollectionView } from "../hooks/useCollectionView";
 import { isOpen, isOverdue, isToday } from "../lib/derive";
 import { isoDate, priorityLabel, shortDate, statusLabel } from "../lib/format";
 import type { Task, TaskPriority, TaskStatus } from "../lib/types";
@@ -20,8 +21,8 @@ export default function Tasks() {
   const create = useCreateTask();
   const update = useUpdateTask();
   const remove = useDeleteTask();
-  const [isNew, closeNew, showNew] = useNewParam();
-  const [view,setView]=useWorkspaceState<"list"|"grid"|"matrix">("view","list");
+  const { isNew, closeNew, showNew, submit } = useCollectionCreate();
+  const [view] = useCollectionView("task");
   const [tab, setTab] = useWorkspaceState<Tab>("tab", "open");
   const [q, setQ] = useWorkspaceState("q", "");
   const [project, setProject] = useWorkspaceState("project", "");
@@ -37,7 +38,7 @@ export default function Tasks() {
     if (tab === "done" && t.status !== "completed") return false;
     if (project && t.project_id !== project) return false;
     return !q || t.title.toLowerCase().includes(q.toLowerCase());
-  }).sort((a, b) => Number(isOverdue(b))-Number(isOverdue(a)) || ["urgent","high","normal","low"].indexOf(a.priority)-["urgent","high","normal","low"].indexOf(b.priority) || (a.due_at ?? "9").localeCompare(b.due_at ?? "9")), [all, tab, project, q]);
+  }).sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed") || Number(isOverdue(b))-Number(isOverdue(a)) || ["urgent","high","normal","low"].indexOf(a.priority)-["urgent","high","normal","low"].indexOf(b.priority) || (a.due_at ?? "9").localeCompare(b.due_at ?? "9")), [all, tab, project, q]);
 
   const projectName = (id: string | null) => projects.data?.find((p) => p.id === id)?.name;
   const fields = (): FieldDef[] => [
@@ -53,7 +54,7 @@ export default function Tasks() {
   return (
     <>
       <PageHead title="Tasks" sub={`${counts.open} open · ${counts.done} completed`}>
-        <button className="btn pri" onClick={showNew}><Plus className="ic" />New task</button>
+        <button className="btn pri" onClick={() => { create.reset(); showNew(); }}><Plus className="ic" />New task</button>
       </PageHead>
       <Card className="task-list-card">
         <div className="row wrap task-filter-bar" style={{ marginBottom: 12 }}>
@@ -62,10 +63,9 @@ export default function Tasks() {
           <select className="btn" aria-label="Filter by project" value={project} onChange={(e) => setProject(e.target.value)}><option value="">All projects</option>{(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <label className="search"><Search className="ic" /><input placeholder="Filter tasks" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter tasks" /></label>
         </div>
-        <div className="collection-views" role="group" aria-label="Task view">{([["list",List],["grid",LayoutGrid],["matrix",Grid3X3]] as const).map(([mode,Icon])=><button key={mode} type="button" aria-pressed={view===mode} onClick={()=>setView(mode)}><Icon size={16}/>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</div>
         {tasks.isLoading ? <Skeleton rows={5} /> : tasks.isError ? <ErrorBox error={tasks.error} retry={() => void tasks.refetch()} /> : shown.length === 0 ? (
           <Empty title={all.length ? "Nothing here" : "No tasks yet"} hint={all.length ? "Try another filter." : "Capture your first task — it takes two seconds."} />
-        ) : <div className={"task-collection collection-"+view}>{view==="list"&&<div className="task-collection-head" aria-hidden="true"><span/><span>Task</span><span>Priority / deadline</span><span>Actions</span></div>}{shown.map((t) => (
+        ) : <div className={"task-collection collection-"+view}>{shown.map((t) => (
           <div key={t.id} data-task-id={t.id} className={`li task-list-row priority-surface priority-${t.priority} ${isOverdue(t)?"deadline-overdue":""} ${t.status === "completed" ? "done" : ""}`}>
             <Check22 on={t.status === "completed"} label={`Toggle ${t.title}`} onClick={() => { const completing=t.status !== "completed"; update.mutate({ id: t.id, status: completing ? "completed" : "not_started" }, { onSuccess: () => { if (completing) confetti(); } }); }} />
             <Link to={`/tasks/${t.id}`} className="t lnk task-list-title" style={{ textDecoration: "none", color: "inherit", padding: 0 }}>{view==="matrix"&&<span className="matrix-task-icon"><ListTodo size={23}/></span>}<b>{t.title}</b>{projectName(t.project_id) && <span className="mute sm">{projectName(t.project_id)}</span>}</Link>
@@ -77,7 +77,7 @@ export default function Tasks() {
         ))}</div>}
       </Card>
 
-      {isNew && <FormModal title="New task" fields={fields()} initial={{ priority: "normal", status: "not_started", project_id: project }} busy={create.isPending} onClose={closeNew} onSubmit={(v) => create.mutate(payload(v), { onSuccess: () => { if (v.status === "completed") confetti(); closeNew(); } })} />}
+      {isNew && <FormModal title="New task" fields={fields()} initial={{ priority: "normal", status: "not_started", project_id: project }} busy={create.isPending} error={create.error} onClose={closeNew} onSubmit={(v) => submit(() => create.mutateAsync(payload(v)), () => { if (v.status === "completed") confetti(); })} />}
       {editing && (
         <FormModal title="Edit task" submit="Save changes" fields={fields()} busy={update.isPending} onClose={() => setEditing(null)}
           initial={{ title: editing.title, project_id: editing.project_id ?? "", priority: editing.priority, status: editing.status, due: toInput(editing.due_at), due_time: editing.due_at ? new Date(editing.due_at).toTimeString().slice(0,5) : "" }}

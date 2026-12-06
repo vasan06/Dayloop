@@ -9,6 +9,7 @@ import { alertPermission, deadlinePreferences, setDeadlinePreferences, notificat
 import { toast } from "../lib/toast";
 import { setTheme, useTheme } from "../hooks/useTheme";
 
+import { useCollectionView } from "../hooks/useCollectionView";
 import ReleaseInfo from "../components/ReleaseInfo";
 
 type Preset = "default" | "paper" | "calm" | "mono" | "ocean" | "sunset" | "forest" | "lavender" | "terracotta" | "slate" | "rosewood" | "sandstone";
@@ -31,6 +32,20 @@ const PRESETS: Array<{ id: Preset; name: string; hint: string }> = [
 
 ];
 const stored = <T extends string>(k:string,f:T):T=>{try{return(localStorage.getItem(k) as T)||f}catch{return f}};
+
+function CollectionSetting({ collection }: { collection: "task" | "habit" }) {
+  const [view, change] = useCollectionView(collection);
+  const label = collection === "task" ? "Task view" : "Habit view";
+  return <div className="settings-section">
+    <b>{label}</b>
+    <div className="collection-views" role="group" aria-label={label}>
+      {(["grid", "matrix"] as const).map(mode =>
+        <button key={mode} type="button" aria-pressed={view === mode} onClick={() => change(mode)}>
+          {mode === "grid" ? "Grid" : "Matrix"}
+        </button>)}
+    </div>
+  </div>;
+}
 
 export default function Settings(){
   const theme=useTheme();
@@ -81,6 +96,8 @@ export default function Settings(){
 
       <Card className="settings-side">
         <CardHead title="Interface behavior" />
+        <CollectionSetting collection="task" />
+        <CollectionSetting collection="habit" />
         <div className="settings-section"><div className="settings-label"><span><b>Notification sound</b><small>Android notification channels may retain their sound choice until changed in system settings.</small></span></div><div className="row wrap" style={{ gap: 8 }}>{(["dayloop","system","silent"] as const).map((choice) => <button key={choice} className={sound === choice ? "btn pri sm" : "btn sm"} onClick={() => { setSound(choice); setNotificationSound(choice); }}>{choice === "dayloop" ? "DayLoop chime" : choice === "system" ? "System sound" : "Silent"}</button>)}</div>
           <button className="btn sm" type="button" onClick={() => void testNotification()} disabled={notificationTesting} style={{ marginTop: 12 }}>
             {notificationTesting ? "Testing…" : "Send test notification"}

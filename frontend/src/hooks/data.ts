@@ -68,7 +68,7 @@ export const useStreakOverview = () => useQuery({
     timezone: string;
     today: string;
     combined: { current: number; last_update: string };
-    habits: Array<{ habit_id: string; name: string; current: number; start: string | null; last_update: string; break_date: string | null; best?: number; created_day?: string; schedule_type?: string; weekdays?: number[]; color?: string | null; active_today?: boolean; today_status?: string | null }>;
+    habits: Array<{ habit_id: string; name: string; icon?: string | null; current: number; start: string | null; last_update: string; break_date: string | null; best?: number; created_day?: string; schedule_type?: string; weekdays?: number[]; color?: string | null; active_today?: boolean; today_status?: string | null }>;
     events: Array<{ habit_id: string | null; event_type: string; event_date: string; streak_length: number; reason: string; created_at: string }>;
     longest: number;
   }>("/habits/streaks/overview"),

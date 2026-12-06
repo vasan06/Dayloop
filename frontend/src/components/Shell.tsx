@@ -338,7 +338,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   const deadlineCount = overdue + approaching;
   const deadlineLabel = `${overdue} overdue, ${approaching} approaching deadlines`;
   const unreadCount = (notificationCenter.data?.items ?? []).filter((item) => !item.read_at).length;
-  const name = profile.data?.username || profile.data?.display_name || "You";
+  const name = profile.data?.username?.trim() || profile.data?.display_name?.trim() || "You";
   
   // Fixed title lookup with type safety and robust route matching
   const routeTitles = [
@@ -357,7 +357,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
 
 
   const browseItems = (<nav className="browse-list" aria-label="Workspace sections">
-    {[...NAV.filter(item => !mobileShortcuts.has(item.to)), {to: "/transactions",label:"Transactions",icon:Wallet},{to:"/budgets",label:"Budgets",icon:Wallet},{to:"streaks", label: "Streak history", icon: Flame}]
+    {[...NAV.filter(item => !mobileShortcuts.has(item.to) && item.to !== "/calendar"),{to:"streaks", label: "Streak history", icon: Flame}]
       .sort((a,b) => a.label.localeCompare(b.label)).map(({to, icon: Icon, label}) =>
         to === "streaks" ? <button className="browse-row" key={to} type="button" data-tour="streaks" onClick={() => {setBrowseOpen(false);setStreakOpen(true);}}><Icon className="ic"/><span>{label}</span></button>
         : <NavLink className="browse-row" data-tour={label.toLowerCase()} key={to} to={to} onClick={() => setBrowseOpen(false)}><Icon className="ic"/><span>{label}</span></NavLink>)}
@@ -395,9 +395,10 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
               <div className="profile-menu-heading">
                 <IdentityAvatar name={name} className="profile-menu-avatar"/>
                 <span className="profile-menu-copy">
-                  <span className="profile-menu-name-line"><b>{name}</b><button className="iconbtn profile-theme-toggle" onClick={()=>setTheme(nextTheme)} aria-label={`Switch to ${nextTheme} theme`}>{dark?<Sun className="ic"/>:<Moon className="ic"/>}</button></span>
+                  <span className="profile-menu-name-line"><b>{name}</b></span>
                   {profile.data?.username && <small>{"@"+profile.data.username}</small>}
                 </span>
+                <button className="iconbtn profile-theme-toggle" onClick={()=>setTheme(nextTheme)} aria-label={`Switch to ${nextTheme} theme`}>{dark?<Sun className="ic"/>:<Moon className="ic"/>}</button>
               </div>
               <div className="profile-menu-actions">
                 <button onClick={() => { setProfileOpen(false); navigate("/profile"); }}>

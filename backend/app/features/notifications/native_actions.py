@@ -113,7 +113,7 @@ def perform_action(payload:dict):
             if row["result_at"] and action=="reschedule":
                 next_at=row["result_at"]
                 if next_at>now:
-                    response.update(scheduled_at=next_at.isoformat(),scheduled_at_ms=int(next_at.timestamp()*1000),ticket=issue(conn,row["user_id"],row["device_id"],row["source_type"],row["source_id"],next_at,next_at))
+                    response.update(scheduled_at=next_at.astimezone(UTC).isoformat(),scheduled_at_ms=int(next_at.timestamp()*1000),ticket=issue(conn,row["user_id"],row["device_id"],row["source_type"],row["source_id"],next_at,next_at))
             return response
         if row["scheduled_at"]>now+timedelta(minutes=2):
             raise HTTPException(409,"This reminder is not due yet.")
@@ -170,5 +170,5 @@ def perform_action(payload:dict):
         conn.execute("UPDATE native_notification_actions SET used_at=now(),result_at=%s WHERE ticket_hash=%s",(next_at,digest(ticket)))
         response={"saved":True}
         if next_at:
-            response.update(scheduled_at=next_at.isoformat(),scheduled_at_ms=int(next_at.timestamp()*1000),ticket=issue(conn,uid,row["device_id"],kind,source,next_at,next_at))
+            response.update(scheduled_at=next_at.astimezone(UTC).isoformat(),scheduled_at_ms=int(next_at.timestamp()*1000),ticket=issue(conn,uid,row["device_id"],kind,source,next_at,next_at))
     return response

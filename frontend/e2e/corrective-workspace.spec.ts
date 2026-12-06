@@ -37,14 +37,14 @@ test("advanced tracker creation exposes duration frequency unit and target",asyn
   await dialog.getByLabel("Target").fill("90");
   await expect(dialog.getByLabel("Target")).toHaveValue("90");
 });
-test("habit list selection persists and history remains accessible",async({page})=>{
+test("legacy habit list becomes grid and history remains accessible",async({page})=>{
   await page.setViewportSize({width:412,height:800});
   await page.route("**/api/v1/habits",r=>r.fulfill({json:{items:[{id:"walk",name:"Walk",timezone:"UTC",measurement_type:"boolean",today_status:null,current_streak:0,consistency_30d:0,scheduled_days_30d:30}]}}));
+  await page.addInitScript(()=>localStorage.setItem("dayloop:habit-view","list"));
   await page.goto("/habits");
-  await page.getByRole("button",{name:"List",exact:true}).click();
-  await expect(page.locator(".habit-view-list")).toBeVisible();
+  await expect(page.locator(".habit-view-grid")).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("button",{name:"List",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator(".habit-view-grid")).toBeVisible();
   await page.getByRole("button",{name:"View progress"}).click();
   await expect(page.locator(".habit-history-panel")).toBeVisible();
   await page.screenshot({path:"docs/screenshots/corrective-habits-412.png",fullPage:true});

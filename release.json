@@ -1,7 +1,17 @@
 {
-  "version": "1.2.4",
-  "build": 20,
+  "version": "1.2.5",
+  "build": 21,
   "releases": [
+    {
+      "version": "1.2.5",
+      "status": "In development",
+      "changes": [
+        "Choose Task and Habit Grid or Matrix layouts in Settings. Completed items follow unfinished items within the current filter.",
+        "Task priorities use compact labeled badges. Habits have selectable icons and a daily completion undo.",
+        "The profile uses an account initial and a trailing theme control. Dark mode uses near-black surfaces across all twelve palettes.",
+        "Browse now leaves Calendar in the header and Transactions and Budgets under Finance. Task and habit creation closes after a successful save."
+      ]
+    },
     {
       "version": "1.2.4",
       "status": "In development",
