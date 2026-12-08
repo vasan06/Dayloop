@@ -11,7 +11,7 @@ test.beforeEach(async({page})=>{
     return route.fulfill({json:{items:[]}});
   });
 });
-for(const width of [360,412,1280]) test("fixed collection geometry and priority banners "+width, async({page})=>{
+for(const width of [360,412,1280]) test("fixed collection geometry and priority cards "+width, async({page})=>{
   await page.setViewportSize({width,height:850});
   await page.addInitScript(()=>{localStorage.setItem("dayloop:task-view","matrix");localStorage.setItem("dayloop:habit-view","grid");});
   await page.goto("/settings");
@@ -26,9 +26,9 @@ for(const width of [360,412,1280]) test("fixed collection geometry and priority 
     expect(boxes.every(box=>box.x>=0&&box.x+box.width<=width+1)).toBe(true);
     expect(boxes.every((box,index)=>!index||boxes[index-1].bottom<=box.y+1)).toBe(true);
     if(route==="/tasks"){
-      const labels=await page.locator(".task-priority-banner .priority-mark span").allTextContents();
+      const labels=await page.locator(".task-card-badge").allTextContents();
       expect(labels.sort()).toEqual(["High","Low","Normal","Urgent"]);
-      const colors=await page.locator(".task-priority-banner").evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).backgroundColor));
+      const colors=await page.locator(".task-list-row").evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).borderTopColor));
       expect(new Set(colors).size).toBe(4);
       await expect(page.getByText(/Overdue ·/)).toHaveCount(1);
     } else await expect(page.locator(".habit-reminder-mark")).toHaveCount(1);
