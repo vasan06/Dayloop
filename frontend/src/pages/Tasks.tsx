@@ -1,9 +1,8 @@
 import { toast } from "../lib/toast";
-import PriorityMark from "../components/PriorityMark";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Edit2, Plus, Search, Trash2, CalendarClock } from "lucide-react";
+import { Edit2, Plus, Search, Trash2, CalendarClock, Layers3, BellRing, Zap, Target, ChevronsUp, BookOpen, ChartNoAxesColumnIncreasing, Sprout, Leaf, CircleCheck, Check, CircleX, X } from "lucide-react";
 import { Card, ConfirmModal, Empty, ErrorBox, FormModal, PageHead, Check22, Skeleton, confetti, type FieldDef } from "../components/ui";
 import { useCreateTask, useDeleteTask, useProjects, useTasks, useUpdateTask } from "../hooks/data";
 import { useCollectionCreate } from "../hooks/useCollectionCreate";
@@ -12,6 +11,15 @@ import { isoDate, priorityLabel, shortDate, statusLabel } from "../lib/format";
 import type { Task, TaskPriority, TaskStatus } from "../lib/types";
 
 const taskOrder = (task: Task) => task.status === "completed" ? 2 : task.status === "cancelled" ? 1 : 0;
+
+const taskIdentity = {
+  urgent: { label: priorityLabel.urgent, Badge: Zap, Art: BellRing },
+  high: { label: priorityLabel.high, Badge: ChevronsUp, Art: Target },
+  normal: { label: priorityLabel.normal, Badge: ChartNoAxesColumnIncreasing, Art: BookOpen },
+  low: { label: priorityLabel.low, Badge: Leaf, Art: Sprout },
+  completed: { label: "Completed", Badge: Check, Art: CircleCheck },
+  cancelled: { label: statusLabel.cancelled, Badge: X, Art: CircleX },
+};
 
 type Tab = "open" | "today" | "overdue" | "done" | "all";
 const toInput = (iso: string | null) => (iso ? isoDate(new Date(iso)) : "");
@@ -66,17 +74,26 @@ export default function Tasks() {
         </div>
         {tasks.isLoading ? <Skeleton rows={5} /> : tasks.isError ? <ErrorBox error={tasks.error} retry={() => void tasks.refetch()} /> : shown.length === 0 ? (
           <Empty title={all.length ? "Nothing here" : "No tasks yet"} hint={all.length ? "Try another filter." : "Capture your first task — it takes two seconds."} />
-        ) : <div className="task-collection">{shown.map((t) => (
-          <div key={t.id} data-task-id={t.id} data-priority={t.priority} data-task-status={t.status} className="li task-list-row">
-            <div className="task-priority-banner"><PriorityMark priority={t.priority} />{!isOpen(t) && <span className="task-banner-state">{statusLabel[t.status]}</span>}</div>
+        ) : <div className="task-collection">{shown.map((t) => {
+          const appearance = t.status === "completed" || t.status === "cancelled" ? t.status : t.priority;
+          const { label, Badge, Art } = taskIdentity[appearance] ?? taskIdentity.normal;
+          const projectLabel = projectName(t.project_id);
+          return (
+          <div key={t.id} data-task-id={t.id} data-priority={t.priority} data-task-status={t.status} data-task-appearance={appearance} className="li task-list-row">
+            <div className="task-card-art" aria-hidden="true"><Art aria-hidden="true" /></div>
             <Check22 on={t.status === "completed"} label={`Toggle ${t.title}`} onClick={() => { if (update.isPending) return; const completing=t.status !== "completed"; update.mutate({ id: t.id, status: completing ? "completed" : "not_started" }, { onSuccess: () => { if (completing) confetti(); }, onError: (error) => toast(error.message, "error") }); }} />
-            <Link to={`/tasks/${t.id}`} className="t lnk task-list-title" style={{ textDecoration: "none", color: "inherit", padding: 0 }}><b>{t.title}</b>{projectName(t.project_id) && <span className="mute sm">{projectName(t.project_id)}</span>}</Link>
-            <div className="task-list-meta">
-            {t.due_at && <span className={`pill task-due ${isOverdue(t) ? "is-overdue" : ""}`}><CalendarClock size={13}/>{isOverdue(t) ? "Overdue · " : ""}{shortDate(t.due_at)}</span>}</div>
+            <div className="task-card-body">
+              <span className="task-card-badge"><Badge size={13} aria-hidden="true" />{label}</span>
+              <Link to={`/tasks/${t.id}`} className="t lnk task-list-title"><b>{t.title}</b></Link>
+              <div className="task-list-meta">
+                {t.due_at && <span className={`pill task-due ${isOverdue(t) ? "is-overdue" : ""}`}><CalendarClock size={13} aria-hidden="true"/>{isOverdue(t) ? "Overdue · " : ""}{shortDate(t.due_at)}</span>}
+                {projectLabel && <span className="task-card-project"><Layers3 size={13} aria-hidden="true"/>{projectLabel}</span>}
+              </div>
+            </div>
             <div className="task-list-actions"><button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Edit ${t.title}`} onClick={() => { update.reset(); setEditing(t); }}><Edit2 className="ic" style={{ width: 14, height: 14 }} /></button>
             <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Delete ${t.title}`} onClick={() => { remove.reset(); setDeleting(t); }}><Trash2 className="ic" style={{ width: 15, height: 15 }} /></button></div>
           </div>
-        ))}</div>}
+        ); })}</div>}
       </Card>
 
       {isNew && <FormModal title="New task" fields={fields()} initial={{ priority: "normal", status: "not_started", project_id: project }} busy={create.isPending} error={create.error} onClose={closeNew} onSubmit={(v) => submit(() => create.mutateAsync(payload(v)), () => { if (v.status === "completed") confetti(); })} />}
