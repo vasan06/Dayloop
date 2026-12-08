@@ -1,10 +1,19 @@
 {
-  "version": "1.2.6",
-  "build": 22,
+  "version": "1.2.7",
+  "build": 23,
   "releases": [
     {
-      "version": "1.2.6",
+      "version": "1.2.7",
       "status": "In development",
+      "changes": [
+        "Tasks: Priority cards use a labeled badge, tinted outline, and distinct icons for Urgent, High, Normal, and Low. Completed and Cancelled have separate styling.",
+        "Appearance: Task surfaces follow the active theme in light and dark across all 12 presets. Mono keeps labels and icons without color.",
+        "Task ordering, filters, and actions are unchanged."
+      ]
+    },
+    {
+      "version": "1.2.6",
+      "status": "Released",
       "changes": [
         "Tasks: Added distinct, labeled priority banners and a single consistent feed. Unfinished tasks appear first and completed tasks move to the bottom.",
         "Habits: Pending check-ins come first, unsuccessful outcomes follow, and successful check-ins are last. Undo moves today’s completion back into the pending queue.",
