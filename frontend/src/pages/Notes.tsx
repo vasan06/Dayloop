@@ -97,7 +97,7 @@ function noteAutosave(client: QueryClient, id: string, kind: 'note' | 'task') {
   return queue;
 }
 
-export function Editor({ id, onDelete, kind = "note", taskTitle = "", embedded = false }: { id: string; onDelete?: () => void; kind?: "note" | "task"; taskTitle?: string; embedded?: boolean }) {
+export function Editor({ id, onDelete, kind = "note", taskTitle = "", embedded = false, onSaved }: { id: string; onDelete?: () => void; kind?: "note" | "task"; taskTitle?: string; embedded?: boolean; onSaved?: () => void }) {
   const note = useNote(kind === "note" ? id : null);
   const task = useTaskNotes(kind === "task" ? id : null);
   const source = kind === "note" ? note : task;
@@ -105,6 +105,10 @@ export function Editor({ id, onDelete, kind = "note", taskTitle = "", embedded =
   const client = useQueryClient();
   const queue = useMemo(() => noteAutosave(client, id, kind), [client, id, kind]);
   const status = useSyncExternalStore(queue.subscribe, queue.getStatus);
+  const confirmSave = async () => {
+    await queue.flush();
+    if (queue.getStatus() === "saved") onSaved?.();
+  };
   const [title, setTitle] = useState("");
   const [blocks, setBlocks] = useState<Draft[]>([]);
   const loaded = useRef<string | null>(null);
@@ -277,8 +281,8 @@ export function Editor({ id, onDelete, kind = "note", taskTitle = "", embedded =
           <StatusIcon aria-hidden="true" />
           {status === "error" ? queue.error : status === "saved" ? "All changes saved" : status === "pending" ? "Changes pending" : "Saving…"}
         </span>
-        {status === "error" && <button className="note-retry" type="button" onClick={() => void queue.flush()}>Retry save</button>}
-        {(kind === "task" || embedded) && <button className="btn sm ghost" type="button" onClick={() => void queue.flush()} disabled={status === "saved" || status === "saving"}>Save notes</button>}
+        {status === "error" && <button className="note-retry" type="button" onClick={() => void confirmSave()}>Retry save</button>}
+        {(kind === "task" || embedded) && <button className="btn sm ghost" type="button" onClick={() => void confirmSave()} disabled={status === "saved" || status === "saving"}>Save notes</button>}
         {onDelete && <button className="note-delete" type="button" onClick={onDelete} aria-label="Delete note"><Trash2 aria-hidden="true" />Delete</button>}
       </div>
       <div className="note-paper" ref={paper}>
@@ -422,14 +426,15 @@ export default function Notes() {
           ) : <Empty title="Create your first note" hint="Use text, lists and other blocks to build your page." action={<button className="btn" onClick={showNew}><Plus className="ic" />New note</button>} />}
         </section>
       </div>
-      {isNew && <FormModal title="New note" busy={create.isPending} onClose={closeNew} fields={[{ name: "title", label: "Title", required: true }]} onSubmit={(value) => create.mutate({ title: value.title.trim() }, { onSuccess: (result) => {
+      {isNew && <FormModal title="New note" busy={create.isPending} error={create.error} onClose={() => { create.reset(); closeNew(); }} fields={[{ name: "title", label: "Title", required: true }]} onSubmit={(value) => create.mutate({ title: value.title.trim() }, { onSuccess: (result) => {
         setQ("");
         setLibraryOpen(false);
-        setParams({ open: result.item.id }, { replace: true });
+        closeNew(next => next.set("open", result.item.id));
       } })} />}
-      {deleting && selected && <ConfirmModal title="Delete note?" body="This note and its blocks will be removed." onConfirm={() => remove.mutate(selected, { onSuccess: () => {
-        setParams((current) => { if (current.get("open") === selected) current.delete("open"); return current; }, { replace: true });
-      } })} onClose={() => setDeleting(false)} />}
+      {deleting && selected && <ConfirmModal title="Delete note?" body="This note and its blocks will be removed." onConfirm={async () => {
+        await remove.mutateAsync(selected);
+        setParams((current) => { const next = new URLSearchParams(current); if (next.get("open") === selected) next.delete("open"); return next; }, { replace: true });
+      }} onClose={() => setDeleting(false)} />}
     </div>
   );
 }

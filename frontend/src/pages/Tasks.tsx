@@ -1,15 +1,17 @@
+import { toast } from "../lib/toast";
 import PriorityMark from "../components/PriorityMark";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Edit2, Plus, Search, Trash2, CalendarClock, ListTodo } from "lucide-react";
+import { Edit2, Plus, Search, Trash2, CalendarClock } from "lucide-react";
 import { Card, ConfirmModal, Empty, ErrorBox, FormModal, PageHead, Check22, Skeleton, confetti, type FieldDef } from "../components/ui";
 import { useCreateTask, useDeleteTask, useProjects, useTasks, useUpdateTask } from "../hooks/data";
 import { useCollectionCreate } from "../hooks/useCollectionCreate";
-import { useCollectionView } from "../hooks/useCollectionView";
 import { isOpen, isOverdue, isToday } from "../lib/derive";
 import { isoDate, priorityLabel, shortDate, statusLabel } from "../lib/format";
 import type { Task, TaskPriority, TaskStatus } from "../lib/types";
+
+const taskOrder = (task: Task) => task.status === "completed" ? 2 : task.status === "cancelled" ? 1 : 0;
 
 type Tab = "open" | "today" | "overdue" | "done" | "all";
 const toInput = (iso: string | null) => (iso ? isoDate(new Date(iso)) : "");
@@ -22,8 +24,7 @@ export default function Tasks() {
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const { isNew, closeNew, showNew, submit } = useCollectionCreate();
-  const [view] = useCollectionView("task");
-  const [tab, setTab] = useWorkspaceState<Tab>("tab", "open");
+  const [tab, setTab] = useWorkspaceState<Tab>("tab", "all");
   const [q, setQ] = useWorkspaceState("q", "");
   const [project, setProject] = useWorkspaceState("project", "");
   const [editing, setEditing] = useWorkspaceState<Task | null>("editing", null);
@@ -31,14 +32,14 @@ export default function Tasks() {
 
   const all = (tasks.data ?? []).filter((t) => !t.parent_task_id);
   const counts = { open: all.filter(isOpen).length, today: all.filter(isToday).length, overdue: all.filter(isOverdue).length, done: all.filter((t) => t.status === "completed").length, all: all.length };
-  const shown = useMemo(() => all.filter((t) => {
+  const shown = all.filter((t) => {
     if (tab === "open" && !isOpen(t)) return false;
     if (tab === "today" && !isToday(t)) return false;
     if (tab === "overdue" && !isOverdue(t)) return false;
     if (tab === "done" && t.status !== "completed") return false;
     if (project && t.project_id !== project) return false;
     return !q || t.title.toLowerCase().includes(q.toLowerCase());
-  }).sort((a, b) => Number(a.status === "completed") - Number(b.status === "completed") || Number(isOverdue(b))-Number(isOverdue(a)) || ["urgent","high","normal","low"].indexOf(a.priority)-["urgent","high","normal","low"].indexOf(b.priority) || (a.due_at ?? "9").localeCompare(b.due_at ?? "9")), [all, tab, project, q]);
+  }).sort((a, b) => taskOrder(a) - taskOrder(b) || Number(isOverdue(b))-Number(isOverdue(a)) || ["urgent","high","normal","low"].indexOf(a.priority)-["urgent","high","normal","low"].indexOf(b.priority) || (a.due_at ?? "9").localeCompare(b.due_at ?? "9"));
 
   const projectName = (id: string | null) => projects.data?.find((p) => p.id === id)?.name;
   const fields = (): FieldDef[] => [
@@ -65,25 +66,26 @@ export default function Tasks() {
         </div>
         {tasks.isLoading ? <Skeleton rows={5} /> : tasks.isError ? <ErrorBox error={tasks.error} retry={() => void tasks.refetch()} /> : shown.length === 0 ? (
           <Empty title={all.length ? "Nothing here" : "No tasks yet"} hint={all.length ? "Try another filter." : "Capture your first task — it takes two seconds."} />
-        ) : <div className={"task-collection collection-"+view}>{shown.map((t) => (
-          <div key={t.id} data-task-id={t.id} className={`li task-list-row priority-surface priority-${t.priority} ${isOverdue(t)?"deadline-overdue":""} ${t.status === "completed" ? "done" : ""}`}>
-            <Check22 on={t.status === "completed"} label={`Toggle ${t.title}`} onClick={() => { const completing=t.status !== "completed"; update.mutate({ id: t.id, status: completing ? "completed" : "not_started" }, { onSuccess: () => { if (completing) confetti(); } }); }} />
-            <Link to={`/tasks/${t.id}`} className="t lnk task-list-title" style={{ textDecoration: "none", color: "inherit", padding: 0 }}>{view==="matrix"&&<span className="matrix-task-icon"><ListTodo size={23}/></span>}<b>{t.title}</b>{projectName(t.project_id) && <span className="mute sm">{projectName(t.project_id)}</span>}</Link>
-            <div className="task-list-meta"><PriorityMark priority={t.priority}/>
+        ) : <div className="task-collection">{shown.map((t) => (
+          <div key={t.id} data-task-id={t.id} data-priority={t.priority} data-task-status={t.status} className="li task-list-row">
+            <div className="task-priority-banner"><PriorityMark priority={t.priority} />{!isOpen(t) && <span className="task-banner-state">{statusLabel[t.status]}</span>}</div>
+            <Check22 on={t.status === "completed"} label={`Toggle ${t.title}`} onClick={() => { if (update.isPending) return; const completing=t.status !== "completed"; update.mutate({ id: t.id, status: completing ? "completed" : "not_started" }, { onSuccess: () => { if (completing) confetti(); }, onError: (error) => toast(error.message, "error") }); }} />
+            <Link to={`/tasks/${t.id}`} className="t lnk task-list-title" style={{ textDecoration: "none", color: "inherit", padding: 0 }}><b>{t.title}</b>{projectName(t.project_id) && <span className="mute sm">{projectName(t.project_id)}</span>}</Link>
+            <div className="task-list-meta">
             {t.due_at && <span className={`pill task-due ${isOverdue(t) ? "is-overdue" : ""}`}><CalendarClock size={13}/>{isOverdue(t) ? "Overdue · " : ""}{shortDate(t.due_at)}</span>}</div>
-            <div className="task-list-actions"><button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Edit ${t.title}`} onClick={() => setEditing(t)}><Edit2 className="ic" style={{ width: 14, height: 14 }} /></button>
-            <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Delete ${t.title}`} onClick={() => setDeleting(t)}><Trash2 className="ic" style={{ width: 15, height: 15 }} /></button></div>
+            <div className="task-list-actions"><button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Edit ${t.title}`} onClick={() => { update.reset(); setEditing(t); }}><Edit2 className="ic" style={{ width: 14, height: 14 }} /></button>
+            <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Delete ${t.title}`} onClick={() => { remove.reset(); setDeleting(t); }}><Trash2 className="ic" style={{ width: 15, height: 15 }} /></button></div>
           </div>
         ))}</div>}
       </Card>
 
       {isNew && <FormModal title="New task" fields={fields()} initial={{ priority: "normal", status: "not_started", project_id: project }} busy={create.isPending} error={create.error} onClose={closeNew} onSubmit={(v) => submit(() => create.mutateAsync(payload(v)), () => { if (v.status === "completed") confetti(); })} />}
       {editing && (
-        <FormModal title="Edit task" submit="Save changes" fields={fields()} busy={update.isPending} onClose={() => setEditing(null)}
+        <FormModal title="Edit task" submit="Save changes" fields={fields()} busy={update.isPending} error={update.error} onClose={() => setEditing(null)}
           initial={{ title: editing.title, project_id: editing.project_id ?? "", priority: editing.priority, status: editing.status, due: toInput(editing.due_at), due_time: editing.due_at ? new Date(editing.due_at).toTimeString().slice(0,5) : "" }}
           onSubmit={(v) => update.mutate({ id: editing.id, ...payload(v) }, { onSuccess: () => { if (editing.status !== "completed" && v.status === "completed") confetti(); setEditing(null); } })} />
       )}
-      {deleting && <ConfirmModal title="Delete task?" body={`“${deleting.title}” and its subtasks will be removed.`} onConfirm={() => remove.mutate(deleting.id)} onClose={() => setDeleting(null)} />}
+      {deleting && <ConfirmModal title="Delete task?" body={`“${deleting.title}” and its subtasks will be removed.`} busy={remove.isPending} error={remove.error} onConfirm={() => remove.mutateAsync(deleting.id)} onClose={() => setDeleting(null)} />}
     </>
   );
 }

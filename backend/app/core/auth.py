@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-import time
 import hashlib
+import re
+import time
+from threading import Lock
 
 import jwt
 import requests
@@ -11,7 +13,11 @@ from fastapi import Header, HTTPException, status
 from app.core.config import get_settings
 
 _CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
-_CERT_CACHE: dict[str, object] = {"expires_at": 0.0, "certs": {}}
+_CERT_REFRESH_INTERVAL = 30.0
+_CERT_LOCK = Lock()
+_CERT_CACHE: dict[str, object] = {
+    "expires_at": 0.0, "next_attempt_at": 0.0, "certs": {},
+}
 
 
 def _ensure_enabled(user: dict | None) -> dict:
@@ -22,26 +28,41 @@ def _ensure_enabled(user: dict | None) -> dict:
     return user
 
 
-def _firebase_certs() -> dict[str, str]:
-    now = time.time()
-    certs = _CERT_CACHE.get("certs")
-    if isinstance(certs, dict) and certs and now < float(_CERT_CACHE.get("expires_at", 0.0)):
-        return certs
-    response = requests.get(_CERTS_URL, timeout=5)
-    response.raise_for_status()
-    data = response.json()
-    max_age = 300
-    cache_control = response.headers.get("Cache-Control", "")
-    for part in cache_control.split(","):
-        part = part.strip()
-        if part.startswith("max-age="):
-            try:
-                max_age = max(60, int(part.split("=", 1)[1]))
-            except ValueError:
-                pass
-    _CERT_CACHE["certs"] = data
-    _CERT_CACHE["expires_at"] = now + max_age
-    return data
+def _firebase_signing_cert(kid: str) -> str:
+    with _CERT_LOCK:
+        now = time.monotonic()
+        certs = _CERT_CACHE["certs"]
+        fresh = now < _CERT_CACHE["expires_at"]
+        if fresh and kid in certs:
+            return certs[kid]
+        if now < _CERT_CACHE["next_attempt_at"]:
+            raise ValueError("Firebase signing key was not found.")
+        # Bound refresh attempts (including failures), but still allow key rotation.
+        _CERT_CACHE["next_attempt_at"] = now + _CERT_REFRESH_INTERVAL
+        response = requests.get(_CERTS_URL, timeout=5)
+        response.raise_for_status()
+        data = response.json()
+        if not isinstance(data, dict) or not data or not all(
+            isinstance(value, str) and value for value in data.values()
+        ):
+            raise ValueError("Firebase returned invalid signing certificates.")
+        max_age = 300
+        for part in response.headers.get("Cache-Control", "").split(","):
+            part = part.strip()
+            if part.startswith("max-age="):
+                try:
+                    max_age = max(0, int(part.split("=", 1)[1]))
+                except ValueError:
+                    pass
+        # If Google's certificates expire earlier, let a normal refresh occur
+        # after expiry, without allowing sub-second repeated lookups.
+        _CERT_CACHE["certs"] = data
+        if max_age:
+            _CERT_CACHE["next_attempt_at"] = now + min(_CERT_REFRESH_INTERVAL, max_age)
+        _CERT_CACHE["expires_at"] = now + max_age
+        if kid not in data:
+            raise ValueError("Firebase signing key was not found.")
+        return data[kid]
 
 
 def verify_firebase_id_token(token: str) -> dict:
@@ -52,14 +73,9 @@ def verify_firebase_id_token(token: str) -> dict:
     if header.get("alg") != "RS256":
         raise ValueError("Firebase ID token must use RS256.")
     kid = header.get("kid")
-    if not kid:
-        raise ValueError("Firebase ID token is missing a key ID.")
-    cert = _firebase_certs().get(kid)
-    if not cert:
-        _CERT_CACHE["expires_at"] = 0.0
-        cert = _firebase_certs().get(kid)
-    if not cert:
-        raise ValueError("Firebase signing key was not found.")
+    if not isinstance(kid, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", kid):
+        raise ValueError("Firebase ID token key ID is invalid.")
+    cert = _firebase_signing_cert(kid)
 
     # Google publishes X.509 certificates, not bare public keys.
     # PyJWT needs the public key extracted from the certificate.

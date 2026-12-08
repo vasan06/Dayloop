@@ -1,40 +1,19 @@
-import { useEffect, useRef } from "react";
-import { useWorkspaceState } from "./useWorkspaceState";
-import { useSearchParams } from "react-router-dom";
+import { useRef } from "react";
+import { useNewParam } from "./useNewParam";
 
-// Remember drafts across workspace navigation. Only a new URL request reopens a form.
+// The workspace remembers drafts across route changes. Close only after a successful write.
 export function useCollectionCreate() {
-  const [params, setParams] = useSearchParams();
-  const requested = params.get("new") === "1";
-  const [remembered, remember] = useWorkspaceState("create:1", requested);
+  const [isNew, closeNew, showNew] = useNewParam();
   const saving = useRef(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-  useEffect(() => {
-    if (requested) remember(true);
-  }, [requested]);
-  function setOpen(open: boolean) {
-    remember(open);
-    if (!mounted.current) return;
-    setParams(previous => {
-      const next = new URLSearchParams(previous);
-      if (open) next.set("new", "1");
-      else next.delete("new");
-      return next;
-    }, { replace: true });
-  }
   async function submit(save: () => Promise<unknown>, after?: () => void) {
     if (saving.current) return;
     saving.current = true;
     try {
       await save();
-      setOpen(false);
+      closeNew();
       after?.();
     } catch { /* The mutation error is rendered alongside the retained draft. */ }
     finally { saving.current = false; }
   }
-  return { isNew: requested || remembered, closeNew: () => setOpen(false), showNew: () => setOpen(true), submit };
+  return { isNew, closeNew: () => closeNew(), showNew, submit };
 }

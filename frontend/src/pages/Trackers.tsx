@@ -1,5 +1,5 @@
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { Card, ConfirmModal, Empty, ErrorBox, FormModal, Modal, PageHead, Skeleton, type FieldDef } from "../components/ui";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
@@ -66,11 +66,12 @@ function TrackerCard({ tracker, i, onEdit, onArchive, onRecord, onEditEntry }: T
 type ClockState={mode:"stopwatch"|"countdown"|"manual";minutes:string;seconds:string;elapsed:number;started:number|null;reminder:boolean;notes:string};
 const clockDefault:ClockState={mode:"stopwatch",minutes:"25",seconds:"0",elapsed:0,started:null,reminder:false,notes:""};
 const timeDisplay=(seconds:number)=>{const n=Math.max(0,Math.floor(seconds));return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(i=>String(i).padStart(2,"0")).join(":");};
-function DurationSession({tracker,busy,error,onClose,onSave}:{tracker:Tracker;busy:boolean;error:Error|null;onClose:()=>void;onSave:(value:number,notes:string,done:()=>void)=>void}){
+function DurationSession({tracker,busy,error,onClose,onSave}:{tracker:Tracker;busy:boolean;error:Error|null;onClose:()=>void;onSave:(value:number,notes:string)=>Promise<unknown>}){
   const key="dayloop:duration:"+ (firebaseAuth?.currentUser?.uid??"local")+":"+tracker.id;
   const [state,setState]=useState<ClockState>(()=>{try{return {...clockDefault,...JSON.parse(sessionStorage.getItem(key)??"{}")};}catch{return clockDefault;}});
   const [now,setNow]=useState(Date.now);
   const [reminded,setReminded]=useState(false);
+  const submitting=useRef(false);
   const update=(v:Partial<ClockState>)=>setState(old=>({...old,...v}));
   const minutes=Number(state.minutes),seconds=Number(state.seconds);
   const validDuration=Number.isInteger(minutes)&&minutes>=0&&minutes<=1440&&Number.isInteger(seconds)&&seconds>=0&&seconds<=59;
@@ -88,7 +89,18 @@ function DurationSession({tracker,busy,error,onClose,onSave}:{tracker:Tracker;bu
   function start(){if(state.mode==="countdown"&&target<=value)return;const started=Date.now();setNow(started);update({started});if(state.reminder&&state.mode==="countdown")void schedule(started+(target-state.elapsed)*1000);}
   const unit=(tracker.unit??"min").toLowerCase();
   const converted=["s","sec","second","seconds"].includes(unit)?value:["h","hr","hrs","hour","hours"].includes(unit)?value/3600:value/60;
-  return <Modal title={"Duration · "+tracker.name} onClose={onClose}>
+  async function saveSession(){
+    if(busy||submitting.current)return;
+    submitting.current=true;
+    pause();
+    try {
+      await onSave(Number(converted.toFixed(3)),state.notes);
+      try { sessionStorage.removeItem(key); } catch { /* session storage may be blocked */ }
+      void schedule(null);onClose();
+    } catch { /* The draft and mutation error remain visible for a retry. */ }
+    finally { submitting.current=false; }
+  }
+  return <Modal title={"Duration · "+tracker.name} onClose={()=>{if(!submitting.current)onClose();}}>
     <div className="duration-panel">
       <div className="habit-view-controls" role="group" aria-label="Duration mode">{(["stopwatch","countdown","manual"] as const).map(mode=><button className="btn sm" disabled={state.started!==null} aria-pressed={state.mode===mode} key={mode} onClick={()=>{reset();update({mode});}}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</div>
       {state.mode!=="stopwatch"&&<div className="fr"><label className="field">Minutes<input type="number" min="0" max="1440" disabled={state.started!==null||state.elapsed>0} value={state.minutes} onChange={e=>update({minutes:e.target.value})}/></label><label className="field">Seconds<input type="number" min="0" max="59" disabled={state.started!==null||state.elapsed>0} value={state.seconds} onChange={e=>update({seconds:e.target.value})}/></label></div>}
@@ -98,7 +110,7 @@ function DurationSession({tracker,busy,error,onClose,onSave}:{tracker:Tracker;bu
       {state.mode!=="manual"&&<div className="row wrap"><button className="btn pri" disabled={done||(state.mode==="countdown"&&target<=0)} onClick={state.started===null?start:pause}>{state.started===null?(state.elapsed>0?"Resume":"Start"):"Pause"}</button><button className="btn" onClick={reset}>Reset</button></div>}
       <label className="field">Session note<textarea value={state.notes} onChange={e=>update({notes:e.target.value})}/></label>
       {error&&<p role="alert">{error.message}</p>}
-      <div className="row sb"><span className="mute sm">Records {tracker.unit||"minutes"} in history.</span><button className="btn pri" disabled={busy||!Number.isFinite(value)||value<=0||(state.mode!=="stopwatch"&&!validDuration)} onClick={()=>{pause();onSave(Number(converted.toFixed(3)),state.notes,()=>{sessionStorage.removeItem(key);void schedule(null);onClose();});}}>Save session</button></div>
+      <div className="row sb"><span className="mute sm">Records {tracker.unit||"minutes"} in history.</span><button className="btn pri" disabled={busy||!Number.isFinite(value)||value<=0||(state.mode!=="stopwatch"&&!validDuration)} onClick={()=>void saveSession()}>Save session</button></div>
     </div>
   </Modal>;
 }
@@ -138,7 +150,7 @@ export default function Trackers() {
       busy={create.isPending || update.isPending} error={editing ? update.error : create.error} onClose={closeForm} onSubmit={submit} />}
     {archiving && <ConfirmModal title="Archive tracker?" body={`“${archiving.name}” will be removed from this list. Its existing entries will be retained.`}
       confirm="Archive" busy={archive.isPending} error={archive.error} onConfirm={() => archive.mutate(archiving.id, { onSuccess: closeArchive })} onClose={closeArchive} />}
-    {recording?.metric_type==="duration"&&!entry&&<DurationSession tracker={recording} busy={add.isPending} error={add.error} onClose={closeRecord} onSave={(numeric_value,notes,done)=>add.mutate({id:recording.id,numeric_value,notes},{onSuccess:done})}/>}
+    {recording?.metric_type==="duration"&&!entry&&<DurationSession tracker={recording} busy={add.isPending} error={add.error} onClose={closeRecord} onSave={(numeric_value,notes)=>add.mutateAsync({id:recording.id,numeric_value,notes})}/>}
     {recording && (recording.metric_type!=="duration"||entry) && <FormModal title={`${entry ? "Edit entry" : "Record"} · ${recording.name}`} submit={entry ? "Save changes" : "Record"} busy={add.isPending || updateEntry.isPending} error={entry ? updateEntry.error : add.error} onClose={closeRecord}
       initial={entry ? { value: String(entry.numeric_value ?? ""), notes: entry.notes } : undefined}
       fields={[recording.metric_type === "boolean" ? { name: "value", label: "Value", type: "select", options: [["1", "Yes"], ["0", "No"]] }

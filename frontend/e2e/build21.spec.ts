@@ -49,15 +49,13 @@ for (const entity of ["task","habit"] as const) test(entity + " creation retains
   }
 });
 
-for (const mode of ["Grid","Matrix"]) test("task completion and undo in "+mode, async ({page}) => {
+test("task completion and undo in the fixed feed", async ({page}) => {
   const records = ["high","low"].map((priority,i)=>({id:String(i),title:"Task "+i,priority,status:"not_started"}));
   await page.route("**/api/v1/tasks",route=>route.fulfill({json:{items:records}}));
   await page.route("**/api/v1/tasks/0",route=>{
     Object.assign(records[0],route.request().postDataJSON());
     return route.fulfill({json:{item:records[0]}});
   });
-  await page.goto("/settings");
-  await page.getByRole("group",{name:"Task view"}).getByRole("button",{name:mode}).click();
   await page.goto("/tasks");
   await page.getByRole("button",{name:/^All 2/}).click();
   const first = page.locator("[data-task-id]").first();
@@ -72,8 +70,8 @@ for (const mode of ["Grid","Matrix"]) test("task completion and undo in "+mode, 
 test("mobile Browse, Finance and account header", async ({page}) => {
   await page.setViewportSize({width:360,height:800});
   await page.goto("/finance");
-  await expect(page.locator('main a[href="/transactions"]')).toBeVisible();
-  await expect(page.locator('main a[href="/budgets"]')).toBeVisible();
+  await expect(page.getByRole("region",{name:"Transactions"})).toBeVisible();
+  await expect(page.getByRole("region",{name:"Spending"})).toBeVisible();
   await expect(page.getByRole("button",{name:"Open calendar"})).toBeVisible();
   await page.getByRole("button",{name:"Browse",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Browse workspace"});
@@ -102,4 +100,36 @@ test("dark mode uses near-black surfaces and legible text in every preset",async
   await presets.first().click();
   await page.getByRole("button",{name:"Light",exact:true}).click();
   expect(await page.locator("html").evaluate(el=>getComputedStyle(el).getPropertyValue("--card"))).toBe(light);
+});
+
+test("today's habits sort pending, unsuccessful, then completed; undo brings it back", async ({page}) => {
+  const live = [
+    {id:"a",name:"Morning walk",today_status:null,completed_today:false},
+    {id:"b",name:"Read",today_status:null,completed_today:false},
+    {id:"c",name:"Run",today_status:"failed",completed_today:true},
+    {id:"d",name:"Plan",today_status:"skipped",completed_today:false},
+    {id:"e",name:"Stretch",today_status:"completed",completed_today:true},
+  ].map(row=>({timezone:"UTC",current_streak:0,consistency_30d:0,scheduled_days_30d:30,measurement_type:"boolean",...row}));
+  await page.route("**/api/v1/habits", route=>route.fulfill({json:{items:live}}));
+  await page.route("**/api/v1/habits/a/entries/**", route=>{
+    const row=live[0];
+    if (route.request().method()==="DELETE"){
+      row.today_status=null;row.completed_today=false;
+      return route.fulfill({status:204});
+    }
+    row.today_status="completed";row.completed_today=true;
+    return route.fulfill({json:{item:{status:row.today_status,entry_date:route.request().url().split("/").at(-1)}}});
+  });
+  await page.goto("/habits");
+  const cards=page.locator("[data-habit-id]");
+  const order=()=>cards.evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-habit-id")));
+  await expect.poll(order).toEqual(["a","b","c","d","e"]);
+  const card=page.locator('[data-habit-id="a"]');
+  await card.getByRole("button",{name:"Input",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Log Morning walk"});
+  await dialog.getByRole("button",{name:"Save",exact:true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(order).toEqual(["b","c","d","a","e"]);
+  await card.getByRole("button",{name:"Undo completion"}).click();
+  await expect.poll(order).toEqual(["a","b","c","d","e"]);
 });

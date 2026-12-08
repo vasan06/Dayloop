@@ -2,11 +2,21 @@
   "name": "dayloop",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["frontend"],
+  "workspaces": [
+    "frontend"
+  ],
   "scripts": {
     "dev": "python backend/app.py",
     "build": "npm --workspace frontend run build",
     "typecheck": "npm --workspace frontend run typecheck",
     "test:e2e": "playwright test"
+  },
+  "overrides": {
+    "@firebase/firestore": {
+      "@grpc/grpc-js": "1.14.7"
+    },
+    "faye-websocket": {
+      "websocket-driver": "0.8.3"
+    }
   }
 }

@@ -17,7 +17,9 @@ def test_past_month_filters_finance_and_anchors_analytics(monkeypatch):
         pytest.skip("Set DAYLOOP_TEST_POSTGRES_URL to a migrated PostgreSQL test database.")
     owner = uuid4()
     with psycopg.connect(url) as connection:
-        connection.execute("INSERT INTO users (id,firebase_uid) VALUES (%s,%s)", (owner, str(owner)))
+        connection.execute(
+            "INSERT INTO users (id,firebase_uid,timezone) VALUES (%s,%s,'Legacy/Invalid')", (owner, str(owner))
+        )
         connection.execute(
             "INSERT INTO finance_transactions (user_id,transaction_type,amount,currency,transaction_date,description) "
             "VALUES (%s,'income',42,'INR','2025-11-20','November'),"
@@ -29,6 +31,7 @@ def test_past_month_filters_finance_and_anchors_analytics(monkeypatch):
             return connection.execute(query, parameters).fetchall()
 
     monkeypatch.setattr(finance, "fetch_all", fetch_all)
+    monkeypatch.setattr(finance, "fetch_one", lambda query, parameters: fetch_all(query, parameters)[0])
     monkeypatch.setattr(insights, "fetch_all", fetch_all)
     monkeypatch.setattr(insights, "fetch_one", lambda query, parameters: fetch_all(query, parameters)[0])
     app = FastAPI()
@@ -41,6 +44,10 @@ def test_past_month_filters_finance_and_anchors_analytics(monkeypatch):
         rows = client.get("/finance/transactions", params={"month": "2025-11"}).json()["items"]
         assert [row["description"] for row in rows] == ["November"]
         assert float(client.get("/finance/summary", params={"month": "2025-11"}).json()["income"]) == 42
+        fallback_month = fetch_all("SELECT to_char(now() AT TIME ZONE 'Asia/Kolkata','YYYY-MM') AS month", ())[0]["month"]
+        current_summary = client.get("/finance/summary")
+        assert current_summary.status_code == 200
+        assert current_summary.json()["month"] == fallback_month
         trend = client.get("/insights/overview", params={"days": 30, "end_date": "2025-11-30"}).json()["series"]
         assert (len(trend), trend[0]["day"], trend[-1]["day"]) == (30, "2025-11-01", "2025-11-30")
         assert sum(float(row["income"]) for row in trend) == 42

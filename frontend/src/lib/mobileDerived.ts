@@ -57,20 +57,20 @@ async function metrics(days: number): Promise<object> {
     },
   };
 }
-async function financeSummary(month = today().slice(0, 7)): Promise<object> {
+async function financeSummary(month = today().slice(0, 7), currency = "INR"): Promise<object> {
   const [transactions,categories] = await Promise.all([rows("/finance/transactions"),rows("/finance/categories")]);
-  const current = transactions.filter((t)=>day(t.transaction_date).startsWith(month));
+  const current = transactions.filter((t)=>!t.voided_at && (str(t.currency) || "INR") === currency && day(t.transaction_date).startsWith(month));
   const expenses = current.filter((t)=>t.transaction_type==="expense");
   const income = current.filter((t)=>t.transaction_type==="income").reduce((a,v)=>a+num(v.amount),0);
   const spent = expenses.reduce((a,v)=>a+num(v.amount),0);
   const categoriesById = new Map(categories.map((c)=>[str(c.id),str(c.name)]));
   const sums = new Map<string,number>();
   for (const expense of expenses) {
-    const name = categoriesById.get(str(expense.category_id)) || "Other";
+    const name = categoriesById.get(str(expense.category_id)) || "Uncategorised";
     sums.set(name,(sums.get(name)??0)+num(expense.amount));
   }
-  return { month, currency:"INR", income, expenses:spent, net:income-spent,
-    spending_by_category:[...sums].map(([label,value])=>({label,value})) };
+  return { month, currency, income, expenses:spent, net:income-spent,
+    spending_by_category:[...sums].sort(([labelA, valueA], [labelB, valueB]) => valueB - valueA || labelA.localeCompare(labelB)).map(([label,value])=>({label,value})) };
 }
 async function habitInsights(days: number): Promise<object> {
   const habits = await rows("/habits");
@@ -127,8 +127,13 @@ export async function deriveOffline(path: string): Promise<unknown | null> {
     return params.has("end_date") ? null : metrics(Number(params.get("days")) || 35);
   }
   if (path === "/finance/summary") return financeSummary();
-  if (path === "/finance/summary?month=" + today().slice(0, 7)) {
-    return await cachedResponse(path) ?? financeSummary();
+  if (path.startsWith("/finance/summary?")) {
+    const params = new URLSearchParams(path.split("?")[1]);
+    const current = today().slice(0, 7);
+    const month = params.get("month") ?? current;
+    const currency = params.get("currency") ?? "INR";
+    if (month !== current || !/^[A-Z]{3}$/.test(currency)) return null;
+    return await cachedResponse(path) ?? financeSummary(month, currency);
   }
   if (path === "/finance/transactions?month=" + today().slice(0, 7)) {
     const saved = await cachedResponse<{ items: Row[] }>("/finance/transactions");

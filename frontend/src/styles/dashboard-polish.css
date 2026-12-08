@@ -12,8 +12,8 @@
   color: var(--ink);
   text-align: left;
 }
-.habit-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.habit-grid .habit-card { min-height: 260px; }
+.habit-feed { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.habit-feed .habit-card { min-height: 260px; }
 .habit-card .habit-name h3 { overflow-wrap: anywhere; }
 .habit-card .habit-name:hover h3 { color: var(--acc); }
 .habit-card .habit-name:focus-visible { outline: 2px solid var(--acc); outline-offset: 4px; border-radius: 3px; }
@@ -68,11 +68,11 @@
   .dashboard-page .dashboard-compact-card { min-height: 0; }
 }
 @media (min-width: 641px) and (max-width: 1180px) {
-  .habit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .habit-feed { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 640px) {
-  .habit-grid { grid-template-columns: minmax(0, 1fr); }
-  .habit-grid .habit-card { min-height: 0; }
+  .habit-feed { grid-template-columns: minmax(0, 1fr); }
+  .habit-feed .habit-card { min-height: 0; }
 }
 
 
@@ -230,12 +230,12 @@ button:not([class]):focus-visible{outline:2px solid var(--acc);outline-offset:3p
 }
 
 /* Daily habit outcome: preserve theme contrast with subtle semantic tints. */
-.habit-grid .habit-card[data-habit-status="completed"] {
+.habit-feed .habit-card[data-habit-status="completed"] {
   background: color-mix(in srgb, var(--green) 18%, var(--card));
   border-color: color-mix(in srgb, var(--green) 35%, var(--line));
 }
-.habit-grid .habit-card[data-habit-status="failed"],
-.habit-grid .habit-card[data-habit-status="missed"] {
+.habit-feed .habit-card[data-habit-status="failed"],
+.habit-feed .habit-card[data-habit-status="missed"] {
   background: color-mix(in srgb, var(--rose) 18%, var(--card));
   border-color: color-mix(in srgb, var(--rose) 35%, var(--line));
 }

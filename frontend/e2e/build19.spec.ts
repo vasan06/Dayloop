@@ -11,55 +11,37 @@ test.beforeEach(async({page})=>{
     return route.fulfill({json:{items:[]}});
   });
 });
-for(const width of [360,412,1280])test("distinct layouts and priority surfaces "+width,async({page})=>{
+for(const width of [360,412,1280]) test("fixed collection geometry and priority banners "+width, async({page})=>{
   await page.setViewportSize({width,height:850});
-  for(const [route,selector,label] of [["/tasks",".task-collection","Task view"],["/habits",".habit-grid","Habit view"]]){
-
-    const group=page.getByRole("group",{name:label});
-    const collection=page.locator(selector).first();
-    const layouts:Record<string,{columns:number;firstRow:number;cardWidth:number;containerWidth:number}>={};
-    for(const mode of ["Grid","Matrix"]){
-      await page.goto("/settings");
-      await expect(group.getByRole("button")).toHaveCount(2);
-      const control=group.getByRole("button",{name:mode,exact:true});
-      await control.click();
-      await expect(control).toHaveAttribute("aria-pressed","true");
-      await page.goto(route);
-      await expect(group).toHaveCount(0);
-      const modeClass=(route==="/tasks"?"collection-":"habit-view-")+mode.toLowerCase();
-      await expect(collection).toHaveClass(new RegExp(modeClass));
-      await expect(collection.locator(".priority-surface")).toHaveCount(4);
-      const expected=mode==="Grid"?(width>760?2:1):(width>=1100?4:width>760?3:2);
-      await expect.poll(()=>collection.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length),{message:route+" "+mode+" column count"}).toBe(expected);
-      // All measurements use layout coordinates in one evaluation, independent
-      // of entrance animation transforms and platform-specific font metrics.
-      const geometry=await collection.evaluate(el=>{
-        const cards=Array.from(el.querySelectorAll<HTMLElement>(".priority-surface"));
-        const first=cards[0];
-        return {
-          columns:getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length,
-          firstRow:cards.filter(card=>Math.abs(card.offsetTop-first.offsetTop)<=1).length,
-          cardWidth:first.offsetWidth,containerWidth:el.clientWidth,
-          overflow:el.scrollWidth>el.clientWidth+2,
-          overlaps:cards.some((card,i)=>cards.slice(i+1).some(other=>{
-            // Grid children share the same offset parent; touching edges are OK.
-            return card.offsetLeft<other.offsetLeft+other.offsetWidth-1&&card.offsetLeft+card.offsetWidth>other.offsetLeft+1&&card.offsetTop<other.offsetTop+other.offsetHeight-1&&card.offsetTop+card.offsetHeight>other.offsetTop+1;
-          }))
-        };
-      });
-      expect(geometry.firstRow,route+" "+mode+" first row").toBe(expected);
-      expect(geometry.overflow,route+" "+mode+" overflow").toBe(false);
-      expect(geometry.overlaps,route+" "+mode+" overlap").toBe(false);
-      layouts[mode]=geometry;
-      if(route==="/habits"){
-        const description=collection.locator(".habit-card > p.mute").first();
-        if(mode==="Matrix")await expect(description).toBeHidden();
-        else await expect(description).toBeVisible();
-      }
-    }
-    expect(layouts.Grid.cardWidth).toBeGreaterThan(layouts.Matrix.cardWidth);
-    await expect(collection.locator(route==="/tasks"?".deadline-overdue":".priority-high")).toHaveCount(1);
+  await page.addInitScript(()=>{localStorage.setItem("dayloop:task-view","matrix");localStorage.setItem("dayloop:habit-view","grid");});
+  await page.goto("/settings");
+  for (const name of ["Task view","Habit view"]) await expect(page.getByRole("group",{name,exact:true})).toHaveCount(0);
+  for(const [route,item] of [["/tasks","[data-task-id]"],["/habits","[data-habit-id]"]]){
+    await page.goto(route);
+    const cards=page.locator(item);
+    await expect(cards).toHaveCount(4);
+    const boxes=await cards.evaluateAll(nodes=>nodes.map(node=>{
+      const b=node.getBoundingClientRect();return {x:b.x,width:b.width,y:b.y,bottom:b.bottom};
+    }));
+    expect(boxes.every(box=>box.x>=0&&box.x+box.width<=width+1)).toBe(true);
+    expect(boxes.every((box,index)=>!index||boxes[index-1].bottom<=box.y+1)).toBe(true);
+    if(route==="/tasks"){
+      const labels=await page.locator(".task-priority-banner .priority-mark span").allTextContents();
+      expect(labels.sort()).toEqual(["High","Low","Normal","Urgent"]);
+      const colors=await page.locator(".task-priority-banner").evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).backgroundColor));
+      expect(new Set(colors).size).toBe(4);
+      await expect(page.getByText(/Overdue ·/)).toHaveCount(1);
+    } else await expect(page.locator(".habit-reminder-mark")).toHaveCount(1);
   }
+  if (width < 800) {
+    await page.getByRole("button",{name:"Browse",exact:true}).click();
+    await page.getByRole("button",{name:"Streak history",exact:true}).click();
+  } else await page.getByRole("button",{name:/Open streak panel/}).click();
+  const layouts=page.getByRole("group",{name:"Streak layout"});
+  await expect(layouts.getByRole("button",{name:"Matrix"})).toBeVisible();
+  await layouts.getByRole("button",{name:"Matrix"}).click();
+  await expect(layouts.getByRole("button",{name:"Matrix"})).toHaveAttribute("aria-pressed","true");
+  await expect(layouts.getByRole("button",{name:"List"})).toBeVisible();
 });
 test("profile theme toggle is icon only",async({page})=>{
   await page.goto("/tasks");

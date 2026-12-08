@@ -23,8 +23,6 @@ const Trackers = lazy(() => import("../pages/Trackers"));
 const Settings = lazy(() => import("../pages/Settings"));
 const TaskDetail = lazy(() => import("../pages/TaskDetail"));
 const ProjectDetail = lazy(() => import("../pages/ProjectDetail"));
-const Transactions = lazy(() => import("../pages/Transactions"));
-const Budgets = lazy(() => import("../pages/Budgets"));
 const Admin = lazy(() => import("../pages/Admin"));
 
 
@@ -70,6 +68,11 @@ function LegacyNotificationRedirect() {
   const type = params.get("type");
   const path = type === "task" && id ? "/tasks/" + id : type === "habit" ? "/habits" + (id ? "?highlight=" + id : "") : type === "event" ? "/calendar" + (id ? "?highlight=" + id : "") : "/";
   return <Navigate to={path} replace />;
+}
+
+function LegacyFinanceRedirect({ section }: { section: "transactions" | "spending" }) {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: "/finance", search, hash: "#" + section }} replace />;
 }
 
 export default function App() {
@@ -126,8 +129,9 @@ export default function App() {
             <Route path="habits" element={<Habits />} />
             <Route path="trackers" element={<Trackers />} />
             <Route path="finance" element={<Finance />} />
-            <Route path="transactions" element={<Transactions />} />
-            <Route path="budgets" element={<Budgets />} />
+            <Route path="transactions" element={<LegacyFinanceRedirect section="transactions" />} />
+            <Route path="budgets" element={<LegacyFinanceRedirect section="spending" />} />
+            <Route path="spending" element={<LegacyFinanceRedirect section="spending" />} />
             <Route path="notes" element={<Notes />} />
             <Route path="calendar" element={<Calendar />} />
             <Route path="analytics" element={<Analytics />} />
