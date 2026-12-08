@@ -5,6 +5,7 @@ import App from "./app/App";
 import "./styles/app.css";
 import "./styles/quality.css";
 import "./styles/dashboard-polish.css";
+import "./styles/build22.css";
 
 try {
   const root = document.documentElement;

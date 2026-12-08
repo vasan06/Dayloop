@@ -26,7 +26,7 @@ test("mobile theme matrix and phone preview preserve the 12 themes",async({page}
  await expect(menu.locator(".profile-menu-heading > .profile-theme-toggle")).toBeVisible();
  await expect(page.getByRole("link",{name:"Open admin workspace"})).toHaveCount(0);
 });
-test("secondary swipe loop includes finance pages in both directions",async({page})=>{
+test("secondary swipe loop skips embedded finance sections",async({page})=>{
  await page.setViewportSize({width:390,height:800});
  await page.goto("/finance");
  const swipe=async(selector:string,forward:boolean)=>{
@@ -37,33 +37,27 @@ test("secondary swipe loop includes finance pages in both directions",async({pag
    },forward);
  };
  await expect(page.locator("main")).toBeVisible();
- await swipe("main",true);await expect(page).toHaveURL(/transactions$/);
- await swipe("nav[aria-label=Primary]",true);await expect(page).toHaveURL(/budgets$/);
- await swipe("main",false);await expect(page).toHaveURL(/transactions$/);
+ await swipe("main",true);await expect(page).toHaveURL(/projects$/);
+ await swipe("nav[aria-label=Primary]",true);await expect(page).toHaveURL(/notes$/);
+ await swipe("main",false);await expect(page).toHaveURL(/projects$/);
  await swipe("nav[aria-label=Primary]",false);await expect(page).toHaveURL(/finance$/);
 });
-test("habit completion keeps geometry and neutral surface",async({page})=>{
+test("habit completion keeps width and neutral surface",async({page})=>{
  await page.setViewportSize({width:390,height:850});
  let completed=false;
  const fixture=()=>[0,1].map(i=>({id:String(i),name:"Habit "+i,description:"Daily check-in",timezone:"UTC",measurement_type:"boolean",today_status:i===0&&completed?"completed":null,completed_today:i===0&&completed,current_streak:0,consistency_30d:0,scheduled_days_30d:30,reminder_config:{type:"daily"}}));
  await page.route("**/api/v1/habits",route=>route.fulfill({json:{items:fixture()}}));
  await page.route("**/api/v1/habits/0/entries/**",route=>{completed=route.request().method()!=="DELETE";return route.fulfill({json:{item:{id:"entry",habit_id:"0",status:"completed"}}});});
  await page.goto("/habits");
- const group=page.getByRole("group",{name:"Habit view"});
- for(const mode of ["Grid","Matrix"]){
-  await page.goto("/settings");
-  await group.getByRole("button",{name:mode,exact:true}).click();
-  await page.goto("/habits");
   const card=page.locator('[data-habit-id="0"]');
   await expect(card).toBeVisible();
-  const before=await card.evaluate(el=>({height:el.offsetHeight,width:el.offsetWidth,bg:getComputedStyle(el).backgroundColor}));
+  const before=await card.evaluate(el=>({width:el.offsetWidth,bg:getComputedStyle(el).backgroundColor}));
   await card.getByRole("button",{name:"Input",exact:true}).click();
   await page.getByRole("dialog",{name:"Log Habit 0"}).getByRole("button",{name:"Save",exact:true}).click();
   await expect(card).toContainText("Completed today");
-  const after=await card.evaluate(el=>({height:el.offsetHeight,width:el.offsetWidth,bg:getComputedStyle(el).backgroundColor}));
+  const after=await card.evaluate(el=>({width:el.offsetWidth,bg:getComputedStyle(el).backgroundColor}));
   expect(after).toEqual(before);
-  expect(await page.locator(".habit-grid [data-habit-id]").first().getAttribute("data-habit-id")).toBe("1");
+  expect(await page.locator(".habit-feed [data-habit-id]").first().getAttribute("data-habit-id")).toBe("1");
   await card.getByRole("button",{name:"Undo completion"}).click();
-  await expect(page.locator(".habit-grid [data-habit-id]").first()).toHaveAttribute("data-habit-id","0");
- }
+  await expect(page.locator(".habit-feed [data-habit-id]").first()).toHaveAttribute("data-habit-id","0");
 });

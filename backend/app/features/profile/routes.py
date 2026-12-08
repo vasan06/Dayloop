@@ -1,14 +1,15 @@
-import re
 import math
+import re
 import time
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg.errors import UniqueViolation
 
 from app.core.auth import get_current_user, verify_firebase_id_token
-from app.features.profile.deletion import request_deletion
 from app.core.database import fetch_one
+from app.features.profile.deletion import request_deletion
 from app.schemas.inputs import ProfileFields
+from app.services.streaks import validate_timezone
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 ALLOWED_ROLES = {"school_student", "student", "working", "freelancer", "entrepreneur", "organization", "educator", "other"}
@@ -38,10 +39,11 @@ def update_profile(payload: ProfileFields, user: dict = Depends(get_current_user
     updates = ["display_name=%s", "username=%s", "age=%s", "role=%s"]
     parameters: list = [name, username, age, role]
     if "timezone" in payload:
-        timezone = str(payload["timezone"]).strip()[:64]
-        if timezone:
-            updates.append("timezone=%s")
-            parameters.append(timezone)
+        timezone = payload["timezone"].strip()
+        if len(timezone) > 64:
+            raise HTTPException(status_code=422, detail="Choose a valid IANA timezone.")
+        updates.append("timezone=%s")
+        parameters.append(validate_timezone(timezone))
     if "onboarding_completed" in payload:
         updates.append("onboarding_completed=%s")
         parameters.append(payload["onboarding_completed"])
@@ -71,7 +73,7 @@ def delete_account(payload: dict, authorization: str | None = Header(default=Non
         uid = claims["uid"]
         age = time.time() - float(claims.get("auth_time", 0))
     except Exception:
-        raise HTTPException(401, "Invalid authentication.")
+        raise HTTPException(401, "Invalid authentication.") from None
     if not math.isfinite(age) or not -30 <= age <= 300:
         raise HTTPException(403, "Sign in again before deleting your account.")
     return {"status": request_deletion(uid)}

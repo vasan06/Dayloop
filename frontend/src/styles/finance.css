@@ -1,0 +1,24 @@
+.finance-section {
+  scroll-margin-top: 5rem;
+  min-width: 0;
+}
+
+.finance-spending {
+  align-items: start;
+}
+
+.finance-budget-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+
+.finance-transaction-filters .search {
+  flex: 1 1 14rem;
+}
+
+@media (max-width: 640px) {
+  .finance-transaction-filters .tabs button {
+    min-height: 44px;
+  }
+}

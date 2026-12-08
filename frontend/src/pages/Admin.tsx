@@ -51,6 +51,7 @@ export default function Admin(){
   const [search,setSearch]=useState(""),[query,setQuery]=useState("");
   const [loading,setLoading]=useState(false),[working,setWorking]=useState(false);
   const [actionError,setActionError]=useState("");
+  const actionPending=useRef(false);
   const [editor,setEditor]=useState<Editor|null>(null);
   const [removing,setRemoving]=useState<UserRow|null>(null);
   const [confirm,setConfirm]=useState("");
@@ -82,11 +83,11 @@ export default function Admin(){
     return()=>{alive=false};
   },[page,query]);
   async function execute(work:()=>Promise<unknown>,close?:()=>void){
-    if(working)return;
-    setWorking(true);setActionError("");
+    if(actionPending.current)return;
+    actionPending.current=true;setWorking(true);setActionError("");
     try{await work();close?.();await load();}
     catch(reason){setActionError(reason instanceof Error?reason.message:"Unable to save changes.")}
-    finally{setWorking(false)}
+    finally{actionPending.current=false;setWorking(false)}
   }
   const updateAccess=(user:UserRow)=>execute(()=>adminFetch("/users/"+user.id,{method:"PATCH",body:JSON.stringify({admin_disabled:!user.admin_disabled})}));
   function saveEditor(){

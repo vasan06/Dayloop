@@ -35,7 +35,7 @@ const NAV = [
 ] as const;
 
 const mobileShortcuts = new Set<string>(["/", "/tasks", "/habits", "/finance"]);
-export const SWIPE_ROUTES = ["/","/tasks","/habits","/finance","/transactions","/budgets","/projects","/notes","/calendar","/analytics","/profile","/settings","/trackers"];
+export const SWIPE_ROUTES = ["/","/tasks","/habits","/finance","/projects","/notes","/calendar","/analytics","/profile","/settings","/trackers"];
 
 const safeGet = (k: string) => { try { return window.localStorage.getItem(k); } catch { return null; } };
 const safeSet = (k: string, v: string) => { try { window.localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
@@ -343,8 +343,6 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   // Fixed title lookup with type safety and robust route matching
   const routeTitles = [
     ...NAV.map((item) => ({ path: item.to, label: item.label })),
-    { path: "/transactions", label: "Transactions" },
-    { path: "/budgets", label: "Budgets" },
     { path: "/profile", label: "Profile" },
     { path: "/settings", label: "Settings" },
   ];
@@ -494,8 +492,6 @@ function Palette({ onClose }: { onClose: () => void }) {
   const base: Cmd[] = useMemo(() => [
     ...NAV.map((n) => ({ id: n.to, label: `Go to ${n.label}`, hint: "Page", icon: <n.icon className="ic" />, run: go(n.to) })),
     { id: "settings", label: "Go to Settings", hint: "Account", icon: <Settings className="ic" />, run: go("/settings") },
-    { id: "tx", label: "Go to Transactions", hint: "Finance", icon: <Wallet className="ic" />, run: go("/transactions") },
-    { id: "bg", label: "Go to Budgets", hint: "Finance", icon: <Wallet className="ic" />, run: go("/budgets") },
 
     { id: "nt", label: "Create task", hint: "Create", icon: <Plus className="ic" />, run: go("/tasks?new=1") },
     { id: "np", label: "Create project", hint: "Create", icon: <Plus className="ic" />, run: go("/projects?new=1") },

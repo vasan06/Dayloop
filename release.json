@@ -1,10 +1,22 @@
 {
-  "version": "1.2.5",
-  "build": 21,
+  "version": "1.2.6",
+  "build": 22,
   "releases": [
     {
-      "version": "1.2.5",
+      "version": "1.2.6",
       "status": "In development",
+      "changes": [
+        "Tasks: Added distinct, labeled priority banners and a single consistent feed. Unfinished tasks appear first and completed tasks move to the bottom.",
+        "Habits: Pending check-ins come first, unsuccessful outcomes follow, and successful check-ins are last. Undo moves today’s completion back into the pending queue.",
+        "Layout: Removed Tasks and Habits layout preferences, keeping List and Matrix in Streak History only.",
+        "Dialogs: Successful saves, deletes, archives, and check-ins close the dialog; failed requests preserve input and show the error.",
+        "Finance: Transactions, Spending and Budgets are part of Finance and no longer separate swipe stops. Offline totals respect the selected currency.",
+        "Reliability: Hardened sign-in key refresh, validated time zones, and updated audited dependencies."
+      ]
+    },
+    {
+      "version": "1.2.5",
+      "status": "Released",
       "changes": [
         "Choose Task and Habit Grid or Matrix layouts in Settings. Completed items follow unfinished items within the current filter.",
         "Task priorities use compact labeled badges. Habits have selectable icons and a daily completion undo.",
@@ -127,5 +139,5 @@
       ]
     }
   ],
-  "androidVersionCode": 35
+  "androidVersionCode": 36
 }

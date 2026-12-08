@@ -109,19 +109,49 @@ export type FieldDef = {
   required?: boolean; options?: [string, string][]; placeholder?: string; half?: boolean; step?: string; min?: number | string; max?: number | string;
 };
 
+function useModalAction(busy?: boolean) {
+  const locked = useRef(false);
+  const [working, setWorking] = useState(false);
+  const [failure, setFailure] = useState<Error | null>(null);
+  const pending = Boolean(busy || working);
+  const available = () => !busy && !locked.current;
+  function run(action: () => void | Promise<unknown>, success?: (asyncAction: boolean) => void) {
+    if (!available()) return;
+    locked.current = true;
+    setFailure(null);
+    const fail = (error: unknown) => setFailure(error instanceof Error ? error : new Error("Please try again."));
+    try {
+      const operation = action();
+      if (operation && typeof operation.then === "function") {
+        setWorking(true);
+        void Promise.resolve(operation).then(() => success?.(true)).catch(fail).finally(() => {
+          locked.current = false;
+          setWorking(false);
+        });
+        return;
+      }
+      success?.(false);
+    } catch (error) { fail(error); }
+    // Callback-style mutation callers own pending state; guard duplicate synchronous submits, too.
+    window.setTimeout(() => { locked.current = false; }, 0);
+  }
+  return { pending, failure, available, run };
+}
+
 /** Generic form modal: renders fields, collects values, submits as strings. */
 export function FormModal({ title, fields, initial = {}, submit = "Save", busy, error, onSubmit, onClose }: {
   title: string; fields: FieldDef[]; initial?: Record<string, string>; submit?: string; busy?: boolean; error?: Error | null;
-  onSubmit: (values: Record<string, string>) => void; onClose: () => void;
+  onSubmit: (values: Record<string, string>) => void | Promise<unknown>; onClose: () => void;
 }) {
   const draftKey = "form:"+title+":"+JSON.stringify(initial);
   const [values, setValues, clearDraft] = useWorkspaceState<Record<string, string>>(draftKey, () => Object.fromEntries(fields.map((f) => [f.name, initial[f.name] ?? ((f.type === "select" || f.type === "banner") ? f.options?.[0]?.[0] ?? "" : "")])));
   const path = useRef(window.location.pathname);
   const mounted = useRef(0);
   useEffect(()=>{const generation=++mounted.current;return()=>{queueMicrotask(()=>{if(mounted.current===generation&&window.location.pathname===path.current)clearDraft();});};},[]);
-  const close = () => { clearDraft(); onClose(); };
+  const action = useModalAction(busy);
+  const close = () => { if (action.available()) { clearDraft(); onClose(); } };
   const set = (name: string, v: string) => setValues((cur) => ({ ...cur, [name]: v }));
-  const handle = (e: FormEvent) => { e.preventDefault(); onSubmit(values); };
+  const handle = (e: FormEvent) => { e.preventDefault(); action.run(() => onSubmit(values)); };
   const rows: FieldDef[][] = [];
   for (const f of fields) {
     const last = rows[rows.length - 1];
@@ -129,7 +159,7 @@ export function FormModal({ title, fields, initial = {}, submit = "Save", busy, 
   }
   return (
     <Modal title={title} onClose={close}>
-      <form onSubmit={handle}>
+      <form onSubmit={handle} aria-busy={action.pending}>
         {rows.map((row) => (
           <div key={row[0].name} className={row.length > 1 ? "fr" : ""}>
             {row.map((f) => (
@@ -144,10 +174,10 @@ export function FormModal({ title, fields, initial = {}, submit = "Save", busy, 
             ))}
           </div>
         ))}
-        {error && <p role="alert" className="sm">{error.message}</p>}
+        {(action.failure ?? error) && <p role="alert" className="sm">{(action.failure ?? error)?.message}</p>}
         <div className="row" style={{ justifyContent: "flex-end", marginTop: 6 }}>
-          <button type="button" className="btn ghost" onClick={close}>Cancel</button>
-          <button className="btn pri" disabled={busy}>{busy ? "Saving…" : submit}</button>
+          <button type="button" className="btn ghost" disabled={action.pending} onClick={close}>Cancel</button>
+          <button className="btn pri" disabled={action.pending}>{action.pending ? "Saving…" : submit}</button>
         </div>
       </form>
     </Modal>
@@ -155,17 +185,18 @@ export function FormModal({ title, fields, initial = {}, submit = "Save", busy, 
 }
 
 export function ConfirmModal({ title, body, confirm = "Delete", onConfirm, onClose, busy, error }: {
-  title: string; body: string; confirm?: string; onConfirm: () => void; onClose: () => void; busy?: boolean; error?: Error | null;
+  title: string; body: string; confirm?: string; onConfirm: () => void | Promise<unknown>; onClose: () => void; busy?: boolean; error?: Error | null;
 }) {
-  const close = () => { if (!busy) onClose(); };
+  const action = useModalAction(busy);
+  const close = () => { if (action.available()) onClose(); };
   return <Modal title={title} onClose={close}>
     <p className="mute" style={{ marginTop: 0 }}>{body}</p>
-    {error && <p role="alert" className="sm">{error.message}</p>}
-    <div className="row" style={{ justifyContent: "flex-end" }}>
-      <button className="btn ghost" disabled={busy} onClick={close}>Cancel</button>
-      <button className="btn bad" disabled={busy} onClick={() => { onConfirm(); if (busy === undefined) onClose(); }}>
-        {busy ? "Saving…" : confirm}
-      </button>
+    {(action.failure ?? error) && <p role="alert" className="sm">{(action.failure ?? error)?.message}</p>}
+    <div className="row" style={{ justifyContent: "flex-end" }} aria-busy={action.pending}>
+      <button className="btn ghost" disabled={action.pending} onClick={close}>Cancel</button>
+      <button type="button" className="btn bad" disabled={action.pending} onClick={() => action.run(onConfirm, (asyncAction) => {
+        if (asyncAction || busy === undefined) onClose();
+      })}>{action.pending ? "Saving…" : confirm}</button>
     </div>
   </Modal>;
 }

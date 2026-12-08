@@ -12,8 +12,8 @@ import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation"
 import { HabitProgressChart, Heatmap } from "../components/charts";
 import { useClearHabitEntry, useCheckHabit, useCreateHabit, useDeleteHabit, useHabitEntries, useHabitInsights, useHabits, useUpdateHabit } from "../hooks/data";
 import { useCollectionCreate } from "../hooks/useCollectionCreate";
-import { useCollectionView } from "../hooks/useCollectionView";
 import { addDays, isoDate } from "../lib/format";
+import { habitToday, habitBucket } from "../lib/habitStatus";
 import type { Habit, HabitEntry } from "../lib/types";
 
 function HabitHistory({ id, name, today }: { id: string; name: string; today: string }) {
@@ -138,18 +138,11 @@ export default function Habits() {
   const update = useUpdateHabit();
   const { isNew, closeNew, showNew, submit } = useCollectionCreate();
   const [deleting, setDeleting] = useState<Habit | null>(null);
-  const habitToday = (h: Habit) => {
-    try {
-      const parts = new Intl.DateTimeFormat("en-CA", {timeZone:h.timezone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
-      return ["year","month","day"].map(key=>parts.find(p=>p.type===key)?.value).join("-");
-    } catch { return isoDate(); }
-  };
   const [logging, setLogging] = useWorkspaceState<Habit | null>("logging", null);
   const [skipping, setSkipping] = useWorkspaceState<Habit | null>("skipping", null);
   const [declining, setDeclining] = useWorkspaceState<Habit | null>("declining", null);
   const [editing, setEditing] = useWorkspaceState<Habit | null>("editing", null);
   const [historyOpen, setHistoryOpen] = useWorkspaceState<Set<string>>("historyOpen", () => new Set());
-  const [view] = useCollectionView("habit");
   const records = habits.data ?? [];
   // Older deployed APIs may omit today_status; use the actual daily entry in that case.
   const entryQueries = useQueries({ queries: records.map(h => ({
@@ -159,11 +152,7 @@ export default function Habits() {
   })) });
   const resolved = records.map((h, i) => {
     if (h.today_status !== undefined) return h;
-    let today = isoDate();
-    try {
-      const parts = new Intl.DateTimeFormat("en-CA", { timeZone: h.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-      today = ["year", "month", "day"].map(type => parts.find(p => p.type === type)?.value).join("-");
-    } catch { /* use local calendar date */ }
+    const today = habitToday(h);
     const entry = entryQueries[i].data?.find(e => e.entry_date.slice(0, 10) === today);
     return { ...h, today_status: entry?.status ?? null, completed_today: entry ? entry.status === "completed" : h.completed_today };
   });
@@ -177,9 +166,9 @@ export default function Habits() {
       ((r.type === "monthly_once" || r.type === "monthly_twice") && Array.isArray(r.days) && r.days.some(d => Math.min(Number(d), last) === now.getDate()));
     return today ? 0 : 1;
   };
-  const isDone = (h: Habit) => h.today_status === "completed" || !!h.completed_today;
+  const isDone = (h: Habit) => habitBucket(h) === 2;
   const list = [...resolved].sort((a, b) =>
-    Number(isDone(a)) - Number(isDone(b)) ||
+    habitBucket(a) - habitBucket(b) ||
     reminderOrder(a) - reminderOrder(b) ||
     String(a.reminder_config?.time ?? "99:99").localeCompare(String(b.reminder_config?.time ?? "99:99")) || a.id.localeCompare(b.id));
   const done = list.filter(isDone).length;
@@ -188,16 +177,16 @@ export default function Habits() {
     <>
       <PageHead title="Habits" sub={list.length ? `${done} of ${list.length} done today` : "Small things, done daily"}><button className="btn pri" onClick={() => { create.reset(); showNew(); }}><Plus className="ic" />New habit</button></PageHead>
       {habits.isLoading ? <Card><Skeleton rows={4} /></Card> : habits.isError ? <ErrorBox error={habits.error} retry={() => void habits.refetch()} /> : list.length === 0 ? <Card><Empty title="No habits yet" hint="Pick one small habit and check in daily to build a streak." action={<button className="btn pri sm" onClick={() => { create.reset(); showNew(); }}>Create habit</button>} /></Card> : (
-        <div className={"pc habit-grid habit-view-"+view}>{list.map((h, i) => (
-          <Card key={h.id} i={i} className={`habit-card priority-surface ${h.completed_today?"priority-done":reminderOrder(h)===0?"priority-high":"priority-normal"} ${highlightedHabit===h.id?"notification-highlight":""}`} data-habit-status={h.today_status ?? (h.completed_today ? "completed" : "pending")} data-habit-id={h.id}><span id={"habit-" + h.id} aria-hidden="true" />
-            <div className="row sb habit-identity"><button type="button" className="habit-name" onClick={() => setEditing(h)} aria-label={`Edit ${h.name}`}><span className="matrix-habit-icon" data-icon={habitIconKey(h.id, h.frequency_config?.icon)}><ProjectIcon iconKey={habitIconKey(h.id, h.frequency_config?.icon)} /></span><h3>{h.name}</h3></button><div className="row"><span className="pill md"><Flame className="ic" style={{ width: 12, height: 12 }} />{h.current_streak}d</span><button className="iconbtn" aria-label={`Archive ${h.name}`} onClick={() => setDeleting(h)}><Trash2 className="ic" style={{ width: 14, height: 14 }} /></button></div></div>
+        <div className="habit-feed">{list.map((h, i) => (
+          <Card key={h.id} i={i} className={`habit-card ${highlightedHabit===h.id?"notification-highlight":""}`} data-habit-status={h.today_status ?? (h.completed_today ? "completed" : "pending")} data-habit-id={h.id}><span id={"habit-" + h.id} aria-hidden="true" />
+            <div className="row sb habit-identity"><button type="button" className="habit-name" onClick={() => { update.reset(); setEditing(h); }} aria-label={`Edit ${h.name}`}><span className="matrix-habit-icon" data-icon={habitIconKey(h.id, h.frequency_config?.icon)}><ProjectIcon iconKey={habitIconKey(h.id, h.frequency_config?.icon)} /></span><h3>{h.name}</h3></button><div className="row"><span className="pill md"><Flame className="ic" style={{ width: 12, height: 12 }} />{h.current_streak}d</span><button className="iconbtn" aria-label={`Archive ${h.name}`} onClick={() => { remove.reset(); setDeleting(h); }}><Trash2 className="ic" style={{ width: 14, height: 14 }} /></button></div></div>
             <p className="mute sm" style={{ margin: "4px 0 12px" }}>{h.description || (h.schedule_type === "daily" ? "Every day" : "Scheduled days")}</p>
             <div className="habit-status-line">{isDone(h) ? (
               <button type="button" className="habit-outcome habit-undo" aria-label="Undo completion" title="Undo today's completion"
                 disabled={clear.isPending} onClick={() => clear.mutate({id:h.id,date:habitToday(h)})}>
                 <CheckCircle2 size={15}/><span>Completed today</span>
               </button>
-            ) : <span className="habit-outcome" role="status"><Circle size={15}/><span>{h.today_status==="skipped"?"Skipped today":h.today_status==="failed"?"Target not reached":h.today_status==="missed"?"Declined today":"Pending today"}</span></span>}{reminderOrder(h)===0&&<span className="habit-reminder-mark"><CalendarClock size={13}/>Due today</span>}</div>
+            ) : <span className="habit-outcome" role="status"><Circle size={15}/><span>{h.today_status==="skipped"?"Skipped today":h.today_status==="failed"?"Target not reached":h.today_status==="missed"?"Declined today":"Pending today"}</span></span>}{habitBucket(h)===0&&reminderOrder(h)===0&&<span className="habit-reminder-mark"><CalendarClock size={13}/>Due today</span>}</div>
             <div className="habit-detail-progress"><Progress value={h.consistency_30d} label={h.name + " consistency"} detail={`${Math.round(h.consistency_30d * h.scheduled_days_30d / 100)} of ${h.scheduled_days_30d} eligible days completed in the last 30 days. Skipped days are excluded.`} />
             <div className="row sb sm mute" style={{ margin: "8px 0 12px" }}><span>30-day consistency</span><b className="num">{h.consistency_30d}%</b></div></div>
             <div className="row wrap habit-actions">
@@ -216,16 +205,16 @@ export default function Habits() {
         initial={{ measurement_type: "boolean", target_type: "at_least", frequency: "daily", reminder: "none", reminder_time: "09:00", daily_note_required: "no" }}
         fields={habitFields()}
         onSubmit={(v) => submit(() => create.mutateAsync(habitPayload(v)))} />}
-      {editing && <FormModal title="Edit habit" submit="Save changes" busy={update.isPending} onClose={() => setEditing(null)}
+      {editing && <FormModal title="Edit habit" submit="Save changes" busy={update.isPending} error={update.error} onClose={() => setEditing(null)}
         initial={habitInitial(editing)}
         fields={habitFields()}
         onSubmit={(v) => update.mutate({ id: editing.id, ...habitPayload(v) }, { onSuccess: () => setEditing(null) })} />}
-      {logging && <FormModal title={`Log ${logging.name}`} busy={check.isPending} error={check.error} initial={{date:habitToday(logging)}} onClose={() => setLogging(null)} fields={[{name:"date",label:"Entry date",type:"date",required:true,max:habitToday(logging)},...(logging.measurement_type === "boolean" || logging.measurement_type === "text" ? [] : [{ name: "value", label: logging.unit ? `Amount (${logging.unit})` : "Amount", type: "number" as const, step: "0.01", min: 0, required: true }]), ...(logging.daily_note_required || logging.measurement_type === "text" ? [{ name: "note", label: "What did you do?", type: "textarea" as const, required: true }] : [])]} onSubmit={(v) => check.mutate({ id: logging.id, date:v.date, status: "completed", value: v.value ? Number(v.value) : null, note: v.note }, { onSuccess: () => { confetti(); setLogging(null); } })} />}
+      {logging && <FormModal title={`Log ${logging.name}`} busy={check.isPending} error={check.error} initial={{date:habitToday(logging)}} onClose={() => setLogging(null)} fields={[{name:"date",label:"Entry date",type:"date",required:true,max:habitToday(logging)},...(logging.measurement_type === "boolean" || logging.measurement_type === "text" ? [] : [{ name: "value", label: logging.unit ? `Amount (${logging.unit})` : "Amount", type: "number" as const, step: "0.01", min: 0, required: true }]), ...(logging.daily_note_required || logging.measurement_type === "text" ? [{ name: "note", label: "What did you do?", type: "textarea" as const, required: true }] : [])]} onSubmit={(v) => check.mutate({ id: logging.id, date:v.date, status: "completed", value: v.value ? Number(v.value) : null, note: v.note }, { onSuccess: (result) => { if (result.item?.status === "completed") confetti(); setLogging(null); } })} />}
       {skipping && <FormModal title={`Skip ${skipping.name}`} busy={check.isPending} error={check.error} initial={{date:habitToday(skipping)}} onClose={() => setSkipping(null)}
         fields={[{name:"date",label:"Entry date",type:"date",required:true,max:habitToday(skipping)},{ name: "note", label: "Why are you skipping this day?", type: "textarea", required: true }]}
         onSubmit={(v) => check.mutate({ id: skipping.id, date:v.date, status: "skipped", note: v.note.trim() }, { onSuccess: () => setSkipping(null) })} />}
       {declining && <FormModal title={`Decline ${declining.name}`} busy={check.isPending} error={check.error} initial={{date:habitToday(declining)}} onClose={()=>setDeclining(null)} fields={[{name:"date",label:"Entry date",type:"date",required:true,max:habitToday(declining)}]} onSubmit={v=>check.mutate({id:declining.id,date:v.date,status:"missed",value:0},{onSuccess:()=>setDeclining(null)})} />}
-      {deleting && <ConfirmModal title="Archive habit?" body={`“${deleting.name}” will be archived. Your history is kept.`} confirm="Archive" onConfirm={() => remove.mutate(deleting.id)} onClose={() => setDeleting(null)} />}
+      {deleting && <ConfirmModal title="Archive habit?" body={`“${deleting.name}” will be archived. Your history is kept.`} confirm="Archive" busy={remove.isPending} error={remove.error} onConfirm={() => remove.mutateAsync(deleting.id)} onClose={() => setDeleting(null)} />}
     </>
   );
 }

@@ -45,7 +45,9 @@ def get_summary(month: str | None = None, currency: str = "INR", user: dict = De
     currency = currency_code(currency)
     if month is None:
         month = fetch_one(
-            "SELECT to_char(now() AT TIME ZONE timezone,'YYYY-MM') AS month FROM users WHERE id=%s",
+            "SELECT to_char(now() AT TIME ZONE COALESCE("
+            "(SELECT name FROM pg_timezone_names WHERE name=u.timezone),'Asia/Kolkata'),'YYYY-MM') "
+            "AS month FROM users u WHERE u.id=%s",
             (user["id"],),
         )["month"]
     start = month_start(month)

@@ -1,0 +1,132 @@
+import { expect, test } from "playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.addInitScript(() => localStorage.setItem("dayloop:local-access", "true"));
+  await page.route("**/api/v1/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/profile")) return route.fulfill({ json: { item: { username: "reviewer", display_name: "Reviewer", age: 30, role: "working", tour_completed: true } } });
+    if (path.endsWith("/streaks/overview")) return route.fulfill({ json: { combined: {current: 0}, habits: [], events: [] } });
+    if (path.endsWith("/notifications/center")) return route.fulfill({ json: { items: [], tasks: [], events: [], upcoming: [], native_habits: [] } });
+    if (path.endsWith("/finance/summary")) return route.fulfill({ json: { month: "2026-12", currency: "INR", income: 0, expenses: 0, net: 0, spending_by_category: [] } });
+    return route.fulfill({json: {items: []}});
+  });
+});
+
+test("Finance has inline Transactions and Spending; aliases and swipes open the right route", async ({ page }) => {
+  await page.goto("/transactions?from=bookmark");
+  await expect(page).toHaveURL(/\/finance\?from=bookmark#transactions$/);
+  await expect(page.getByRole("heading", { name: "Finance", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Transactions", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Spending", exact: true }).getByRole("heading", { name: "Budgets", exact: true })).toBeVisible();
+  await page.goto("/budgets");
+  await expect(page).toHaveURL(/\/finance#spending$/);
+  await page.goto("/spending");
+  await expect(page).toHaveURL(/\/finance#spending$/);
+
+  const swipe = async (dir: 1 | -1) => {
+    await page.locator("main").evaluate((el, dir) => {
+      const point = (x: number) => new Touch({ identifier: 0, target: el, clientX: x, clientY: 200 });
+      el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [point(dir === 1 ? 280 : 100)] }));
+      el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, changedTouches: [point(dir === 1 ? 100 : 280)] }));
+    }, dir);
+  };
+  await swipe(1);
+  await expect(page).toHaveURL(/\/projects$/);
+  await swipe(-1);
+  await expect(page).toHaveURL(/\/finance$/);
+  await swipe(-1);
+  await expect(page).toHaveURL(/\/habits$/);
+});
+
+test("successful Finance transaction create/delete closes; failures keep the dialog and values", async ({ page }) => {
+  const records: Record<string, unknown>[] = [];
+  let saves = 0;
+  let deletes = 0;
+  await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({ json: { items: records } }));
+  await page.route("**/api/v1/finance/transactions", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { items: records } });
+    saves++;
+    if (saves === 1) return route.fulfill({ status: 422, json: { detail: "Check your values" } });
+    const item = { ...route.request().postDataJSON(), id: "coffee" };
+    records.push(item);
+    return route.fulfill({ status: 201, json: { item } });
+  });
+  await page.route("**/api/v1/finance/transactions/coffee", route => {
+    deletes++;
+    if (deletes === 1) return route.fulfill({ status: 409, json: { detail: "Please retry" } });
+    records.length = 0;
+    return route.fulfill({ json: { status: "deleted" } });
+  });
+
+  await page.goto("/finance?new=1");
+  const create = page.getByRole("dialog", { name: "Add transaction" });
+  await create.getByLabel("Amount (INR)").fill("5.50");
+  await create.getByLabel("Description").fill("Coffee");
+  const save = create.getByRole("button", { name: "Save transaction" });
+  await save.click();
+  await expect(create.getByRole("alert")).toHaveText("Check your values");
+  await expect(create.getByLabel("Amount (INR)")).toHaveValue("5.50");
+  await create.locator("form").evaluate(form => { form.requestSubmit(); form.requestSubmit(); });
+  await expect(create).toHaveCount(0);
+  expect(saves).toBe(2);
+  await expect(page).toHaveURL(/\/finance$/);
+  const remove = page.getByRole("button", { name: "Delete transaction Coffee" });
+  await remove.click();
+  const confirm = page.getByRole("dialog", { name: "Delete transaction?" });
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(confirm.getByRole("alert")).toHaveText("Please retry");
+  await confirm.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(remove).toHaveCount(0);
+});
+
+test("budget and savings create dialogs only close after a successful save", async ({ page }) => {
+  for (const collection of ["budgets", "savings"]) {
+    let saves = 0;
+    await page.route("**/api/v1/finance/" + collection, route => {
+      if (route.request().method() === "GET") return route.fulfill({ json: { items: [] } });
+      saves++;
+      return saves === 1
+        ? route.fulfill({ status: 409, json: { detail: "Please try again" } })
+        : route.fulfill({ status: 201, json: { item: { id: collection } } });
+    });
+  }
+  await page.goto("/finance");
+  for (const [trigger, title, amount, submit] of [
+    ["New budget", "New budget", "Spending Limit (₹) *", "Create budget"],
+    ["Savings goal", "New savings goal", "Target (₹) *", "Save"],
+  ]) {
+    await page.getByRole("button", { name: trigger, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    const name = dialog.getByRole("textbox").first();
+    await name.fill("New limit");
+    await dialog.getByLabel(amount, { exact: true }).fill("150");
+    const action = dialog.getByRole("button", { name: submit, exact: true });
+    await action.click();
+    await expect(dialog.getByRole("alert")).toHaveText("Please try again");
+    await expect(name).toHaveValue("New limit");
+    await action.click();
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test("changing transaction currency uses the matching Finance summary and list", async ({ page }) => {
+  await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({ json: { items: [
+    { id: "inr", transaction_type: "income", currency: "INR", description: "Indian salary", amount: 4000, transaction_date: "2026-12-08" },
+    { id: "usd", transaction_type: "income", currency: "USD", description: "US invoice", amount: 150, transaction_date: "2026-12-08" },
+  ] } }));
+  let requestedCurrency = "";
+  await page.route("**/api/v1/finance/summary?*", route => {
+    requestedCurrency = new URL(route.request().url()).searchParams.get("currency") ?? "INR";
+    const income = requestedCurrency === "USD" ? 150 : 4000;
+    return route.fulfill({ json: { month: "2026-12", currency: requestedCurrency, income, expenses: 0, net: income, spending_by_category: [] } });
+  });
+  await page.goto("/finance");
+  await expect(page.getByText("Indian salary")).toBeVisible();
+  await page.getByLabel("Transaction currency").selectOption("USD");
+  await expect(page.getByText("US invoice")).toBeVisible();
+  await expect(page.getByText("Indian salary")).toHaveCount(0);
+  await expect(page.getByText("Income · USD")).toBeVisible();
+  await expect.poll(() => requestedCurrency).toBe("USD");
+});

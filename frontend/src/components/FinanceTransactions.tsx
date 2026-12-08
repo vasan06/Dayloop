@@ -1,45 +1,44 @@
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
-import { TablePagination, useTablePagination } from "../components/TablePagination";
-import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
-import TransactionForm from "../components/TransactionForm";
+import { TablePagination, useTablePagination } from "./TablePagination";
+
+
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeft, ArrowDownLeft, ArrowUpRight, Plus, Search, Trash2, Wallet } from "lucide-react";
+
+import { Plus, Search, Trash2 } from "lucide-react";
 import {
   Card,
   ConfirmModal,
   Empty,
   ErrorBox,
-  PageHead,
+  CardHead,
   Skeleton,
-} from "../components/ui";
+} from "./ui";
 import {
   useCategories,
   useDeleteTransaction,
   useTransactions,
 } from "../hooks/data";
-import { money, num, shortDate } from "../lib/format";
+import { money, shortDate } from "../lib/format";
 import type { Transaction } from "../lib/types";
 
 type TabType = "all" | "income" | "expense";
 
-export default function Transactions() {
-  const period = useHistoryMonth();
-  const txs = useTransactions(period.key);
+export default function FinanceTransactions({ month, currency, setCurrency, showNew }: {
+  month: string; currency: string; setCurrency: (value: string) => void; showNew: () => void;
+}) {
+  const txs = useTransactions(month);
   const cats = useCategories();
   const deleteTx = useDeleteTransaction();
 
   const [tab, setTab] = useWorkspaceState<TabType>("tab", "all");
   const [selectedCat, setSelectedCat] = useWorkspaceState<string>("selectedCat", "all");
   const [searchQuery, setSearchQuery] = useWorkspaceState("searchQuery", "");
-  const [isNewOpen, setIsNewOpen] = useWorkspaceState("isNewOpen", false);
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
 
   const categories = cats.data ?? [];
   const allTxs = txs.data ?? [];
 
-  const [currency, setCurrency] = useWorkspaceState("currency", "INR");
-  const currencies = [...new Set(["INR", ...allTxs.map((item) => item.currency)])].sort();
+  const currencies = [...new Set(["INR", currency, ...allTxs.map((item) => item.currency)])].sort();
 
   const catMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -48,19 +47,6 @@ export default function Transactions() {
     }
     return map;
   }, [categories]);
-
-  // Aggregate metrics
-  const totals = useMemo(() => {
-    let income = 0;
-    let expense = 0;
-    for (const t of allTxs) {
-      if (t.currency !== currency) continue;
-      const val = Math.round(num(t.amount) * 100);
-      if (t.transaction_type === "income") income += val;
-      else expense += val;
-    }
-    return { income: income / 100, expense: expense / 100, net: (income - expense) / 100 };
-  }, [allTxs, currency]);
 
   // Filtered list
   const filtered = useMemo(() => {
@@ -83,60 +69,23 @@ export default function Transactions() {
       .sort((a, b) => (b.transaction_date ?? "").localeCompare(a.transaction_date ?? ""));
   }, [allTxs, currency, tab, selectedCat, searchQuery, catMap]);
 
-  const pagination = useTablePagination(filtered, JSON.stringify([period.key, currency, tab, selectedCat, searchQuery]));
+  const pagination = useTablePagination(filtered, JSON.stringify([month, currency, tab, selectedCat, searchQuery]));
 
   return (
     <>
-
-      <PageHead title="Transactions" sub={`${allTxs.length} recent entries`}>
-        {currencies.length > 1 && <select className="btn" aria-label="Transaction currency" value={currency} onChange={(event) => setCurrency(event.target.value)}>
-          {currencies.map((code) => <option key={code}>{code}</option>)}
-        </select>}
-        <button className="btn pri" onClick={() => setIsNewOpen(true)}>
-          <Plus className="ic" />
-          Add transaction
-        </button>
-      </PageHead>
-
-      {/* Financial Overview Cards */}
-      <div className="g" style={{ marginBottom: 16 }}>
-        <Card tone="mint" className="s4">
-          <div className="row sb">
-            <div className="mono">Total Income</div>
-            <ArrowDownLeft className="ic" style={{ color: "var(--green)" }} />
-          </div>
-          <div className="big" style={{ marginTop: 4 }}>{money(totals.income, currency)}</div>
-        </Card>
-        <Card tone="blush" className="s4">
-          <div className="row sb">
-            <div className="mono">Total Expenses</div>
-            <ArrowUpRight className="ic" style={{ color: "var(--rose)" }} />
-          </div>
-          <div className="big" style={{ marginTop: 4 }}>{money(totals.expense, currency)}</div>
-        </Card>
-        <Card tone="sky" className="s4">
-          <div className="row sb">
-            <div className="mono">Net Balance</div>
-            <Wallet className="ic" style={{ color: "var(--acc)" }} />
-          </div>
-          <div
-            className="big"
-            style={{ marginTop: 4, color: totals.net >= 0 ? "inherit" : "var(--rose)" }}
-          >
-            {money(totals.net, currency)}
-          </div>
-        </Card>
-      </div>
-
-      {/* Main Transactions List */}
-      <Card><MonthNavigation month={period} context="transactions" /></Card>
-      <Card>
-        <div className="row wrap" style={{ marginBottom: 14, gap: 10 }}>
+      <Card className="s12 finance-section" id="transactions" aria-label="Transactions">
+        <CardHead title="Transactions" right={currencies.length > 1 &&
+          <select className="btn" aria-label="Transaction currency" value={currency} onChange={(event) => setCurrency(event.target.value)}>
+            {currencies.map((code) => <option key={code}>{code}</option>)}
+          </select>} />
+        <div className="row wrap finance-transaction-filters" style={{ marginBottom: 14, gap: 10 }}>
           {/* Filter tabs */}
           <div className="tabs" style={{ margin: 0 }}>
             {(["all", "income", "expense"] as TabType[]).map((t) => (
               <button
                 key={t}
+                type="button"
+                aria-pressed={tab === t}
                 className={tab === t ? "on" : ""}
                 onClick={() => setTab(t)}
               >
@@ -160,10 +109,8 @@ export default function Transactions() {
             ))}
           </select>
 
-          <div style={{ flex: 1 }} />
-
           {/* Search filter input */}
-          <label className="search" style={{ minWidth: 220 }}>
+          <label className="search">
             <Search className="ic" />
             <input
               placeholder="Search description, category, amount…"
@@ -187,7 +134,7 @@ export default function Transactions() {
                 : "Record your first expense or income entry."
             }
             action={
-              <button className="btn pri sm" onClick={() => setIsNewOpen(true)}>
+              <button className="btn pri sm" onClick={showNew}>
                 <Plus className="ic" style={{ width: 14, height: 14 }} />
                 Add transaction
               </button>
@@ -236,7 +183,7 @@ export default function Transactions() {
                           className="iconbtn"
                           style={{ width: 30, height: 30 }}
                           aria-label={`Delete transaction ${t.description}`}
-                          onClick={() => setDeletingTx(t)}
+                          onClick={() => { deleteTx.reset(); setDeletingTx(t); }}
                         >
                           <Trash2 className="ic" style={{ width: 14, height: 14 }} />
                         </button>
@@ -250,7 +197,6 @@ export default function Transactions() {
         )}
       </Card>
 
-      {isNewOpen && <TransactionForm currency={currency} onClose={() => setIsNewOpen(false)} />}
 
       {/* Delete Confirmation Modal */}
       {deletingTx && (
@@ -258,10 +204,9 @@ export default function Transactions() {
           title="Delete transaction?"
           body={`Remove ${money(deletingTx.amount, deletingTx.currency)} (${deletingTx.description || "transaction"}) from your records?`}
           confirm="Delete"
-          onConfirm={() => {
-            deleteTx.mutate(deletingTx.id);
-            setDeletingTx(null);
-          }}
+          busy={deleteTx.isPending}
+          error={deleteTx.error}
+          onConfirm={() => deleteTx.mutate(deletingTx.id, { onSuccess: () => setDeletingTx(null) })}
           onClose={() => setDeletingTx(null)}
         />
       )}

@@ -153,10 +153,9 @@ export default function ProjectDetail() {
     );
   };
 
-  const handleArchiveProject = () => {
-    deleteProject.mutate(project.id, {
-      onSuccess: () => navigate("/projects"),
-    });
+  const handleArchiveProject = async () => {
+    await deleteProject.mutateAsync(project.id);
+    navigate("/projects");
   };
 
   const handleCreateTask = (v: Record<string, string>) => {
@@ -469,7 +468,7 @@ export default function ProjectDetail() {
         </div>
       </div>
 
-      {noteEditor && <Modal title="Project note" onClose={() => setNoteEditor(null)}><Editor key={noteEditor} id={noteEditor} embedded /></Modal>}
+      {noteEditor && <Modal title="Project note" onClose={() => setNoteEditor(null)}><Editor key={noteEditor} id={noteEditor} embedded onSaved={() => setNoteEditor(null)} /></Modal>}
       {/* Edit Project Modal */}
       {isEditing && (
         <FormModal
@@ -477,7 +476,8 @@ export default function ProjectDetail() {
           submit="Save changes"
           fields={projectFields}
           busy={updateProject.isPending}
-          onClose={() => setIsEditing(false)}
+          error={updateProject.error}
+          onClose={() => { updateProject.reset(); setIsEditing(false); }}
           initial={{
             name: project.name,
             description: project.description,
@@ -508,7 +508,8 @@ export default function ProjectDetail() {
           submit="Add task"
           fields={taskFields}
           busy={createTask.isPending}
-          onClose={() => setIsNewTaskOpen(false)}
+          error={createTask.error}
+          onClose={() => { createTask.reset(); setIsNewTaskOpen(false); }}
           initial={{ priority: "normal" }}
           onSubmit={handleCreateTask}
         />
@@ -519,10 +520,7 @@ export default function ProjectDetail() {
         <ConfirmModal
           title="Delete task?"
           body={`“${deletingTask.title}” will be removed.`}
-          onConfirm={() => {
-            deleteTask.mutate(deletingTask.id);
-            setDeletingTask(null);
-          }}
+          onConfirm={() => deleteTask.mutateAsync(deletingTask.id)}
           onClose={() => setDeletingTask(null)}
         />
       )}

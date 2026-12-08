@@ -141,10 +141,9 @@ export default function TaskDetail() {
     );
   };
 
-  const handleDelete = () => {
-    remove.mutate(task.id, {
-      onSuccess: () => navigate("/tasks"),
-    });
+  const handleDelete = async () => {
+    await remove.mutateAsync(task.id);
+    navigate("/tasks");
   };
 
   return (
@@ -325,7 +324,8 @@ export default function TaskDetail() {
           submit="Save changes"
           fields={fields}
           busy={update.isPending}
-          onClose={() => setIsEditing(false)}
+          error={update.error}
+          onClose={() => { update.reset(); setIsEditing(false); }}
           initial={{
             title: task.title,
             project_id: task.project_id ?? "",

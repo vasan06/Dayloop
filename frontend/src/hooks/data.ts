@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { apiRequest } from "../lib/api";
 import { isoDate } from "../lib/format";
+import { habitToday } from "../lib/habitStatus";
 import { toast } from "../lib/toast";
 import type {
   Budget, CalendarEvent, Category, FinanceSummary, Goal, Habit, HabitEntry, HabitInsights, Insights, NoteBlock, NotePage,
@@ -49,7 +50,14 @@ export const useUpdateTrackerEntry = () => useAction(
     apiRequest(`/trackers/${trackerId}/entries/${entryId}`, { method: "PUT", ...json(entry) }),
   [["tracker-entries"]], "Entry updated",
 );
-export const useSummary = (month?: string) => useQuery({ queryKey: month ? [...keys.summary, month] : keys.summary, queryFn: () => apiRequest<FinanceSummary>("/finance/summary" + (month ? "?month=" + month : "")) });
+export const useSummary = (month?: string, currency = "INR") => {
+  const params = new URLSearchParams();
+  if (month) params.set("month", month);
+  if (currency !== "INR") params.set("currency", currency);
+  const query = params.toString();
+  return useQuery({ queryKey: query ? [...keys.summary, query] : keys.summary,
+    queryFn: () => apiRequest<FinanceSummary>("/finance/summary" + (query ? "?" + query : "")) });
+};
 export const useEvents = () => useQuery({ queryKey: keys.events, queryFn: items<CalendarEvent>("/calendar/events") });
 export const useNotifications = (unreadOnly = false) => useQuery({ queryKey: [...keys.notifications, unreadOnly], queryFn: items<Notification>(`/notifications${unreadOnly ? "?unread_only=true" : ""}`) });
 export const useMarkNotificationRead = () => useAction((id: string) => apiRequest(`/notifications/${id}/read`, { method: "PATCH" }), [keys.notifications]);
@@ -144,14 +152,38 @@ export const useUpdateHabit = () =>
   }, habitQueries, "Habit updated");
 export const useDeleteHabit = () =>
   useAction((id: string) => apiRequest(`/habits/${id}`, { method: "DELETE" }), habitQueries, "Habit archived");
-export const useCheckHabit = () =>
-  useAction(
-    (v: { id: string; date?: string; status: "completed" | "skipped" | "missed"; value?: number | null; note?: string }) =>
-      apiRequest(`/habits/${v.id}/entries/${v.date ?? isoDate()}`, { method: "PUT", ...json({ status: v.status, value: v.value, note: v.note }) }),
-    habitQueries,
+function useRefreshHabitCheckIn() {
+  const client = useQueryClient();
+  return (id: string, date: string, status: HabitEntry["status"] | null) => {
+    client.setQueryData<Habit[]>(keys.habits, (habits) => habits?.map((habit) =>
+      habit.id === id && date === habitToday(habit)
+        ? { ...habit, today_status: status, completed_today: status === "completed" }
+        : habit,
+    ));
+  };
+}
+
+export function useCheckHabit() {
+  const refresh = useRefreshHabitCheckIn();
+  return useAction(
+    async (v: { id: string; date?: string; status: "completed" | "skipped" | "missed"; value?: number | null; note?: string }) => {
+      const date = v.date ?? isoDate();
+      const result = await apiRequest<{ item?: HabitEntry }>(`/habits/${v.id}/entries/${date}`, {
+        method: "PUT", ...json({ status: v.status, value: v.value, note: v.note }),
+      });
+      if (result?.item?.status) refresh(v.id, date, result.item.status);
+      return result;
+    }, habitQueries,
   );
-export const useClearHabitEntry = () =>
-  useAction((v: { id: string; date?: string }) => apiRequest(`/habits/${v.id}/entries/${v.date ?? isoDate()}`, { method: "DELETE" }), habitQueries, "Habit entry cleared");
+}
+export function useClearHabitEntry() {
+  const refresh = useRefreshHabitCheckIn();
+  return useAction(async (v: { id: string; date?: string }) => {
+    const date = v.date ?? isoDate();
+    await apiRequest(`/habits/${v.id}/entries/${date}`, { method: "DELETE" });
+    refresh(v.id, date, null);
+  }, habitQueries, "Habit entry cleared");
+}
 
 export const useCreateNote = () =>
   useAction((v: { title: string; project_id?: string }) => apiRequest<{ item: NotePage }>("/notes", { method: "POST", ...json(v) }), [keys.notes]);

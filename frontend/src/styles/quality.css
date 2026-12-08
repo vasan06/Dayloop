@@ -1406,7 +1406,7 @@ button:disabled { cursor: not-allowed; }
  .task-filter-bar .search input{min-width:0;width:100%}
  .task-list-card .list{display:grid;gap:8px}
  .task-list-card .task-list-row{display:grid;grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"check title title" ". meta actions";align-items:center;gap:8px 10px;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--card)}
- .task-list-row>:first-child{grid-area:check;align-self:start;margin-top:2px}
+
  .task-list-row .task-list-title{grid-area:title;min-width:0;display:block;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.45}
  .task-list-title b{display:block;font-size:14px;font-weight:650}
  .task-list-title .mute{display:block;margin:3px 0 0;font-size:11px}
@@ -1605,9 +1605,6 @@ button:disabled { cursor: not-allowed; }
 .habit-view-controls{display:flex;justify-content:flex-end;gap:6px;margin-bottom:12px}
 .habit-view-controls button{min-height:44px}
 .habit-view-controls button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:var(--acc-soft)}
-.habit-view-list{grid-template-columns:minmax(0,1fr)!important}
-.habit-view-list .habit-card{padding:12px 16px}
-.habit-view-list .habit-card>p.mute{margin-bottom:6px!important}
 
 .task-list-meta .task-priority{border:1px solid var(--line);font-weight:600}
 .task-list-meta .task-priority-high,.task-list-meta .task-priority-urgent{color:var(--rose);background:color-mix(in srgb,var(--rose) 12%,var(--card));border-color:color-mix(in srgb,var(--rose) 45%,var(--line))}
@@ -1652,18 +1649,7 @@ button:disabled { cursor: not-allowed; }
 /* Build 18: responsive habit modes and stable interaction surfaces. */
 .app { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
 .app input,.app textarea,.app [contenteditable="true"],.app [contenteditable="true"] * { -webkit-user-select:text; user-select:text; -webkit-touch-callout:default; }
-.habit-view-grid { display:grid!important; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))!important; gap:16px; }
-.habit-view-list { display:grid!important; grid-template-columns:minmax(0,1fr)!important; gap:12px; }
-.habit-view-list .habit-card { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px 20px; align-items:center; }
-.habit-view-list .habit-card .habit-history-panel { grid-column:1/-1; }
-.habit-view-compact { display:grid!important; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))!important; gap:8px; }
-.habit-view-compact .habit-card { padding:12px; }
-.habit-view-compact .habit-card>p.mute { display:none; }
-.habit-view-compact .habit-card .row.wrap { gap:4px; }
-.habit-view-compact .habit-card .btn { padding-inline:7px; }
-.habit-view-compact .habit-card .habit-history-toggle { margin-top:4px; }
 .plot-detail-below { position:static; width:100%; margin-top:8px; max-width:100%; overflow-wrap:anywhere; }
-@media(max-width:640px){.habit-view-list .habit-card{grid-template-columns:minmax(0,1fr)}.habit-view-compact{grid-template-columns:repeat(2,minmax(0,1fr))!important}.habit-view-compact .habit-card .row.sb{flex-wrap:wrap}.habit-view-compact .habit-card h3{overflow-wrap:anywhere}.habit-view-compact .habit-card .btn{font-size:11px;min-height:36px}}
 
 .streak-day-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 .streak-day-grid .streak-day{aspect-ratio:1;min-height:24px;max-height:38px;padding:0;border-radius:5px;box-shadow:none}
@@ -1717,117 +1703,47 @@ button:disabled { cursor: not-allowed; }
 .profile-menu-heading .profile-theme-toggle{margin-left:auto;flex:none;align-self:center;width:36px;height:36px}
 @media(max-width:400px){.streak-day-grid{gap:5px}.streak-month{padding:8px}.streak-stat-row strong{font-size:21px}}
 
-/* Collection modes use different information density and geometry. */
-.collection-views{display:flex;justify-content:flex-end;gap:3px;flex-wrap:wrap;margin:8px 0 16px}
-.collection-views button{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;min-height:38px;cursor:pointer;font:inherit;font-size:12px}
-.collection-views button[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);font-weight:650;color:var(--ink)}
+/* Task and habit feed styling. */
 .task-collection{display:grid;gap:12px;min-width:0}
 .task-collection .task-list-row{margin:0;border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;align-items:center}
-.task-collection.collection-list .task-list-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:12px}
-.task-collection.collection-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
-.task-collection.collection-grid .task-list-row{display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px;min-height:132px;align-content:start}
-.task-collection.collection-grid .task-list-meta,.task-collection.collection-grid .task-list-actions{grid-column:1/-1}
-.task-collection.collection-matrix{grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr));gap:8px}
-.task-collection.collection-matrix .task-list-row{display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;padding:10px;align-content:start;min-height:108px}
-.task-collection.collection-matrix .task-list-title b{font-size:13px;overflow-wrap:anywhere}
-.task-collection.collection-matrix .task-list-title .sm{display:none}
-.task-collection.collection-matrix .task-list-meta,.task-collection.collection-matrix .task-list-actions{grid-column:1/-1;flex-wrap:wrap}
-.task-collection.collection-matrix .task-list-meta .pill{font-size:10px}
-.habit-grid.habit-view-matrix{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))!important;gap:10px}
-.habit-view-matrix .habit-card{padding:12px;display:flex;flex-direction:column;gap:6px;min-width:0}
-.habit-view-matrix .habit-card>p.mute,.habit-view-matrix .habit-detail-progress .row{display:none}
-.habit-view-matrix .habit-card .row.sb{flex-wrap:wrap;gap:5px}
-.habit-view-matrix .habit-card .row.wrap{gap:4px}
-.habit-view-matrix .habit-card .row.wrap>.btn{font-size:11px;padding:5px 7px}
-.habit-view-matrix .habit-card:has(.habit-history-panel){grid-column:1/-1}
-.habit-view-list .habit-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px 20px}
-.habit-view-list .habit-card>p.mute{grid-column:1}
-.habit-view-list .habit-detail-progress{grid-column:2;grid-row:1/3}
-.habit-view-list .habit-card>span:first-child{position:absolute}
-.habit-view-list .habit-history-panel{grid-column:1/-1}
 .priority-surface{border-inline-start:4px solid var(--line)!important}
 .priority-surface.priority-urgent,.priority-surface.deadline-overdue{border-inline-start-color:#c73545!important;background:color-mix(in srgb,#d64747 13%,var(--card))!important}
 .priority-surface.priority-high:not(.deadline-overdue){border-inline-start-color:#c88616!important;background:color-mix(in srgb,#db9b30 12%,var(--card))!important}
 .priority-surface.priority-low{border-inline-start-color:var(--green)!important}
 .priority-surface.priority-done,.priority-surface.done{background:var(--card)!important;border-inline-start-color:var(--green)!important}
-@media(max-width:600px){.task-collection.collection-list .task-list-row{grid-template-columns:24px minmax(0,1fr) auto;gap:8px}.task-collection.collection-list .task-list-meta{grid-column:2;grid-row:2}.task-collection.collection-list .task-list-actions{grid-column:3;grid-row:1/3}.habit-view-list .habit-card{grid-template-columns:minmax(0,1fr) auto;gap:8px}.habit-view-list .habit-detail-progress{grid-column:1/-1;grid-row:auto}.habit-view-list .habit-card .row.wrap{grid-column:1/-1}.habit-view-list .habit-history-toggle{grid-column:1/-1}.task-collection.collection-grid{grid-template-columns:1fr}}
 
 .streak-weekday{text-align:center;font-size:10px;color:var(--mute);line-height:1.4;padding:2px 0}
 
-/* Build-19: explicit responsive collection tracks, independent of content height. */
-.task-collection.collection-list,.habit-grid.habit-view-list{grid-template-columns:minmax(0,1fr)!important}
-.task-collection.collection-grid,.habit-grid.habit-view-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-.task-collection.collection-matrix,.habit-grid.habit-view-matrix{grid-template-columns:repeat(3,minmax(0,1fr))!important}
-.habit-grid.habit-view-list .habit-card,.habit-grid.habit-view-matrix .habit-card{min-height:0}
-.habit-grid.habit-view-grid .habit-card{min-height:220px}
-.task-collection.collection-grid .task-list-row,.task-collection.collection-matrix .task-list-row{grid-template-areas:"check title" "meta meta" "actions actions"}
-.task-collection.collection-grid .task-list-row>:first-child,.task-collection.collection-matrix .task-list-row>:first-child{grid-area:check}
-.task-collection.collection-grid .task-list-title,.task-collection.collection-matrix .task-list-title{grid-area:title;min-width:0;overflow-wrap:anywhere}
-.task-collection.collection-grid .task-list-meta,.task-collection.collection-matrix .task-list-meta{grid-area:meta;min-width:0;flex-wrap:wrap}
-.task-collection.collection-grid .task-list-actions,.task-collection.collection-matrix .task-list-actions{grid-area:actions}
-.habit-view-matrix .habit-card h3{overflow-wrap:anywhere}
-.habit-view-matrix .habit-card .row{min-width:0;flex-wrap:wrap}
-@media(min-width:1100px){
-  .task-collection.collection-matrix,.habit-grid.habit-view-matrix{grid-template-columns:repeat(4,minmax(0,1fr))!important}
-}
-@media(max-width:760px){
-  .task-collection.collection-grid,.habit-grid.habit-view-grid{grid-template-columns:minmax(0,1fr)!important}
-  .task-collection.collection-matrix,.habit-grid.habit-view-matrix{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-  .habit-grid.habit-view-grid .habit-card{min-height:0}
-}
-
 /* Build 20: clear hierarchy; status is not a whole-card paint. */
-.task-collection .priority-surface,.habit-grid .priority-surface{background:var(--card)!important;border:1px solid var(--line)!important;box-shadow:none!important}
+.task-collection .priority-surface,.habit-feed .priority-surface{background:var(--card)!important;border:1px solid var(--line)!important;box-shadow:none!important}
 .priority-mark{display:inline-flex;align-items:center;gap:4px;min-width:0;font-size:11px;font-weight:700;line-height:1.4;color:var(--mute);white-space:nowrap}
 .priority-mark svg{flex:none}.priority-mark-urgent,.priority-mark-overdue{color:var(--rose)}
 .priority-mark-high{color:var(--amber)}.priority-mark-low{color:var(--green)}
 .task-list-meta .task-due{display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:0;white-space:normal}
 .task-list-meta .task-due.is-overdue{color:var(--rose);font-weight:650}
 .task-collection-head{grid-column:1/-1;display:grid;grid-template-columns:24px minmax(0,1fr) minmax(130px,190px) 72px;gap:12px;padding:8px 12px;color:var(--mute);font-size:11px;font-weight:650}
-.task-collection.collection-list{gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.task-collection.collection-list .task-list-row{grid-template-columns:24px minmax(0,1fr) minmax(130px,190px) 72px;grid-template-areas:"check title meta actions";border:0!important;border-top:1px solid var(--line)!important;border-radius:0;min-height:62px;gap:12px}
-.task-collection .task-list-row>:first-child{grid-area:check}.task-list-title{grid-area:title;min-width:0;overflow-wrap:anywhere}.task-list-meta{grid-area:meta;display:flex;align-items:center;gap:7px;flex-wrap:wrap}.task-list-actions{grid-area:actions;display:flex;justify-content:flex-end;gap:2px}
-.task-collection.collection-grid .task-list-row{grid-template-columns:28px minmax(0,1fr);grid-template-areas:"check title" "meta meta" "actions actions";min-height:152px;padding:16px;gap:12px}
-.task-collection.collection-grid .task-list-actions{border-top:1px solid var(--line);padding-top:8px;align-self:end}
-.task-collection.collection-matrix .task-list-row{grid-template-columns:minmax(0,1fr) 22px;grid-template-areas:"title check" "meta meta" "actions actions";padding:10px;gap:7px}
-.task-collection.collection-matrix .task-list-title{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
-.matrix-task-icon,.matrix-habit-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;color:var(--acc);background:var(--acc-soft)}
-.habit-grid .habit-card{position:relative;min-width:0;min-height:0;padding:14px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);align-content:start}
-.habit-grid .habit-card>span[id]{position:absolute}
-.habit-grid .habit-card>p.mute{margin:0!important;min-width:0;overflow-wrap:anywhere}
-.habit-grid .habit-identity{min-width:0;gap:6px;align-items:center}
-.habit-grid .habit-identity h3{overflow-wrap:anywhere;margin:0;font-size:15px}
-.habit-grid .habit-name{min-width:0;flex:1}
-.habit-grid .habit-status-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;min-height:20px}
-.habit-grid .habit-outcome{display:inline-flex;align-items:center;gap:4px;margin:0;min-width:0;font-size:11px;color:var(--mute)}
-.habit-grid .habit-outcome svg{flex:none}.habit-grid .habit-card[data-habit-status="completed"] .habit-outcome{color:var(--green)}
-.habit-grid .habit-reminder-mark{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--amber);white-space:nowrap}
-.habit-grid .habit-detail-progress{min-width:0;grid-column:auto;grid-row:auto}
-.habit-grid .habit-detail-progress .row{margin:6px 0 0!important}
-.habit-grid .habit-actions{display:flex;flex-wrap:wrap;gap:5px;grid-column:auto}
-.habit-grid .habit-actions button{white-space:nowrap}
-.habit-grid .habit-history-toggle{grid-column:auto;margin:0;text-align:left}
-.habit-grid .habit-card[data-habit-status="completed"],.habit-grid .habit-card[data-habit-status="failed"],.habit-grid .habit-card[data-habit-status="missed"]{background:var(--card)!important;border-color:var(--line)!important}
-.habit-grid.habit-view-list{gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.habit-grid.habit-view-list .habit-card{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);grid-template-areas:"identity status" "description progress" "actions history";gap:7px 18px;border:0!important;border-bottom:1px solid var(--line)!important;border-radius:0}
-.habit-grid.habit-view-list .habit-card:last-child{border-bottom:0!important}
-.habit-view-list .habit-identity{grid-area:identity}.habit-view-list .habit-card>p.mute{grid-area:description}.habit-view-list .habit-status-line{grid-area:status}.habit-view-list .habit-detail-progress{grid-area:progress}.habit-view-list .habit-actions{grid-area:actions}.habit-view-list .habit-history-toggle{grid-area:history}.habit-view-list .habit-history-panel{grid-column:1/-1}
-.habit-grid.habit-view-grid .habit-card{padding:17px;min-height:225px}
-.habit-grid.habit-view-grid .habit-actions{border-top:1px solid var(--line);padding-top:10px}
-.habit-grid.habit-view-matrix .habit-card{padding:10px;gap:7px;min-height:0}
-.habit-view-matrix .habit-name{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.habit-view-matrix .habit-status-line{min-height:32px;align-content:start}
-.habit-view-matrix .habit-outcome{font-size:10px}.habit-view-matrix .habit-actions button{font-size:10px;padding:5px 6px}
-.habit-view-matrix .habit-history-panel{grid-column:1/-1}
+.task-list-title{grid-area:title;min-width:0;overflow-wrap:anywhere}.task-list-meta{grid-area:meta;display:flex;align-items:center;gap:7px;flex-wrap:wrap}.task-list-actions{grid-area:actions;display:flex;justify-content:flex-end;gap:2px}
+.habit-feed .habit-card{position:relative;min-width:0;min-height:0;padding:14px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);align-content:start}
+.habit-feed .habit-card>span[id]{position:absolute}
+.habit-feed .habit-card>p.mute{margin:0!important;min-width:0;overflow-wrap:anywhere}
+.habit-feed .habit-identity{min-width:0;gap:6px;align-items:center}
+.habit-feed .habit-identity h3{overflow-wrap:anywhere;margin:0;font-size:15px}
+.habit-feed .habit-name{min-width:0;flex:1}
+.habit-feed .habit-status-line{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;min-height:20px}
+.habit-feed .habit-outcome{display:inline-flex;align-items:center;gap:4px;margin:0;min-width:0;font-size:11px;color:var(--mute)}
+.habit-feed .habit-outcome svg{flex:none}.habit-feed .habit-card[data-habit-status="completed"] .habit-outcome{color:var(--green)}
+.habit-feed .habit-reminder-mark{display:inline-flex;align-items:center;gap:4px;font-size:10px;color:var(--amber);white-space:nowrap}
+.habit-feed .habit-detail-progress{min-width:0;grid-column:auto;grid-row:auto}
+.habit-feed .habit-detail-progress .row{margin:6px 0 0!important}
+.habit-feed .habit-actions{display:flex;flex-wrap:wrap;gap:5px;grid-column:auto}
+.habit-feed .habit-actions button{white-space:nowrap}
+.habit-feed .habit-history-toggle{grid-column:auto;margin:0;text-align:left}
+.habit-feed .habit-card[data-habit-status="completed"],.habit-feed .habit-card[data-habit-status="failed"],.habit-feed .habit-card[data-habit-status="missed"]{background:var(--card)!important;border-color:var(--line)!important}
 .cal-agenda-item.priority-critical,.cal-agenda-item.priority-high,.cal-timeline-event.priority-critical,.cal-timeline-event.priority-high,.notification-row.priority-critical,.notification-row.priority-high{background:var(--card)!important;border-color:var(--line)!important}
 .cal-agenda-item.priority-critical .cal-agenda-rail,.cal-timeline-event.priority-critical,.cal-event-preview.priority-critical,.cal-week-events .priority-critical{border-inline-start:3px solid var(--rose)!important}
 .cal-agenda-item.priority-high .cal-agenda-rail,.cal-timeline-event.priority-high,.cal-event-preview.priority-high,.cal-week-events .priority-high{border-inline-start:3px solid var(--amber)!important}
 @media(max-width:760px){
   .task-collection-head{display:none}
-  .task-collection.collection-list .task-list-row{grid-template-columns:24px minmax(0,1fr) 68px;grid-template-areas:"check title actions" ". meta actions";gap:5px 8px;padding:10px}
-  .habit-grid.habit-view-list .habit-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"identity identity" "status status" "description description" "progress progress" "actions history";gap:6px}
-  .habit-view-list .habit-history-toggle{justify-self:end;text-align:right;font-size:11px}
-  .habit-grid.habit-view-grid .habit-card{min-height:0}
 }
 
 .identity-avatar{display:block;width:100%;height:100%;max-width:48px;max-height:48px;flex:none}
@@ -1853,12 +1769,9 @@ button:disabled { cursor: not-allowed; }
 .preview-phone-task>span{display:grid;flex:1;gap:3px;min-width:0;color:var(--ink)}.preview-phone-task b{font-size:11px}.preview-phone-task small{font-size:10px;color:var(--mute)}.preview-phone-task i{width:14px;height:14px;border:1px solid var(--line);border-radius:5px}
 .preview-phone-dock{display:flex;justify-content:space-around;padding:12px 5px;background:var(--card);border-top:1px solid var(--line);color:var(--mute)}.preview-phone-dock>span:first-child{color:var(--acc)}
 
-.task-collection .priority-surface.priority-urgent,.task-collection .priority-surface.priority-high,.task-collection .priority-surface.deadline-overdue,.task-collection .priority-surface.priority-low,.task-collection .priority-surface.done,.habit-grid .priority-surface.priority-high,.habit-grid .priority-surface.priority-done{background:var(--card)!important;border-inline-start-color:var(--line)!important}
-.task-collection.collection-list .priority-surface{border-inline-start-width:0!important}
-.habit-grid.habit-view-list .priority-surface{border-inline-start-width:0!important}
-.habit-view-list .habit-card:has(.habit-history-panel){grid-template-rows:auto auto auto auto}
-.habit-grid .habit-status-line{height:34px;min-height:34px;align-content:center}
-.habit-grid .habit-outcome>span{white-space:nowrap}
+.task-collection .priority-surface.priority-urgent,.task-collection .priority-surface.priority-high,.task-collection .priority-surface.deadline-overdue,.task-collection .priority-surface.priority-low,.task-collection .priority-surface.done,.habit-feed .priority-surface.priority-high,.habit-feed .priority-surface.priority-done{background:var(--card)!important;border-inline-start-color:var(--line)!important}
+.habit-feed .habit-status-line{height:34px;min-height:34px;align-content:center}
+.habit-feed .habit-outcome>span{white-space:nowrap}
 
 /* Keep the selected palette's accent on a consistent dark reading surface. */
 :root[data-theme="dark"], :root[data-preset][data-theme="dark"] {
@@ -1887,7 +1800,6 @@ button:disabled { cursor: not-allowed; }
 }
 .profile-menu-heading { grid-template-columns: 44px minmax(0, 1fr) auto !important; }
 .profile-menu-heading .profile-theme-toggle { justify-self: end; }
-.habit-view-grid .habit-name { display: flex; align-items: center; gap: 8px; }
 .habit-name .matrix-habit-icon { flex: none; }
 .task-list-meta .priority-mark {
   display: inline-flex;
