@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { useAndroidUpdate } from "./AndroidUpdate";
 import { ArrowUpRight, ChevronDown, GitCommitHorizontal, History, Sparkles, Download } from "lucide-react";
 import { Modal } from "./ui";
+import PendingUpdateNotes from "./PendingUpdateNotes";
 import release from "../../../release.json";
 import "../styles/release-info.css";
 
@@ -27,10 +28,10 @@ export default function ReleaseInfo({ about = false, compact = false, iconOnly =
           <div className="release-version-line"><strong>v{release.version}</strong><Sparkles size={24} aria-hidden="true"/></div>
           <div className="release-meta"><span>Build {release.build}</span><span>{release.releases.find(item=>item.version===release.version)?.status ?? "Current build"}</span></div>
         </section>
-    {updateAvailable && updater?.release && <section className="release-entry" aria-label="DayLoop update">
+    {updateAvailable && updater?.release && <section className="release-entry pending-update" aria-label="DayLoop update">
       <div className="logo-update-heading"><strong>Update available</strong></div>
       <div className="logo-update-versions"><span>Installed <b>v{updater.currentVersion}</b></span><span>New <b>v{updater.release.version_name}</b></span></div>
-      <ul className="release-changes">{(updater.release.notes || "A new version is available.").split(String.fromCharCode(10)).map(line => line.trim().replace(/^[-*]\s+/, "")).filter(Boolean).map((line, index) => <li key={index}><span aria-hidden="true"/>{line}</li>)}</ul>
+      <PendingUpdateNotes notes={updater.release.notes} />
       {updater.phase && <div role="status">{updater.phase}{updater.phase === "Downloading" && updater.progress !== null ? " - " + updater.progress + "%" : ""}</div>}
       {updater.phase === "Downloading" && <progress max={100} value={updater.progress ?? undefined} aria-label="Download progress"/>}
       {updater.error && <p role="alert">{updater.error}</p>}

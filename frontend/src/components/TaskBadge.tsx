@@ -18,6 +18,7 @@ export function taskAppearance(task: Task) {
 export function TaskBadge({appearance}: {appearance:keyof typeof taskIdentity}) {
   const {label,Badge} = taskIdentity[appearance] ?? taskIdentity.normal;
   return <span className="task-card-badge" data-task-appearance={appearance}>
+    {appearance==="urgent" && <i className="task-priority-dot" aria-hidden="true"/>}
     <Badge size={13} aria-hidden="true"/>{label}
   </span>;
 }

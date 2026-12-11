@@ -74,6 +74,12 @@ for (const width of [360, 412]) for (const theme of ["light", "dark"]) {
     await expect(panel).toBeVisible();
     await expect(panel).toContainText("v1.1.3");
     await expect(panel).toContainText("v1.2.0");
+    const pending = panel.getByRole("region",{name:"DayLoop update"});
+    const notes = pending.getByRole("list",{name:"New features"});
+    const [outline, text] = await Promise.all([pending.boundingBox(), notes.getByRole("listitem").first().boundingBox()]);
+    expect(text!.x - outline!.x).toBeGreaterThanOrEqual(24);
+    expect(await notes.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expect(panel.locator(".release-timeline .pending-update-notes")).toHaveCount(0);
     await page.screenshot({path:`docs/screenshots/item-1-${width}-${theme}-popover.png`});
     await panel.getByRole("button",{name:"Close"}).click();
     await expect(panel).toHaveCount(0);
@@ -99,6 +105,7 @@ for (const width of [360, 412]) for (const theme of ["light", "dark"]) {
       await page.evaluate(() => { localStorage.removeItem("test-installed"); window.dispatchEvent(new Event("dayloop:check-update")); });
       const required = page.getByRole("dialog",{name:"DayLoop update required"});
       await expect(required).toBeVisible();
+      await expect(required.getByRole("list",{name:"New features"})).toBeVisible();
       await page.keyboard.press("Escape");
       await expect(required).toBeVisible();
     }

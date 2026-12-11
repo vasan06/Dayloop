@@ -1,5 +1,5 @@
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
-import { TablePagination, useTablePagination } from "./TablePagination";
+
 
 
 import { useMemo, useState } from "react";
@@ -75,7 +75,6 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
       .sort((a, b) => (b.transaction_date ?? "").localeCompare(a.transaction_date ?? ""));
   }, [allTxs, currency, tab, selectedCat, searchQuery, catMap]);
 
-  const pagination = useTablePagination(filtered, JSON.stringify([month, currency, tab, selectedCat, searchQuery]));
 
   return (
     <>
@@ -147,35 +146,35 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
             }
           />
         ) : (
-          <><div className="tw">
-            <table>
-              <thead>
-                <tr>
-                  <th style={{ width: 120 }}>Date</th>
-                  <th>Description</th>
-                  <th>Category</th>
-                  <th style={{ textAlign: "right", width: 140 }}>Amount</th>
-                  <th style={{ width: 50 }} />
+          <div className="finance-table">
+            <table role="table" aria-label="Monthly transactions">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col">Date</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Amount</th>
+                  <th scope="col">Actions</th>
                 </tr>
               </thead>
-              <tbody>
-                {pagination.rows.map((t) => {
+              <tbody role="rowgroup">
+                {filtered.map((t) => {
                   const isInc = t.transaction_type === "income";
                   const catName = catMap.get(t.category_id ?? "") ?? "Uncategorised";
                   return (
-                    <tr key={t.id}>
-                      <td className="mono sm" style={{ color: "var(--mute)" }}>
+                    <tr key={t.id} role="row">
+                      <td role="cell" className="finance-date mono sm" style={{ color: "var(--mute)" }}>
                         {shortDate(t.transaction_date + "T00:00:00")}
                       </td>
-                      <td>
+                      <td role="cell" className="finance-description">
                         <b style={{ fontWeight: 500 }}>{t.description || "Untitled entry"}</b>
                         {t.payment_method && <small>{t.payment_method === "cash" ? "Cash" : "UPI · " + (t.upi_account_name || "Account")}</small>}
                       </td>
-                      <td>
+                      <td role="cell" className="finance-category">
                         <span className={`pill ${isInc ? "ok" : ""}`}>{catName}</span>
                       </td>
                       <td
-                        className="num"
+                        role="cell" className="finance-amount num"
                         style={{
                           textAlign: "right",
                           fontWeight: 600,
@@ -185,13 +184,12 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
                         {isInc ? "+" : "−"}
                         {money(t.amount, t.currency || "INR")}
                       </td>
-                      <td style={{ textAlign: "right" }}>
+                      <td role="cell" className="finance-actions">
                         <button className="iconbtn" aria-label={"Edit payment method for "+t.description} onClick={()=>{
                           update.reset();setEditing(t);setMethod(t.payment_method ?? "");setAccount(t.upi_account_id ?? "");
                         }}><Edit2 size={14}/></button>
                         <button
                           className="iconbtn"
-                          style={{ width: 30, height: 30 }}
                           aria-label={`Delete transaction ${t.description}`}
                           onClick={() => { deleteTx.reset(); setDeletingTx(t); }}
                         >
@@ -203,19 +201,21 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
                 })}
               </tbody>
             </table>
-          </div><TablePagination {...pagination} /></>
+          </div>
         )}
       </Card>
 
 
       {editing && <Modal title="Edit payment method" onClose={()=>{if (!update.isPending) setEditing(null);}}>
-        <form onSubmit={e=>{e.preventDefault();update.mutate({id:editing.id,payment_method:method,
+        <form onSubmit={e=>{e.preventDefault();
+          if (update.isPending || (method === "upi" && !accounts.data?.some(item => item.id === account))) return;
+          update.mutate({id:editing.id,payment_method:method,
           upi_account_id:method==="upi" ? account : null,
           upi_account_name:method==="upi" ? accounts.data?.find(a=>a.id===account)?.name ?? null : null
         },{onSuccess:()=>setEditing(null)});}}>
           <PaymentFields method={method} account={account} onMethod={setMethod} onAccount={setAccount}/>
           {update.error && <p role="alert">{update.error.message}</p>}
-          <button className="btn pri" disabled={update.isPending}>Save payment method</button>
+          <button className="btn pri" disabled={update.isPending || (method === "upi" && !accounts.data?.some(item => item.id === account))}>Save payment method</button>
         </form>
       </Modal>}
       {/* Delete Confirmation Modal */}

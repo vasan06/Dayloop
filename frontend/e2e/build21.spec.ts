@@ -133,3 +133,21 @@ test("today's habits sort pending, unsuccessful, then completed; undo brings it 
   await card.getByRole("button",{name:"Undo completion"}).click();
   await expect.poll(order).toEqual(["a","b","c","d","e"]);
 });
+
+test("round profile avatar uses display name initials consistently on a small phone", async ({ page }) => {
+  await page.setViewportSize({width:320,height:720});
+  await page.route("**/api/v1/profile", route=>route.fulfill({json:{item:{
+    display_name:"Alex Morgan", username:"alexm", age:30, role:"working", tour_completed:true,
+  }}}));
+  await page.goto("/finance");
+  const trigger=page.getByRole("button",{name:"Open profile menu"});
+  const avatar=trigger.locator(".identity-avatar");
+  await expect(avatar).toHaveText("AM");
+  await expect(avatar.locator("circle")).toHaveAttribute("r","23");
+  const box=(await trigger.boundingBox())!;
+  expect(box.x+box.width).toBeLessThanOrEqual(320);
+  await trigger.click();
+  await expect(page.getByRole("group",{name:"Account menu"}).locator(".identity-avatar")).toHaveText("AM");
+  await page.goto("/profile");
+  await expect(page.locator(".profile-summary .identity-avatar")).toHaveText("AM");
+});

@@ -1,0 +1,12 @@
+.modal.finance-entry-modal { width: min(620px, 100%); max-height: min(88dvh, 760px); padding: clamp(16px, 4vw, 26px); }
+.modal.upi-create-modal { width: min(470px, 100%); }
+.finance-entry-form { display: grid; gap: 14px; }
+.finance-entry-form > p { margin: 0; }
+.finance-form-section { min-width: 0; display: grid; gap: 11px; border: 1px solid var(--line); border-radius: 16px; padding: clamp(12px, 3vw, 17px); }
+.finance-form-section h3 { margin: 0; font-size: .94rem; }
+.finance-form-section .field { min-width: 0; margin: 0; }
+.finance-form-section .payment-group { margin: 0; }
+.finance-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.finance-form-footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-block-start: 12px; }
+.finance-form-footer button { min-height: 44px; }
+@media(max-width: 390px) { .finance-form-grid { grid-template-columns: minmax(0,1fr); } }

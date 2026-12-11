@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../lib/api";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { LayoutTemplate, Palette, Play, Type, LayoutDashboard, CheckSquare, Repeat, Wallet, Bell, Search } from "lucide-react";
 import { Card, CardHead, PageHead } from "../components/ui";
+import UpiAccountSettings from "../components/UpiAccountSettings";
 import OfflineRecovery from "../components/OfflineRecovery";
 import { alertPermission, deadlinePreferences, setDeadlinePreferences, notificationSound, requestAlertPermission, setNotificationSound, showAlert, type NotificationSound } from "../lib/notifications";
 import { toast } from "../lib/toast";
@@ -34,6 +35,12 @@ const stored = <T extends string>(k:string,f:T):T=>{try{return(localStorage.getI
 
 export default function Settings(){
   const theme=useTheme();
+  const {hash}=useLocation();
+  useEffect(() => {
+    if (hash !== "#upi-accounts") return;
+    const frame = requestAnimationFrame(() => document.getElementById("upi-accounts")?.scrollIntoView({block:"start"}));
+    return () => cancelAnimationFrame(frame);
+  }, [hash]);
   const adminAccess=useQuery({queryKey:["admin-access"],queryFn:()=>apiRequest<{allowed:boolean}>("/admin/access"),retry:false,staleTime:0,refetchOnMount:"always"});
   const [preset,setPreset]=useState<Preset>(()=>{const saved=stored<string>("dayloop:appearance-preset","default");return PRESETS.some(item=>item.id===saved)?saved as Preset:"default";});
   const [density,setDensity]=useState<Density>(()=>stored("dayloop:density","comfortable"));
@@ -65,6 +72,7 @@ export default function Settings(){
     <PageHead title="Settings" sub="Shape the workspace around how you like to work" />
     <div className="settings-layout">
       <OfflineRecovery />
+      <UpiAccountSettings />
       <Card><CardHead title="About DayLoop" /><div className="settings-section"><ReleaseInfo about /></div></Card>
       {adminAccess.data?.allowed===true&&!adminAccess.isError&&<Card><CardHead title="Administration" /><p className="mute sm">Manage DayLoop using your verified owner account.</p><Link className="btn sm" to="/admin">Open admin workspace</Link></Card>}
       <Card className="settings-main">

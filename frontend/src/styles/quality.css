@@ -1747,8 +1747,10 @@ button:disabled { cursor: not-allowed; }
 }
 
 .identity-avatar{display:block;width:100%;height:100%;max-width:48px;max-height:48px;flex:none}
-.profile-trigger:has(.identity-avatar){padding:0!important;background:transparent!important;overflow:hidden}
-.mobile-profile-trigger .identity-avatar{width:28px;height:28px;margin:auto}
+.profile-trigger:has(.identity-avatar){padding:0!important;background:transparent!important;border-radius:50%;overflow:hidden}
+.mobile-profile-trigger:has(.identity-avatar){border-color:transparent;min-height:44px}
+.mobile-profile-trigger:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.mobile-profile-trigger .identity-avatar{width:32px;height:32px;margin:auto}
 .profile-menu-heading .profile-menu-avatar{width:42px;height:42px;padding:0;background:transparent!important}
 .profile-menu-copy{flex:1}.profile-menu-name-line{display:flex;align-items:center;gap:6px;min-width:0}
 .profile-menu-name-line>b{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}

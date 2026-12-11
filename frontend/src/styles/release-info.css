@@ -63,3 +63,10 @@
 .logo-update-popover [role="alert"]{font-size:12px;margin:0;overflow-wrap:anywhere}
 .logo-update-action{width:100%;min-height:44px;justify-content:center}
 .logo-update-popover button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* This panel renders remote release notes before installation. Local history keeps its own spacing. */
+.release-entry.pending-update { display: grid; min-width: 0; gap: 12px; padding: clamp(14px, 4vw, 20px); }
+.release-changes.pending-update-notes { min-width: 0; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.pending-update-notes li > div { min-width: 0; overflow-wrap: anywhere; }
+.pending-update [role="alert"] { margin: 0; overflow-wrap: anywhere; }
+.pending-update progress { width: 100%; accent-color: var(--acc); }

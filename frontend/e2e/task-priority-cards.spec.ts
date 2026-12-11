@@ -48,6 +48,7 @@ for (const theme of ["light", "dark", "system-dark"] as const) {
       await expect(card.getByRole("button", { name: /^Toggle / })).toHaveAttribute("aria-pressed", String(status === "completed"));
       expect(await card.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
       await expect(card).toHaveCSS("animation-name", "none");
+      expect(await card.evaluate(el => getComputedStyle(el, "::after").animationName)).toBe("none");
     }
     await expect(rows.last().locator(".task-list-title b")).toHaveCSS("text-decoration-line", "line-through");
     if (theme !== "system-dark") {
@@ -73,7 +74,17 @@ for (const theme of ["light", "dark", "system-dark"] as const) {
         }
       }
       await page.emulateMedia({ reducedMotion: "no-preference" });
-      await expect(rows.first()).toHaveCSS("animation-iteration-count", "2");
+      const ring = (index: number) => rows.nth(index).evaluate(el => {
+        const edge = getComputedStyle(el, "::after");
+        return [edge.animationName, edge.animationIterationCount, edge.pointerEvents];
+      });
+      expect(await ring(0)).toEqual(["task-border-sweep", "2", "none"]);
+      expect(await ring(1)).toEqual(["task-border-sweep", "1", "none"]);
+      expect((await ring(4))[0]).toBe("none");
+      await expect(rows.first().locator(".task-priority-dot")).toHaveCSS("animation-name", "task-label-blink");
+      await page.locator("html").evaluate(el => {el.dataset.motion = "reduce";});
+      expect((await ring(0))[0]).toBe("none");
+      await expect(rows.first().locator(".task-priority-dot")).toHaveCSS("animation-name", "none");
     }
   });
 }
