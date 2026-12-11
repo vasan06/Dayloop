@@ -170,7 +170,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
                   <th scope="col">Description</th>
                   <th scope="col" className="finance-category">Category</th>
                   <th scope="col" className="finance-amount">Amount</th>
-                  <th scope="col" className="finance-actions"><span>Actions</span></th>
+                  <th scope="col" className="finance-actions">Actions</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
@@ -181,16 +181,15 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
                   const date = shortDate(t.transaction_date + "T00:00:00");
                   return (
                     <tr key={t.id} role="row">
-                      <td role="cell" className="finance-date mono sm" style={{ color: "var(--mute)" }}>
-                        {date}
+                      <td role="cell" className="finance-date">
+                        <time dateTime={t.transaction_date}>{date}</time>
                       </td>
                       <td role="cell" className="finance-description">
                         <strong>{title}</strong>
-                        <small className="finance-mobile-meta">{date} · {catName}</small>
                         {t.payment_method && <small>{t.payment_method === "cash" ? "Cash" : "UPI · " + (t.upi_account_name || "Account")}</small>}
                       </td>
                       <td role="cell" className="finance-category">
-                        <span className={`pill ${isInc ? "ok" : ""}`}>{catName}</span>
+                        <span>{catName}</span>
                       </td>
                       <td
                         role="cell" className="finance-amount num"

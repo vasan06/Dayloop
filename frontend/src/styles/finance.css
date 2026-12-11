@@ -28,7 +28,10 @@
 .finance-table { min-width: 0; }
 .finance-table table { width: 100%; table-layout: fixed; }
 .finance-table :is(th,td) { overflow-wrap: anywhere; white-space: normal; }
-.finance-table th { border-bottom: 1px solid var(--line); }
+.finance-table :is(th,td) { border: 1px solid var(--line); }
+.finance-table th { background: color-mix(in srgb, var(--acc) 6%, var(--card)); color: var(--ink); }
+.finance-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--bg) 55%, var(--card)); }
+.finance-table .finance-date time { font-variant-numeric: tabular-nums; color: var(--mute); }
 .finance-table td { padding-block: .7rem; }
 .finance-table .finance-date { width: 16%; }
 .finance-table .finance-category { width: 18%; }
@@ -36,8 +39,6 @@
 .finance-table .finance-actions { width: 88px; text-align: right; }
 .finance-table .finance-description strong { font-weight: 650; display: block; }
 .finance-table .finance-description small { display: block; color: var(--mute); line-height: 1.4; margin-top: 4px; }
-.finance-table .finance-description .finance-mobile-meta { display: none; }
-.finance-table .finance-category .pill { display: inline-block; max-width: 100%; white-space: normal; }
 .finance-row-actions { position: relative; display: inline-flex; vertical-align: middle; }
 .finance-row-actions .finance-action-trigger { width: 44px; height: 44px; }
 .finance-actions-panel {
@@ -51,11 +52,14 @@
 }
 .finance-actions-panel button:is(:hover,:focus-visible) { background: var(--bg); }
 @media (max-width: 720px) {
-  .finance-table :is(th,td) { padding-inline: 5px; }
-  .finance-table :is(.finance-date,.finance-category) { display: none; }
-  .finance-table .finance-description .finance-mobile-meta { display: block; }
-  .finance-table .finance-amount { width: clamp(78px, 36%, 126px); }
-  .finance-table .finance-actions { width: 48px; padding-inline: 2px; }
-  .finance-table th.finance-actions span { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+  .finance-table :is(th,td) { box-sizing: border-box; padding-inline: 4px; font-size: 11px; }
+  .finance-table td { padding-block: 6px; }
+  .finance-table th { text-transform: none; letter-spacing: 0; font-family: inherit; font-weight: 650; }
+  .finance-table .finance-date { width: clamp(42px, 15%, 64px); }
+  .finance-table .finance-category { width: 22%; }
+  .finance-table .finance-amount { width: 26%; }
+  .finance-table .finance-actions { width: 46px; padding-inline: 0; text-align: center; }
+  .finance-table .finance-description small { font-size: 10px; }
+  .finance-table .finance-actions-panel { max-width: min(200px, calc(100vw - 60px)); }
   .finance-transaction-filters, .finance-transaction-filters select { min-width: 0; max-width: 100%; }
 }
