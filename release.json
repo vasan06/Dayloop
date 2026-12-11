@@ -1,7 +1,18 @@
 {
-  "version": "1.2.9",
-  "build": 25,
+  "version": "1.2.10",
+  "build": 26,
   "releases": [
+    {
+      "version": "1.2.10",
+      "status": "In development",
+      "changes": [
+        "Update screen: A shared responsive panel separates version information, release highlights, and download controls.",
+        "Finance: An aligned ledger and redesigned transaction and account forms for narrow and wide layouts.",
+        "Tasks: Priority borders keep looping while motion is enabled, and labels pair a distinct icon with readable text.",
+        "Google Drive: DayLoop now distinguishes missing server setup from sign-in and checks the configuration before starting consent.",
+        "Administration: The configured verified owner can recover a missing or stale server profile; other accounts remain blocked."
+      ]
+    },
     {
       "version": "1.2.9",
       "status": "In development",
@@ -170,5 +181,5 @@
       ]
     }
   ],
-  "androidVersionCode": 41
+  "androidVersionCode": 42
 }

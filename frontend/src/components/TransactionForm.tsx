@@ -1,6 +1,6 @@
 import { PaymentFields } from "./PaymentFields";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
-import { useRef, type FormEvent } from "react";
+import { useId, useRef, type FormEvent } from "react";
 import { useCategories, useCreateTransaction, useUpiAccounts } from "../hooks/data";
 import { isoDate } from "../lib/format";
 import { Modal } from "./ui";
@@ -14,6 +14,7 @@ export default function TransactionForm({ currency, onClose }: { currency: strin
   const type=draft.type;
   const set=(name:keyof typeof draft,value:string)=>setDraft(old=>({...old,[name]:value}));
   const inFlight = useRef(false);
+  const group = useId();
   const close=()=>{clear();onClose();};
   const cancel=()=>{if (!inFlight.current) close();};
   const categories = useCategories();
@@ -39,35 +40,39 @@ export default function TransactionForm({ currency, onClose }: { currency: strin
 
   return <Modal className="finance-entry-modal" title="Add transaction" onClose={cancel}>
     <form className="finance-entry-form" onSubmit={submit}>
-      <section className="finance-form-section" aria-label="Transaction details">
-      <h3>Transaction details</h3>
+      <fieldset className="finance-type-field">
+        <legend>Transaction type</legend>
+        <div className="finance-type-options">
+          {(["expense", "income"] as const).map(value => <label key={value}>
+            <input type="radio" name={group + "-type"} checked={type === value} onChange={() => set("type", value)} />
+            <span>{value === "expense" ? "Expense" : "Income"}</span>
+          </label>)}
+        </div>
+      </fieldset>
       <div className="finance-form-grid">
-        <label className="field">Type
-          <select value={type} onChange={(event) => set("type",event.target.value)}>
-            <option value="expense">Expense</option><option value="income">Income</option>
-          </select>
-        </label>
         <label className="field">Amount ({currency})
-          <input name="amount" value={draft.amount} onChange={e=>set("amount",e.target.value)} type="number" step="0.01" min="0.01" max="999999999999.99" required />
+          <input data-initial-focus name="amount" value={draft.amount} onChange={e=>set("amount",e.target.value)} type="number" step="0.01" min="0.01" max="999999999999.99" placeholder="0.00" required />
+        </label>
+        <label className="field">Date
+          <input name="date" value={draft.date} onChange={e=>set("date",e.target.value)} type="date" required />
         </label>
       </div>
-      <label className="field">Description<input name="description" value={draft.description} onChange={e=>set("description",e.target.value)} maxLength={240} /></label>
       <div className="finance-form-grid">
-        <label className="field">Category
-          <input name="category" value={draft.category} onChange={e=>set("category",e.target.value)} key={type} list="transaction-categories" maxLength={80} placeholder="Choose or type a name" />
-          <datalist id="transaction-categories">{choices.map((item) => <option key={item.id} value={item.name} />)}</datalist>
+        <label className="field">Description
+          <input name="description" value={draft.description} onChange={e=>set("description",e.target.value)} maxLength={240} placeholder="What was it for?" />
         </label>
-        <label className="field">Date<input name="date" value={draft.date} onChange={e=>set("date",e.target.value)} type="date" required /></label>
+        <label className="field">Category
+          <input name="category" value={draft.category} onChange={e=>set("category",e.target.value)} key={type} list={group + "-categories"} maxLength={80} placeholder="Choose or type" />
+          <datalist id={group + "-categories"}>{choices.map((item) => <option key={item.id} value={item.name} />)}</datalist>
+        </label>
       </div>
-      </section>
-      <section className="finance-form-section" aria-label="Payment">
-        <h3>Payment</h3>
+      <div className="finance-payment-section">
         <PaymentFields method={method} account={draft.account} onMethod={v=>set("payment",v)} onAccount={v=>set("account",v)}/>
-      </section>
+      </div>
       {create.error && <p role="alert" className="err">{create.error.message}</p>}
       <div className="finance-form-footer">
         <button type="button" className="btn ghost" onClick={cancel} disabled={create.isPending}>Cancel</button>
-        <button className="btn pri" disabled={create.isPending || !canPay}>Save transaction</button>
+        <button className="btn pri" disabled={create.isPending || !canPay}>{create.isPending ? "Saving…" : "Save transaction"}</button>
       </div>
     </form>
   </Modal>;

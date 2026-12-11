@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAddUpiAccount, useArchiveUpiAccount, useUpiAccounts } from "../hooks/data";
 import { Card, CardHead, Modal } from "./ui";
 import "../styles/payment-fields.css";
@@ -10,6 +10,8 @@ export default function UpiAccountSettings() {
   const archive = useArchiveUpiAccount();
   const [open,setOpen] = useState(false);
   const [nickname, setNickname] = useState("");
+  const saving = useRef(false);
+  const close = () => { if (!saving.current) { setOpen(false); setNickname(""); } };
   const busy = add.isPending || archive.isPending;
   const error = accounts.error || archive.error;
 
@@ -18,21 +20,22 @@ export default function UpiAccountSettings() {
       <CardHead title="UPI accounts" />
       <p className="mute sm">Use nicknames for the accounts you use to pay. No UPI ID or PIN is needed.</p>
       <button type="button" className="btn pri" disabled={busy} onClick={() => {add.reset(); setOpen(true);}}>Add account</button>
-      {open && <Modal className="finance-entry-modal upi-create-modal" title="Add UPI account" onClose={() => {if (!add.isPending) {setOpen(false);setNickname("");}}}>
+      {open && <Modal className="finance-entry-modal upi-create-modal" title="Add UPI account" onClose={close}>
       <form className="finance-entry-form" onSubmit={event => {
         event.preventDefault();
-        if (busy || !nickname.trim()) return;
+        if (busy || saving.current || !nickname.trim()) return;
+        saving.current = true;
         archive.reset();
-        add.mutate(nickname.trim(), {onSuccess: () => {setNickname("");setOpen(false);}});
+        add.mutate(nickname.trim(), {onSuccess: () => {setNickname("");setOpen(false);},onSettled:()=>{saving.current=false;}});
       }}>
-        <p className="mute">Choose a name you’ll recognise when recording a transaction.</p>
+        <p className="mute sm">Use a short name you can recognise when logging a payment. Don’t enter a UPI ID or PIN.</p>
         <label className="field">Account nickname
           <input data-initial-focus value={nickname} onChange={event => setNickname(event.target.value)} maxLength={80} required placeholder="e.g. Everyday spending" />
         </label>
         {add.error && <p role="alert" className="err">{add.error.message}</p>}
         <div className="finance-form-footer">
-          <button type="button" className="btn ghost" disabled={busy} onClick={() => {setOpen(false);setNickname("");}}>Cancel</button>
-          <button className="btn pri" disabled={busy || !nickname.trim()}>Save account</button>
+          <button type="button" className="btn ghost" disabled={busy} onClick={close}>Cancel</button>
+          <button className="btn pri" disabled={busy || !nickname.trim()}>{add.isPending ? "Saving…" : "Save account"}</button>
         </div>
       </form></Modal>}
       {accounts.isPending && <p role="status">Loading accounts…</p>}

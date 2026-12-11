@@ -155,3 +155,31 @@ def test_original_quality_returns_identical_image_and_rejects_changed_type(monke
     with pytest.raises(HTTPException) as error:
         drive.original_image(uuid4(), {"id": uuid4()})
     assert error.value.status_code == 415
+
+
+def test_drive_readiness_is_checked_before_consent(monkeypatch):
+    for suffix in ("CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI", "ENCRYPTION_KEY"):
+        monkeypatch.delenv("DAYLOOP_DRIVE_" + suffix, raising=False)
+    app = FastAPI()
+    app.include_router(drive.router)
+    app.dependency_overrides[get_current_user] = lambda: {"id": uuid4()}
+    client = TestClient(app)
+
+    assert client.get("/drive/library").json() == {"configured": False, "connected": False, "items": []}
+    assert client.post("/drive/consent").status_code == 503
+    assert len(drive.configuration_issues()) == 4
+
+    monkeypatch.setenv("DAYLOOP_DRIVE_CLIENT_ID", "placeholder-client")
+    monkeypatch.setenv("DAYLOOP_DRIVE_CLIENT_SECRET", "private-placeholder-secret")
+    monkeypatch.setenv("DAYLOOP_DRIVE_REDIRECT_URI", "https://dayloop.example.test/wrong-path")
+    monkeypatch.setenv("DAYLOOP_DRIVE_ENCRYPTION_KEY", "invalid-key")
+    issues = drive.configuration_issues()
+    assert {key for key, _ in issues} == {"DAYLOOP_DRIVE_REDIRECT_URI", "DAYLOOP_DRIVE_ENCRYPTION_KEY"}
+    assert "private-placeholder-secret" not in str(issues)
+    assert client.get("/drive/library").json()["configured"] is False
+
+    monkeypatch.setenv("DAYLOOP_DRIVE_REDIRECT_URI", "https://dayloop.example.test/api/v1/drive/callback")
+    monkeypatch.setenv("DAYLOOP_DRIVE_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setattr(drive, "fetch_one", lambda *_: None)
+    assert drive.configuration_issues() == []
+    assert client.get("/drive/library").json() == {"configured": True, "connected": False, "items": []}

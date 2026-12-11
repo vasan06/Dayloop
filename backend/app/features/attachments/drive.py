@@ -6,12 +6,12 @@ import io
 import json
 import os
 import secrets
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from uuid import UUID, uuid4
 from typing import Literal
 
 import requests
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import PlainTextResponse
 from PIL import Image, ImageOps
@@ -26,14 +26,57 @@ LIMIT = 25 * 1024 * 1024
 Kind = Literal["task", "note"]
 
 
-def config():
-    values = [
-        os.getenv("DAYLOOP_DRIVE_" + key)
-        for key in ("CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI", "ENCRYPTION_KEY")
+_ENV_KEYS = ("CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI", "ENCRYPTION_KEY")
+_NOT_CONFIGURED = "Google Drive connection is not configured on this deployment."
+
+
+def _configuration():
+    values = tuple(os.getenv("DAYLOOP_DRIVE_" + name, "").strip() for name in _ENV_KEYS)
+    issues = [
+        ("DAYLOOP_DRIVE_" + name, "missing")
+        for name, value in zip(_ENV_KEYS, values, strict=True) if not value
     ]
-    if not all(values):
-        raise HTTPException(503, "Google Drive connection is not configured on this deployment.")
+    _, _, redirect, key = values
+    if redirect:
+        try:
+            url = urlsplit(redirect)
+            port = url.port
+            development = os.getenv("DAYLOOP_ENV", "development").strip().lower() == "development"
+            local_http = development and url.scheme == "http" and url.hostname in {"localhost", "127.0.0.1", "::1"}
+            if (
+                (url.scheme != "https" and not local_http)
+                or not url.hostname or url.username is not None or url.password is not None
+                or url.query or url.fragment or url.path != "/api/v1/drive/callback"
+                or any(char.isspace() for char in redirect) or port == 0
+            ):
+                raise ValueError
+        except ValueError:
+            issues.append(("DAYLOOP_DRIVE_REDIRECT_URI", "invalid callback URL"))
+    if key:
+        try:
+            Fernet(key)
+        except (TypeError, ValueError):
+            issues.append(("DAYLOOP_DRIVE_ENCRYPTION_KEY", "invalid Fernet key"))
+    return values, issues
+
+
+def configuration_issues() -> list[tuple[str, str]]:
+    """Server-operator diagnostics: safe variable names and statuses, never values."""
+    return _configuration()[1]
+
+
+def config():
+    values, issues = _configuration()
+    if issues:
+        raise HTTPException(503, _NOT_CONFIGURED)
     return values
+
+
+def decrypt_refresh_token(key, encrypted):
+    try:
+        return Fernet(key).decrypt(encrypted).decode("utf-8")
+    except (InvalidToken, UnicodeError) as error:
+        raise HTTPException(409, "Reconnect Google Drive to restore access to your originals.") from error
 
 
 def google(method, url, **kwargs):
@@ -135,6 +178,7 @@ def callback(code: str, state: str):
 
 @router.post("/connect")
 def connect(payload: dict, user: dict = Depends(get_current_user)):
+    config()
     with get_connection() as db:
         row = db.execute(
             "DELETE FROM drive_consent WHERE user_id=%s AND confirmation=%s AND expires_at>now() RETURNING *",
@@ -173,18 +217,24 @@ def library(
     owner = user["id"]
     if (kind is None) != (target is None):
         raise HTTPException(422, "Specify both target and kind.")
+    try:
+        config()
+    except HTTPException as error:
+        if error.status_code != 503:
+            raise
+        return {"configured": False, "connected": False, "items": []}
     if kind:
         require_target(owner, kind, target)
     connection = fetch_one("SELECT drive_owner FROM drive_connections WHERE user_id=%s", (owner,))
     if not connection:
-        return {"connected": False, "items": []}
+        return {"configured": True, "connected": False, "items": []}
     rows = fetch_all(
         "SELECT m.id,m.name,m.file_id,m.preview,m.image_type,EXISTS(SELECT 1 FROM drive_links l WHERE l.media_id=m.id "
         "AND l.kind=%s AND l.target=%s) AS attached FROM drive_media m WHERE user_id=%s AND drive_owner=%s AND ready "
         "ORDER BY created_at DESC",
         (kind, target, owner, connection["drive_owner"]),
     )
-    return {"connected": True, "items": rows}
+    return {"configured": True, "connected": True, "items": rows}
 
 
 def image_type(content):
@@ -208,7 +258,7 @@ def original_image(media_id: UUID, user: dict = Depends(get_current_user)):
         raise HTTPException(404, "Image unavailable.")
     _, _, _, key = config()
     access = token(
-        grant_type="refresh_token", refresh_token=Fernet(key).decrypt(row["refresh_token"]).decode()
+        grant_type="refresh_token", refresh_token=decrypt_refresh_token(key, row["refresh_token"])
     )
     try:
         with requests.get(
@@ -266,7 +316,7 @@ def upload(
     if len(data) > LIMIT:
         raise HTTPException(413, "Maximum file size is 25 MiB.")
     access = token(
-        grant_type="refresh_token", refresh_token=Fernet(key).decrypt(row["refresh_token"]).decode()
+        grant_type="refresh_token", refresh_token=decrypt_refresh_token(key, row["refresh_token"])
     )
     name = (file.filename or "Untitled")[:255]
     headers = {"Authorization": "Bearer " + access["access_token"]}

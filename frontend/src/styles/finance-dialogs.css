@@ -1,12 +1,34 @@
-.modal.finance-entry-modal { width: min(620px, 100%); max-height: min(88dvh, 760px); padding: clamp(16px, 4vw, 26px); }
-.modal.upi-create-modal { width: min(470px, 100%); }
-.finance-entry-form { display: grid; gap: 14px; }
+.modal.finance-entry-modal { width: min(560px, 100%); max-height: min(90dvh, 730px); padding: clamp(16px, 4vw, 26px); }
+.modal.upi-create-modal { width: min(440px, 100%); }
+.finance-entry-form { display: grid; gap: 15px; min-width: 0; }
 .finance-entry-form > p { margin: 0; }
-.finance-form-section { min-width: 0; display: grid; gap: 11px; border: 1px solid var(--line); border-radius: 16px; padding: clamp(12px, 3vw, 17px); }
-.finance-form-section h3 { margin: 0; font-size: .94rem; }
-.finance-form-section .field { min-width: 0; margin: 0; }
-.finance-form-section .payment-group { margin: 0; }
-.finance-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-.finance-form-footer { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-block-start: 12px; }
+.finance-entry-form .field { min-width: 0; margin: 0; font-weight: 650; color: var(--ink); }
+.finance-entry-form .field input {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--card); padding: 9px 10px;
+  color: var(--ink); font-size: 16px;
+}
+.finance-entry-form .field input:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+.finance-entry-form .field input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.finance-form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.finance-type-field { min-width: 0; padding: 0; border: 0; margin: 0; }
+.finance-type-field legend { color: var(--ink); font-weight: 650; margin-bottom: 6px; padding: 0; }
+.finance-type-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px; background: var(--bg); border: 1px solid var(--line); padding: 3px; border-radius: 12px; }
+.finance-type-options label { cursor: pointer; position: relative; }
+.finance-type-options input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.finance-type-options span { display: grid; place-items: center; min-height: 44px; border-radius: 8px; color: var(--mute); }
+.finance-type-options input:checked + span { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-weight: 700; }
+.finance-type-options input:focus-visible + span { outline: 2px solid var(--acc); }
+.finance-payment-section { border-top: 1px solid var(--line); padding-top: 13px; }
+.finance-entry-form .payment-group { margin: 0; }
+.finance-entry-form .payment-group + .payment-group { margin-top: 13px; }
+.finance-edit-context { display: grid; gap: 3px; padding: 10px 12px; border-inline-start: 3px solid var(--acc); border-radius: 0 8px 8px 0; background: var(--bg); overflow-wrap: anywhere; }
+.finance-edit-context span { color: var(--mute); }
+.finance-form-footer { display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); padding-block-start: 12px; }
 .finance-form-footer button { min-height: 44px; }
-@media(max-width: 390px) { .finance-form-grid { grid-template-columns: minmax(0,1fr); } }
+@media(max-width: 370px) {
+  .finance-entry-form { gap: 12px; }
+  .finance-form-grid { gap: 8px; }
+  .finance-entry-form .field input { padding-inline: 7px; }
+  .finance-form-footer .btn.pri { flex: 1; }
+}

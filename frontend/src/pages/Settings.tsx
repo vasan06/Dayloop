@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { apiRequest } from "../lib/api";
+import { apiRequest, ApiRequestError } from "../lib/api";
+import { firebaseAuth } from "../lib/firebase";
 import { Link, useLocation } from "react-router-dom";
 import { LayoutTemplate, Palette, Play, Type, LayoutDashboard, CheckSquare, Repeat, Wallet, Bell, Search } from "lucide-react";
 import { Card, CardHead, PageHead } from "../components/ui";
@@ -41,7 +42,36 @@ export default function Settings(){
     const frame = requestAnimationFrame(() => document.getElementById("upi-accounts")?.scrollIntoView({block:"start"}));
     return () => cancelAnimationFrame(frame);
   }, [hash]);
-  const adminAccess=useQuery({queryKey:["admin-access"],queryFn:()=>apiRequest<{allowed:boolean}>("/admin/access"),retry:false,staleTime:0,refetchOnMount:"always"});
+  const adminAccess=useQuery({
+    queryKey:["admin-access"],
+    queryFn: async()=> {
+      await firebaseAuth?.authStateReady();
+      return apiRequest<{allowed:boolean}>("/admin/access");
+    },
+    retry:false,staleTime:0,refetchOnMount:"always",
+  });
+  const [checkingAdmin,setCheckingAdmin]=useState(false);
+  const [adminRefreshNote,setAdminRefreshNote]=useState("");
+  const adminError=adminAccess.error instanceof ApiRequestError ? adminAccess.error : null;
+  const adminSetupRequired=adminError?.status===503 && adminError.details==="The administrator identity is not configured.";
+  const adminVerificationRequired=adminError?.status===403 && adminError.details==="Verify the administrator account’s email address, then sign in again.";
+  const adminIdentityConflict=adminError?.status===409 && adminError.details==="Owner access does not match the existing Firebase identity.";
+  const canOpenAdmin=adminAccess.data?.allowed===true && !adminAccess.isError;
+  const showAdmin=adminAccess.data?.allowed===true || adminSetupRequired || adminVerificationRequired || adminIdentityConflict;
+  async function refreshAdminAccess() {
+    if (checkingAdmin) return;
+    setCheckingAdmin(true);
+    setAdminRefreshNote("");
+    try {
+      if (adminVerificationRequired) await firebaseAuth?.currentUser?.getIdToken(true);
+      const result = await adminAccess.refetch({cancelRefetch:false});
+      if (result.isError) setAdminRefreshNote("Access is still unavailable.");
+    } catch {
+      setAdminRefreshNote("Could not refresh your session. Sign in again and retry.");
+    } finally {
+      setCheckingAdmin(false);
+    }
+  }
   const [preset,setPreset]=useState<Preset>(()=>{const saved=stored<string>("dayloop:appearance-preset","default");return PRESETS.some(item=>item.id===saved)?saved as Preset:"default";});
   const [density,setDensity]=useState<Density>(()=>stored("dayloop:density","comfortable"));
   const [motion,setMotion]=useState<Motion>(()=>stored("dayloop:motion","full"));
@@ -74,7 +104,22 @@ export default function Settings(){
       <OfflineRecovery />
       <UpiAccountSettings />
       <Card><CardHead title="About DayLoop" /><div className="settings-section"><ReleaseInfo about /></div></Card>
-      {adminAccess.data?.allowed===true&&!adminAccess.isError&&<Card><CardHead title="Administration" /><p className="mute sm">Manage DayLoop using your verified owner account.</p><Link className="btn sm" to="/admin">Open admin workspace</Link></Card>}
+      {showAdmin&&<Card><CardHead title="Administration" />
+        {canOpenAdmin ? <>
+          <p className="mute sm">Manage DayLoop using your verified owner account.</p>
+          <Link className="btn sm" to="/admin">Open admin workspace</Link>
+        </> : <>
+          <p role="status" className="mute sm">{adminSetupRequired
+            ? "Owner access is not configured on this DayLoop API server."
+            : adminVerificationRequired
+              ? "Verify the email address for this account, then check access again."
+              : adminIdentityConflict
+                ? "This email is already associated with a different administrator account. Contact the DayLoop administrator."
+                : "Could not confirm owner access."}</p>
+          <button className="btn sm" type="button" disabled={checkingAdmin || adminAccess.isFetching} onClick={()=>void refreshAdminAccess()}>Check admin access again</button>
+          {adminRefreshNote && <p role="status" className="mute sm">{adminRefreshNote}</p>}
+        </>}
+      </Card>}
       <Card className="settings-main">
         <CardHead title="Appearance" />
         <div className="settings-section">

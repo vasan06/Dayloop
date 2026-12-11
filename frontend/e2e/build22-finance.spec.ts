@@ -72,6 +72,7 @@ test("successful Finance transaction create/delete closes; failures keep the dia
   expect(saves).toBe(2);
   await expect(page).toHaveURL(/\/finance$/);
   const remove = page.getByRole("button", { name: "Delete transaction Coffee" });
+  await page.getByRole("button", { name: "Transaction actions: Coffee" }).click();
   await remove.click();
   const confirm = page.getByRole("dialog", { name: "Delete transaction?" });
   await confirm.getByRole("button", { name: "Delete", exact: true }).click();
@@ -198,4 +199,59 @@ test("every monthly transaction remains in page flow without a side-scroll pane"
   await expect(table.getByRole("row")).toHaveCount(15);
   const dimensions = await table.evaluate(el => ({table:el.clientWidth, content:el.scrollWidth, parent:el.parentElement!.clientWidth}));
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.parent + 1);
+});
+
+test("ledger aligns visible headings and row cells at 320px and desktop", async ({ page }) => {
+  await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({ json: { items: [
+    { id:"a", transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR", amount:1000.25, description:"Coffee", payment_method:"cash" },
+    { id:"b", transaction_type:"income", transaction_date:"2026-12-10", currency:"INR", amount:50, description:"Refund" },
+  ] } }));
+  await page.goto("/finance");
+  const table = page.getByRole("table",{name:"Monthly transactions"});
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({width,height:720});
+    await expect(table.getByRole("columnheader",{name:"Description"})).toBeVisible();
+    await expect(table.getByRole("columnheader",{name:"Amount"})).toBeVisible();
+    await expect(table.getByRole("columnheader",{name:"Category"})).toHaveCount(width === 320 ? 0 : 1);
+    const positions = await table.evaluate(el => ({
+      head:getComputedStyle(el.querySelector("thead")!).display,
+      table:getComputedStyle(el).display,
+      row:getComputedStyle(el.querySelector("tbody tr")!).display,
+      amountX:[...el.querySelectorAll(".finance-amount")].map(node=>Math.round(node.getBoundingClientRect().x)),
+      viewportFits:document.documentElement.scrollWidth <= innerWidth + 1,
+    }));
+    expect(positions).toMatchObject({head:"table-header-group",table:"table",row:"table-row",viewportFits:true});
+    expect(new Set(positions.amountX).size).toBe(1);
+  }
+});
+
+test("edit payment uses the compact ledger actions and retries without losing the selection", async ({ page }) => {
+  await page.setViewportSize({width:320,height:680});
+  const item = { id:"txn", transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR", amount:12, description:"Bus ticket", payment_method:"cash" };
+  await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({json:{items:[item]}}));
+  await page.route("**/api/v1/finance/upi-accounts", route => route.fulfill({json:{items:[{id:"upi-1",name:"Everyday"}]}}));
+  let attempts = 0;
+  await page.route("**/api/v1/finance/transactions/txn", route => {
+    attempts++;
+    if (attempts === 1) return route.fulfill({status:409,json:{detail:"Retry payment update"}});
+    Object.assign(item, route.request().postDataJSON());
+    return route.fulfill({json:{item}});
+  });
+  await page.goto("/finance");
+  const trigger = page.getByRole("button",{name:"Transaction actions: Bus ticket"});
+  await trigger.click();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await page.getByRole("button",{name:"Edit payment method for Bus ticket"}).click();
+  const edit = page.getByRole("dialog",{name:"Edit payment method"});
+  await edit.getByRole("radio",{name:"UPI", exact:true}).check();
+  await edit.getByRole("radio",{name:"Everyday"}).check();
+  await edit.getByRole("button",{name:"Save payment method"}).click();
+  await expect(edit.getByRole("alert")).toContainText("Retry payment update");
+  await expect(edit.getByRole("radio",{name:"Everyday"})).toBeChecked();
+  await edit.getByRole("button",{name:"Save payment method"}).click();
+  await expect(edit).toHaveCount(0);
+  await expect(page.getByText("UPI · Everyday")).toBeVisible();
+  expect(attempts).toBe(2);
 });
