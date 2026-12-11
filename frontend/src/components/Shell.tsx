@@ -339,6 +339,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   const deadlineLabel = `${overdue} overdue, ${approaching} approaching deadlines`;
   const unreadCount = (notificationCenter.data?.items ?? []).filter((item) => !item.read_at).length;
   const name = profile.data?.username?.trim() || profile.data?.display_name?.trim() || "You";
+  const avatarName = profile.data?.display_name?.trim() || profile.data?.username?.trim() || "";
   
   // Fixed title lookup with type safety and robust route matching
   const routeTitles = [
@@ -386,12 +387,12 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           {collapsed ? <b className="streak-collapsed-count">{streak}</b> : <div><b>{streak}-day streak</b><div className="sm" style={{ opacity: 0.7 }}>{streak ? "Keep the loop going" : "Check in a habit today"}</div></div>}
         </button>
         <div className="me">
-          <button className="av profile-avatar profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><IdentityAvatar name={name}/></button>
+          <button className="av profile-avatar profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><IdentityAvatar name={avatarName}/></button>
           <button className="profile-identity lab" onClick={() => navigate("/profile")} style={{ minWidth: 0, flex: 1 }}><b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</b><span className="sm" style={{ opacity: 0.7 }}>{profile.data?.username ? `@${profile.data.username}` : "Your profile"}</span></button>
           {profileOpen && createPortal(
             <div ref={profileMenuRef} className="profile-menu profile-menu-portal" role="group" aria-label="Account menu" style={{ left: collapsed ? 78 : 18 }}>
               <div className="profile-menu-heading">
-                <IdentityAvatar name={name} className="profile-menu-avatar"/>
+                <IdentityAvatar name={avatarName} className="profile-menu-avatar"/>
                 <span className="profile-menu-copy">
                   <span className="profile-menu-name-line"><b>{name}</b></span>
                   {profile.data?.username && <small>{"@"+profile.data.username}</small>}
@@ -428,7 +429,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           <div className="sp2" />
           <button className="kbar" onClick={() => setPaletteOpen(true)} aria-label="Open command palette"><Search className="ic" /><span>Search or jump to…</span><span className="kbd" style={{ flex: "none" }}>⌘K</span></button>
           <button className="iconbtn" aria-label="Open calendar" onClick={() => navigate("/calendar")}><CalendarDays className="ic" /></button>
-          <button className="iconbtn mobile-profile-trigger profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><IdentityAvatar name={name}/></button>
+          <button className="iconbtn mobile-profile-trigger profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><IdentityAvatar name={avatarName}/></button>
           <div ref={notificationRef} style={{ position: "relative" }}>
             <button className="iconbtn" data-tour="notifications" aria-label={`Notifications, ${unreadCount} unread`} onClick={() => setNotificationsOpen((open) => !open)}>
               <Bell className="ic" />

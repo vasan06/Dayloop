@@ -11,7 +11,8 @@
         "Media Library: Search, filter by file type or attachment status, sort by name, preview supported images, and download the original. Other formats open in Drive’s viewer.",
         "Drive setup: Show a clear error if the server’s Google OAuth setup is missing.",
         "Android updater: Add space and line wrapping to upcoming-release notes without changing installed release history.",
-        "Tasks: Priority uses a full-card border with a brief moving highlight; Urgent adds a subtle label pulse. Motion can be reduced."
+        "Tasks: Priority uses a full-card border with a brief moving highlight; Urgent adds a subtle label pulse. Motion can be reduced.",
+        "Profile: A round, theme-matched avatar shows account initials in the header, account menu, and Profile page."
       ]
     },
     {
