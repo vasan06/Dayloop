@@ -201,27 +201,33 @@ test("every monthly transaction remains in page flow without a side-scroll pane"
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.parent + 1);
 });
 
-test("ledger aligns visible headings and row cells at 320px and desktop", async ({ page }) => {
+test("ledger keeps all five columns aligned on phones and desktop", async ({ page }) => {
   await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({ json: { items: [
     { id:"a", transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR", amount:1000.25, description:"Coffee", payment_method:"cash" },
     { id:"b", transaction_type:"income", transaction_date:"2026-12-10", currency:"INR", amount:50, description:"Refund" },
   ] } }));
   await page.goto("/finance");
   const table = page.getByRole("table",{name:"Monthly transactions"});
-  for (const width of [320, 1280]) {
+  for (const width of [320, 360, 412, 768, 1280]) {
     await page.setViewportSize({width,height:720});
-    await expect(table.getByRole("columnheader",{name:"Description"})).toBeVisible();
-    await expect(table.getByRole("columnheader",{name:"Amount"})).toBeVisible();
-    await expect(table.getByRole("columnheader",{name:"Category"})).toHaveCount(width === 320 ? 0 : 1);
+    for (const name of ["Date","Description","Category","Amount","Actions"]) {
+      await expect(table.getByRole("columnheader",{name,exact:true})).toBeVisible({timeout:3000});
+    }
     const positions = await table.evaluate(el => ({
       head:getComputedStyle(el.querySelector("thead")!).display,
       table:getComputedStyle(el).display,
       row:getComputedStyle(el.querySelector("tbody tr")!).display,
-      amountX:[...el.querySelectorAll(".finance-amount")].map(node=>Math.round(node.getBoundingClientRect().x)),
+      columns:[...el.querySelectorAll("thead th")].map((node, index) => {
+        const header = node.getBoundingClientRect();
+        return header.width > 0 && [...el.querySelectorAll("tbody tr")].every(row => {
+          const cell = row.children[index].getBoundingClientRect();
+          return Math.abs(cell.x - header.x) < 1 && Math.abs(cell.width - header.width) < 1;
+        });
+      }),
       viewportFits:document.documentElement.scrollWidth <= innerWidth + 1,
     }));
     expect(positions).toMatchObject({head:"table-header-group",table:"table",row:"table-row",viewportFits:true});
-    expect(new Set(positions.amountX).size).toBe(1);
+    expect(positions.columns).toEqual([true,true,true,true,true]);
   }
 });
 

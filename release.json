@@ -1,10 +1,17 @@
 {
-  "version": "1.2.10",
-  "build": 26,
+  "version": "1.2.11",
+  "build": 27,
   "releases": [
     {
-      "version": "1.2.10",
+      "version": "1.2.11",
       "status": "In development",
+      "changes": [
+        "Finance: Date, Description, Category, Amount and Actions stay in separate, visibly aligned columns on phones and desktop. The table wraps long entries and needs no sideways scrolling."
+      ]
+    },
+    {
+      "version": "1.2.10",
+      "status": "Released",
       "changes": [
         "Update screen: A shared responsive panel separates version information, release highlights, and download controls.",
         "Finance: An aligned ledger and redesigned transaction and account forms for narrow and wide layouts.",
@@ -181,5 +188,5 @@
       ]
     }
   ],
-  "androidVersionCode": 42
+  "androidVersionCode": 44
 }
