@@ -26,6 +26,10 @@ export const useHabitInsights = (days = 42) =>
   useQuery({ queryKey: ["habit-insights", days], queryFn: () => apiRequest<HabitInsights>(`/habits/insights?days=${days}`) });
 export const useNotes = () => useQuery({ queryKey: keys.notes, queryFn: items<NotePage>("/notes") });
 export const useTransactions = (month?: string) => useQuery({ queryKey: month ? [...keys.transactions, month] : keys.transactions, queryFn: items<Transaction>("/finance/transactions" + (month ? "?month=" + month : "")) });
+const upiPath = "/finance/upi-accounts";
+export const useUpiAccounts = () => useQuery({ queryKey: [upiPath], queryFn: items<{id:string;name:string}>(upiPath) });
+export const useAddUpiAccount = () => useAction((name:string) => apiRequest(upiPath, { method:"POST", ...json({name}) }), [[upiPath]]);
+export const useArchiveUpiAccount = () => useAction((id:string) => apiRequest(upiPath + "/" + id, { method:"DELETE" }), [[upiPath]]);
 export const useCategories = () => useQuery({ queryKey: keys.categories, queryFn: items<Category>("/finance/categories") });
 export const useBudgets = () => useQuery({ queryKey: keys.budgets, queryFn: items<Budget>("/finance/budgets") });
 export const useSavings = () => useQuery({ queryKey: keys.savings, queryFn: items<SavingsGoal>("/finance/savings") });
@@ -191,6 +195,9 @@ export const useDeleteNote = () =>
   useAction((id: string) => apiRequest(`/notes/${id}`, { method: "DELETE" }), [keys.notes], "Note deleted");
 export const useCreateTransaction = () =>
   useAction((v: Record<string, unknown>) => apiRequest("/finance/transactions", { method: "POST", ...json({ currency: "INR", ...v }) }), [keys.transactions, keys.categories, keys.budgets, ...everything], "Transaction saved");
+export const useEditPayment = () =>
+  useAction(({id,...payment}: {id:string;payment_method:string;upi_account_id:string|null;upi_account_name:string|null}) =>
+    apiRequest("/finance/transactions/"+id,{method:"PATCH",...json(payment)}),[keys.transactions],"Payment method updated");
 export const useDeleteTransaction = () =>
   useAction((id: string) => apiRequest(`/finance/transactions/${id}`, { method: "DELETE" }), [keys.transactions, keys.budgets, ...everything], "Transaction removed");
 export const useCreateCategory = () =>

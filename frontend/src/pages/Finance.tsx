@@ -8,7 +8,7 @@ import FinanceTransactions from "../components/FinanceTransactions";
 import FinanceBudgets from "../components/FinanceBudgets";
 import TransactionForm from "../components/TransactionForm";
 import { PALETTE, spendingByCategory } from "../lib/derive";
-import { useCreateSavings, useSavings, useSummary } from "../hooks/data";
+import { useUpiAccounts, useAddUpiAccount, useArchiveUpiAccount, useCreateSavings, useSavings, useSummary } from "../hooks/data";
 import { useNewParam } from "../hooks/useNewParam";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { money, num } from "../lib/format";
@@ -16,6 +16,10 @@ import "../styles/finance.css";
 
 export default function Finance() {
   const period = useHistoryMonth();
+  const accounts = useUpiAccounts();
+  const addAccount = useAddUpiAccount();
+  const archive = useArchiveUpiAccount();
+  const [name,setName] = useState("");
   const savings = useSavings();
   const createSaving = useCreateSavings();
   const [isNew, closeNew, showNew] = useNewParam();
@@ -45,6 +49,14 @@ export default function Finance() {
         <Card tone="blush" className="s4"><div className="mono">Expenses · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.expenses, currency)}</div></Card>
         <Card tone="sky" className="s4"><div className="mono">Net · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.net, currency)}</div></Card>
 
+        <Card className="s12"><details><summary>Finance settings · UPI accounts</summary>
+          <form onSubmit={e=>{e.preventDefault();addAccount.mutate(name.trim(),{onSuccess:()=>setName("")});}}>
+            <label className="field">Account nickname<input required maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
+            <button className="btn" disabled={addAccount.isPending || !name.trim()}>Add account</button>
+          </form>
+          {accounts.data?.map(a=><div className="row sb" key={a.id}>{a.name}<button className="btn" aria-label={"Archive "+a.name} disabled={archive.isPending} onClick={()=>archive.mutate(a.id)}>Archive</button></div>)}
+          {(accounts.error || addAccount.error || archive.error) && <p role="alert">{(accounts.error || addAccount.error || archive.error)?.message}</p>}
+        </details></Card>
         <FinanceTransactions month={period.key} currency={currency} setCurrency={setCurrency} showNew={showNew} />
         <section className="s12 g finance-section finance-spending" id="spending" aria-label="Spending">
           <Card className="s5">

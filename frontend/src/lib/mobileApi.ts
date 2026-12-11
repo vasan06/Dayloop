@@ -13,13 +13,13 @@ let lastSync = 0;
 let initializedUid = "";
 const catalog = [
   "/profile", "/tasks", "/projects", "/habits", "/notes",
-  "/finance/transactions", "/finance/categories", "/finance/budgets", "/finance/savings", "/finance/summary",
+  "/finance/transactions", "/finance/categories", "/finance/upi-accounts", "/finance/budgets", "/finance/savings", "/finance/summary",
   "/goals", "/trackers", "/calendar/events", "/notifications", "/notifications/center",
   ...[1,7,30,35,90,365].map((days) => "/insights/overview?days=" + days),
   "/habits/insights?days=42", "/habits/streaks/overview",
 ];
 const resourcePaths = [
-  "/calendar/events", "/finance/transactions", "/finance/categories",
+  "/calendar/events", "/finance/transactions", "/finance/categories", "/finance/upi-accounts",
   "/finance/budgets", "/finance/savings", "/tasks", "/projects",
   "/habits", "/notes", "/goals", "/trackers", "/notifications",
 ];
@@ -297,7 +297,7 @@ const feedRoutes: Record<string,string> = {
   users: "/profile", projects: "/projects", tasks: "/tasks", task_dependencies: "/tasks",
   note_pages: "/notes", note_blocks: "/notes", habits: "/habits",
   habit_entries: "/habits", habit_schedules: "/habits",
-  finance_categories: "/finance/categories", finance_transactions: "/finance/transactions",
+  upi_accounts: "/finance/upi-accounts", finance_categories: "/finance/categories", finance_transactions: "/finance/transactions",
   budgets: "/finance/budgets", budget_category_limits: "/finance/budgets",
   savings_goals: "/finance/savings", savings_contributions: "/finance/savings",
   goals: "/goals", goal_milestones: "/goals",

@@ -4,9 +4,10 @@ import { TablePagination, useTablePagination } from "./TablePagination";
 
 import { useMemo, useState } from "react";
 
-import { Plus, Search, Trash2 } from "lucide-react";
+import { PaymentFields } from "./PaymentFields";
+import { Edit2, Plus, Search, Trash2 } from "lucide-react";
 import {
-  Card,
+  Modal, Card,
   ConfirmModal,
   Empty,
   ErrorBox,
@@ -14,7 +15,7 @@ import {
   Skeleton,
 } from "./ui";
 import {
-  useCategories,
+  useEditPayment, useUpiAccounts, useCategories,
   useDeleteTransaction,
   useTransactions,
 } from "../hooks/data";
@@ -26,6 +27,11 @@ type TabType = "all" | "income" | "expense";
 export default function FinanceTransactions({ month, currency, setCurrency, showNew }: {
   month: string; currency: string; setCurrency: (value: string) => void; showNew: () => void;
 }) {
+  const [editing,setEditing] = useState<Transaction|null>(null);
+  const [method,setMethod] = useState("");
+  const [account,setAccount] = useState("");
+  const update = useEditPayment();
+  const accounts = useUpiAccounts();
   const txs = useTransactions(month);
   const cats = useCategories();
   const deleteTx = useDeleteTransaction();
@@ -163,6 +169,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
                       </td>
                       <td>
                         <b style={{ fontWeight: 500 }}>{t.description || "Untitled entry"}</b>
+                        {t.payment_method && <small>{t.payment_method === "cash" ? "Cash" : "UPI · " + (t.upi_account_name || "Account")}</small>}
                       </td>
                       <td>
                         <span className={`pill ${isInc ? "ok" : ""}`}>{catName}</span>
@@ -179,6 +186,9 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
                         {money(t.amount, t.currency || "INR")}
                       </td>
                       <td style={{ textAlign: "right" }}>
+                        <button className="iconbtn" aria-label={"Edit payment method for "+t.description} onClick={()=>{
+                          update.reset();setEditing(t);setMethod(t.payment_method ?? "");setAccount(t.upi_account_id ?? "");
+                        }}><Edit2 size={14}/></button>
                         <button
                           className="iconbtn"
                           style={{ width: 30, height: 30 }}
@@ -198,6 +208,16 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
       </Card>
 
 
+      {editing && <Modal title="Edit payment method" onClose={()=>{if (!update.isPending) setEditing(null);}}>
+        <form onSubmit={e=>{e.preventDefault();update.mutate({id:editing.id,payment_method:method,
+          upi_account_id:method==="upi" ? account : null,
+          upi_account_name:method==="upi" ? accounts.data?.find(a=>a.id===account)?.name ?? null : null
+        },{onSuccess:()=>setEditing(null)});}}>
+          <PaymentFields method={method} account={account} onMethod={setMethod} onAccount={setAccount}/>
+          {update.error && <p role="alert">{update.error.message}</p>}
+          <button className="btn pri" disabled={update.isPending}>Save payment method</button>
+        </form>
+      </Modal>}
       {/* Delete Confirmation Modal */}
       {deletingTx && (
         <ConfirmModal

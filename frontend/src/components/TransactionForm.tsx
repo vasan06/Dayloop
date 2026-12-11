@@ -1,11 +1,14 @@
+import { PaymentFields } from "./PaymentFields";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useRef, type FormEvent } from "react";
-import { useCategories, useCreateTransaction } from "../hooks/data";
+import { useCategories, useCreateTransaction, useUpiAccounts } from "../hooks/data";
 import { isoDate } from "../lib/format";
 import { Modal } from "./ui";
 
 export default function TransactionForm({ currency, onClose }: { currency: string; onClose: () => void }) {
-  const [draft,setDraft,clear]=useWorkspaceState("transaction-form",{type:"expense",amount:"",description:"",category:"",date:isoDate()});
+  const [draft,setDraft,clear]=useWorkspaceState("transaction-form",{type:"expense",amount:"",description:"",category:"",date:isoDate(),payment:"cash",account:""});
+  const accounts = useUpiAccounts();
+  const method = draft.payment || "cash";
   const type=draft.type;
   const set=(name:keyof typeof draft,value:string)=>setDraft(old=>({...old,[name]:value}));
   const inFlight = useRef(false);
@@ -24,7 +27,7 @@ export default function TransactionForm({ currency, onClose }: { currency: strin
     const existing = choices.find((category) => category.name.toLowerCase() === name.toLowerCase());
     create.mutate({
       transaction_type: type,
-      currency,
+      currency, payment_method: method, ...(method === "upi" ? {upi_account_id:draft.account,upi_account_name:accounts.data?.find(a=>a.id===draft.account)?.name} : {}),
       amount: form.get("amount"),
       transaction_date: form.get("date"),
       description: form.get("description"),
@@ -44,6 +47,7 @@ export default function TransactionForm({ currency, onClose }: { currency: strin
           <input name="amount" value={draft.amount} onChange={e=>set("amount",e.target.value)} type="number" step="0.01" min="0.01" max="999999999999.99" required />
         </label>
       </div>
+      <PaymentFields method={method} account={draft.account} onMethod={v=>set("payment",v)} onAccount={v=>set("account",v)}/>
       <label className="field">Description<input name="description" value={draft.description} onChange={e=>set("description",e.target.value)} maxLength={240} /></label>
       <div className="fr">
         <label className="field">Category
