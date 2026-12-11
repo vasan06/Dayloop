@@ -4,11 +4,11 @@ const release = {
   version_code: 31, version_name: "1.2.0", product_build: 16,
   apk_url: "https://github.com/vasan06/Dayloop/releases/download/v1.2.0/DayLoop.apk",
   sha256: "4e522d72e1810bf348fe2a22cb3db90faf1e9807bdc2728f9123e0c0931f60a2",
-  notes: "Unified task and project note editing with project-linked pages. Full seven-day habit charts and improved mobile navigation.",
+  notes: "Tasks: Unified task and project note editing with project-linked pages.\n- Navigation: Improved mobile navigation.",
   force_update: false, min_supported_code: 1,
 };
 
-for (const width of [360, 412]) for (const theme of ["light", "dark"]) {
+for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]) {
   test(`logo update UI at ${width}px ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.addInitScript(({ theme }) => {
@@ -55,12 +55,14 @@ for (const width of [360, 412]) for (const theme of ["light", "dark"]) {
       return route.fulfill({json:{items:[]}});
     });
     await page.goto("/settings");
-    const logo = page.getByRole("button",{name:"DayLoop logo, update available"});
+    const logo = width >= 900
+      ? page.locator(".desktop-release").getByRole("button", {name:/release history, update available/})
+      : page.getByRole("button",{name:"DayLoop logo, update available"});
     await expect(logo).toBeVisible();
-    await expect(logo.locator(".release-update-dot")).toBeVisible();
+    if (width < 900) await expect(logo.locator(".release-update-dot")).toBeVisible();
     const bar = page.locator(".main > .bar");
     const controls = bar.locator("button:visible");
-    expect(await controls.count()).toBe(5);
+    if (width < 900) expect(await controls.count()).toBe(5);
     await expect(bar.getByRole("button",{name:"Open calendar"})).toBeVisible();
     for(const control of await controls.all()) {
       const box = await control.boundingBox();
@@ -76,14 +78,16 @@ for (const width of [360, 412]) for (const theme of ["light", "dark"]) {
     await expect(panel).toContainText("v1.2.0");
     const pending = panel.getByRole("region",{name:"DayLoop update"});
     const notes = pending.getByRole("list",{name:"New features"});
+    await expect(notes.getByRole("listitem")).toHaveCount(2);
+    await expect(notes.getByRole("listitem").first().locator("strong")).toHaveText("Tasks");
     const [outline, text] = await Promise.all([pending.boundingBox(), notes.getByRole("listitem").first().boundingBox()]);
-    expect(text!.x - outline!.x).toBeGreaterThanOrEqual(24);
+    expect(text!.x - outline!.x).toBeGreaterThanOrEqual(16);
     expect(await notes.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await expect(panel.locator(".release-timeline .pending-update-notes")).toHaveCount(0);
     await page.screenshot({path:`docs/screenshots/item-1-${width}-${theme}-popover.png`});
     await panel.getByRole("button",{name:"Close"}).click();
     await expect(panel).toHaveCount(0);
-    await expect(logo.locator(".release-update-dot")).toBeVisible();
+    if (width < 900) await expect(logo.locator(".release-update-dot")).toBeVisible();
     await logo.click();
     await panel.getByRole("button",{name:"Update",exact:true}).click();
     await expect(panel.getByRole("status")).toContainText("Downloading");
@@ -96,7 +100,7 @@ for (const width of [360, 412]) for (const theme of ["light", "dark"]) {
     await page.evaluate(() => { localStorage.setItem("test-installed","31"); window.dispatchEvent(new Event("dayloop:check-update")); });
     await expect(logo).toHaveCount(0);
     if (await panel.isVisible()) await panel.getByRole("button",{name:"Close"}).click();
-    const normalLogo = page.locator(".mobile-header-brand .release-trigger-logo");
+    const normalLogo = page.locator(width >= 900 ? ".desktop-release .release-trigger" : ".mobile-header-brand .release-trigger-logo");
     await normalLogo.click();
     await expect(page.getByRole("dialog", {name:"What's new in DayLoop"})).toBeVisible();
     await page.getByRole("dialog", {name:"What's new in DayLoop"}).getByRole("button",{name:"Close"}).click();

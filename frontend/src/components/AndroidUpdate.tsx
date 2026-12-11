@@ -111,16 +111,9 @@ export default function AndroidUpdate({children}: {children: ReactNode}) {
   const mandatory=Boolean(release&&(release.force_update||currentCode<release.min_supported_code));
   return <UpdateContext.Provider value={{release,currentVersion,mandatory,busy,progress,error,ready,phase,open,setOpen,update}}>
     {children}
-    {mandatory&&release&&<Modal title="DayLoop update required" onClose={()=>{}}>
-      <div className="release-history">
-        <p>Install the required update before continuing. Your workspace is preserved by an in-place Android update.</p>
-        <div className="logo-update-versions"><span>Installed <b>v{currentVersion}</b></span><span>Required <b>v{release.version_name}</b></span></div>
-        <PendingUpdateNotes notes={release.notes} />
-        {phase&&<div role="status">{phase}{phase==="Downloading"&&progress!==null?" - "+progress+"%":""}</div>}
-        {phase==="Downloading"&&<progress max={100} value={progress??undefined} aria-label="Download progress"/>}
-        {error&&<p role="alert">{error}</p>}
-        <button className="btn pri logo-update-action" disabled={busy} onClick={()=>void update()}>{busy?phase+"...":ready?"Install":phase==="Failed"?"Retry":"Update"}</button>
-      </div>
+    {mandatory&&release&&<Modal title="DayLoop update required" onClose={()=>{}} className="release-dialog">
+      <PendingUpdateNotes notes={release.notes} installed={currentVersion} next={release.version_name} required
+        phase={phase} progress={progress} error={error} busy={busy} ready={ready} onUpdate={() => void update()}/>
     </Modal>}
   </UpdateContext.Provider>;
 }

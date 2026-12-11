@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useAndroidUpdate } from "./AndroidUpdate";
-import { ArrowUpRight, ChevronDown, GitCommitHorizontal, History, Sparkles, Download } from "lucide-react";
+import { ArrowUpRight, ChevronDown, GitCommitHorizontal, History, Sparkles } from "lucide-react";
 import { Modal } from "./ui";
 import PendingUpdateNotes from "./PendingUpdateNotes";
 import release from "../../../release.json";
@@ -21,22 +21,17 @@ export default function ReleaseInfo({ about = false, compact = false, iconOnly =
       {logo ? <><ReleaseMark />{updateAvailable && <span className="release-update-dot" aria-hidden="true" />}</> : iconOnly ? <History size={18} aria-hidden="true"/> : <GitCommitHorizontal size={15} className="release-trigger-symbol" aria-hidden="true"/>}<span className="release-trigger-label">{compact ? "DayLoop v" : about ? "App version · " : "DayLoop v"}{release.version}</span><ArrowUpRight size={13} className="release-trigger-arrow" aria-hidden="true"/>
     </button>
     </div>
-    {open && <Modal title="What's new in DayLoop" onClose={() => setOpen(false)}>
+    {open && <Modal title="What's new in DayLoop" onClose={() => setOpen(false)} className="release-dialog">
       <div className="release-history">
-        <section className="release-hero">
+    {updateAvailable && updater?.release && <PendingUpdateNotes
+      notes={updater.release.notes} installed={updater.currentVersion} next={updater.release.version_name}
+      phase={updater.phase} progress={updater.progress} error={updater.error}
+      busy={updater.busy} ready={updater.ready} onUpdate={() => void updater.update()} /> }
+        {!updateAvailable && <section className="release-hero">
           <div className="release-brand"><ReleaseMark size={32} /><span>DAYLOOP / RELEASE NOTES</span></div>
           <div className="release-version-line"><strong>v{release.version}</strong><Sparkles size={24} aria-hidden="true"/></div>
           <div className="release-meta"><span>Build {release.build}</span><span>{release.releases.find(item=>item.version===release.version)?.status ?? "Current build"}</span></div>
-        </section>
-    {updateAvailable && updater?.release && <section className="release-entry pending-update" aria-label="DayLoop update">
-      <div className="logo-update-heading"><strong>Update available</strong></div>
-      <div className="logo-update-versions"><span>Installed <b>v{updater.currentVersion}</b></span><span>New <b>v{updater.release.version_name}</b></span></div>
-      <PendingUpdateNotes notes={updater.release.notes} />
-      {updater.phase && <div role="status">{updater.phase}{updater.phase === "Downloading" && updater.progress !== null ? " - " + updater.progress + "%" : ""}</div>}
-      {updater.phase === "Downloading" && <progress max={100} value={updater.progress ?? undefined} aria-label="Download progress"/>}
-      {updater.error && <p role="alert">{updater.error}</p>}
-      <button className="btn pri logo-update-action" disabled={updater.busy} onClick={() => void updater.update()}><Download size={16}/>{updater.busy ? updater.phase + "..." : updater.ready ? "Install" : updater.phase === "Failed" ? "Retry" : "Update"}</button>
-    </section>}
+        </section>}
         <div className="release-history-label"><History size={16}/><h3>Release history</h3></div>
         <div className="release-timeline">
           {release.releases.map(item=>{
