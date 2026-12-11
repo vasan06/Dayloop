@@ -1,3 +1,4 @@
+import { TaskBadge, taskAppearance } from "../components/TaskBadge";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -49,7 +50,6 @@ const STATUS_OPTIONS: [string, string][] = [
 ];
 const BANNER_OPTIONS: [string,string][] = BANNER_PRESETS.map((preset) => [preset.id, `${preset.category} · ${preset.name}`]);
 
-const PRI_CLASS: Record<TaskPriority, string> = { urgent: "hi", high: "hi", normal: "md", low: "lo" };
 
 export default function ProjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -324,9 +324,7 @@ export default function ProjectDetail() {
                         )}
                       </div>
 
-                      <span className={`pill ${PRI_CLASS[t.priority]}`}>
-                        {priorityLabel[t.priority]}
-                      </span>
+                      <TaskBadge appearance={taskAppearance(t)} />
 
                       {t.due_at && (
                         <span className={`pill ${overdue ? "hi" : ""}`}>

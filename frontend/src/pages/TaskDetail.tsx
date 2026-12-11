@@ -1,3 +1,4 @@
+import { TaskBadge, taskAppearance } from "../components/TaskBadge";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useState } from "react";
 import { Editor } from "./Notes";
@@ -28,7 +29,6 @@ import { isOverdue } from "../lib/derive";
 import { isoDate, priorityLabel, relative, shortDate, statusLabel, timeOf } from "../lib/format";
 import type { TaskPriority, TaskStatus } from "../lib/types";
 
-const PRI_CLASS: Record<TaskPriority, string> = { urgent: "hi", high: "hi", normal: "md", low: "lo" };
 
 const STATUS_PILL: Record<TaskStatus, { label: string; cls: string }> = {
   completed: { label: "Completed", cls: "ok" },
@@ -184,9 +184,7 @@ export default function TaskDetail() {
                 <span className={`pill ${STATUS_PILL[task.status]?.cls ?? ""}`}>
                   {STATUS_PILL[task.status]?.label ?? task.status}
                 </span>
-                <span className={`pill ${PRI_CLASS[task.priority]}`}>
-                  {priorityLabel[task.priority]} priority
-                </span>
+                <TaskBadge appearance={taskAppearance(task)} />
                 {overdue && (
                   <span className="pill hi">
                     <AlertTriangle className="ic" style={{ width: 13, height: 13 }} />

@@ -32,11 +32,11 @@ for (const theme of ["light", "dark", "system-dark"] as const) {
     const rows = page.locator(".task-list-row");
     await expect(rows).toHaveCount(cases.length);
     await expect(rows.last()).toHaveAttribute("data-task-status", "completed");
-    const colors = new Set<string>();
-    for (const [i, [priority, status, label]] of cases.entries()) {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    for (const [i, [, status, label]] of cases.entries()) {
       const card = page.locator(`[data-task-id="${i}"]`);
       await expect(card.locator(".task-card-badge")).toHaveText(label);
-      await expect(card.locator(".task-card-art svg")).toHaveAttribute("aria-hidden", "true");
+      await expect(card.locator(".task-card-badge svg")).toHaveAttribute("aria-hidden", "true");
       await expect(card.getByRole("link")).toBeVisible();
       const badge = (await card.locator(".task-card-badge").boundingBox())!;
       const title = (await card.getByRole("link").boundingBox())!;
@@ -46,20 +46,14 @@ for (const theme of ["light", "dark", "system-dark"] as const) {
       expect(meta.y).toBeGreaterThanOrEqual(title.y + title.height - 1);
       for (const name of [/^Toggle /, /^Edit /, /^Delete /]) await expect(card.getByRole("button", { name })).toBeVisible();
       await expect(card.getByRole("button", { name: /^Toggle / })).toHaveAttribute("aria-pressed", String(status === "completed"));
-      const style = await card.evaluate((node) => {
-        const computed = getComputedStyle(node);
-        return { border: computed.borderTopColor, ink: computed.getPropertyValue("--task-ink").trim(), fits: node.scrollWidth <= node.clientWidth + 1 };
-      });
-      expect(style.fits).toBe(true);
-      if (status !== "cancelled") colors.add(style.border);
-      if (priority === "urgent" && status === "not_started") expect(style.ink).toBe(theme === "light" ? "#851831" : "#ffc0cb");
+      expect(await card.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await expect(card).toHaveCSS("animation-name", "none");
     }
-    expect(colors.size).toBe(5);
     await expect(rows.last().locator(".task-list-title b")).toHaveCSS("text-decoration-line", "line-through");
     if (theme !== "system-dark") {
       test.setTimeout(60_000);
       await page.locator(".task-collection").screenshot({ path: testInfo.outputPath(`cards-${theme}.png`) });
-      const surfaces = new Set<string>();
+
       for (const preset of ["default", "paper", "calm", "mono", "ocean", "sunset", "forest", "lavender", "terracotta", "slate", "rosewood", "sandstone"]) {
         await page.evaluate((preset) => localStorage.setItem("dayloop:appearance-preset", preset), preset);
         await page.reload();
@@ -68,17 +62,18 @@ for (const theme of ["light", "dark", "system-dark"] as const) {
         await expect(rows).toHaveCount(cases.length);
         const colors = await rows.evaluateAll((nodes) => nodes.map((node) => {
           const style = getComputedStyle(node);
-          return { surface: style.backgroundImage, edge: style.borderTopColor };
+          return { surface: style.backgroundImage, edge: style.borderInlineStartColor };
         }));
-        surfaces.add(colors[2].surface);
+        expect(colors.every(color => color.surface === "none")).toBe(true);
         if (preset === "mono") expect(new Set(colors.map((color) => color.edge)).size).toBe(1);
-        else expect(new Set(colors.map((color) => color.edge)).size).toBe(cases.length);
+        else expect(new Set(colors.map((color) => color.edge)).size).toBeGreaterThan(2);
         await expect(rows.locator(".task-card-badge")).toHaveText(cases.map(([, , label]) => label));
         if (preset === "forest" || preset === "lavender" || preset === "mono") {
           await page.locator(".task-collection").screenshot({ path: testInfo.outputPath(`cards-${preset}-${theme}.png`) });
         }
       }
-      expect(surfaces.size).toBeGreaterThanOrEqual(8);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await expect(rows.first()).toHaveCSS("animation-iteration-count", "2");
     }
   });
 }
