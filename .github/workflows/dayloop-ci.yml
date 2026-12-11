@@ -18,7 +18,8 @@ concurrency:
 jobs:
   checks:
     name: DayLoop required checks
-    runs-on: ubuntu-latest
+    # Keep Chromium system dependencies off the rolling Ubuntu runner image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       postgres:
