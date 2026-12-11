@@ -78,8 +78,10 @@ for (const theme of ["light", "dark", "system-dark"] as const) {
         const edge = getComputedStyle(el, "::after");
         return [edge.animationName, edge.animationIterationCount, edge.pointerEvents];
       });
-      expect(await ring(0)).toEqual(["task-border-sweep", "2", "none"]);
-      expect(await ring(1)).toEqual(["task-border-sweep", "1", "none"]);
+      expect(await ring(0)).toEqual(["task-border-sweep", "infinite", "none"]);
+      expect(await ring(1)).toEqual(["task-border-sweep", "infinite", "none"]);
+      expect(await ring(2)).toEqual(["task-border-sweep", "infinite", "none"]);
+      expect(await ring(3)).toEqual(["task-border-sweep", "infinite", "none"]);
       expect((await ring(4))[0]).toBe("none");
       await expect(rows.first().locator(".task-priority-dot")).toHaveCSS("animation-name", "task-label-blink");
       await page.locator("html").evaluate(el => {el.dataset.motion = "reduce";});
