@@ -1,18 +1,32 @@
+import { useId } from "react";
 import { useUpiAccounts } from "../hooks/data";
+import "../styles/payment-fields.css";
 
 export function PaymentFields({method,account,onMethod,onAccount}:{
   method:string;account:string;onMethod:(value:string)=>void;onAccount:(value:string)=>void;
 }) {
+  const group = useId();
   const accounts = useUpiAccounts();
   return <>
-    <fieldset><legend>Payment method</legend>{["cash","upi"].map(value=>
-      <label key={value}><input type="radio" name="payment" required checked={method===value} onChange={()=>onMethod(value)}/>
-        {value==="cash" ? "Cash" : "UPI"}</label>)}</fieldset>
-    {method==="upi" && <label className="field">UPI account
-      <select required value={accounts.data?.some(a=>a.id===account) ? account : ""} onChange={e=>onAccount(e.target.value)}>
-        <option value="">Choose an account</option>
-        {accounts.data?.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
-      </select>{accounts.error?.message || (!accounts.isLoading && !accounts.data?.length && "Add an account in Finance settings.")}
-    </label>}
+    <fieldset className="payment-group">
+      <legend>Payment method</legend>
+      <div className="payment-options">{["cash","upi"].map(value =>
+        <label className="payment-option" key={value}>
+          <input type="radio" name={group + "-method"} required checked={method===value} onChange={() => onMethod(value)} />
+          <span>{value==="cash" ? "Cash" : "UPI"}</span>
+        </label>)}</div>
+    </fieldset>
+    {method==="upi" && <fieldset className="payment-group">
+      <legend>UPI account</legend>
+      {accounts.data?.length ? <div className="payment-options payment-accounts">
+        {accounts.data.map(item => <label className="payment-option" key={item.id}>
+          <input type="radio" name={group + "-account"} required checked={account===item.id} onChange={() => onAccount(item.id)} />
+          <span>{item.name}</span>
+        </label>)}
+      </div> : null}
+      {accounts.isPending && <p role="status" className="mute sm">Loading accounts…</p>}
+      {accounts.error && <p role="alert" className="err">{accounts.error.message}</p>}
+      {!accounts.isError && accounts.data?.length===0 && <p className="mute sm">Add an account in Settings → UPI accounts.</p>}
+    </fieldset>}
   </>;
 }

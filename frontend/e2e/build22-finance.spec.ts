@@ -143,13 +143,59 @@ test("UPI requires a named account and Cash omits it", async ({page})=>{
     const form=page.getByRole("dialog", {name:"Add transaction"});
     await form.getByLabel("Amount (INR)").fill("12");
     await form.getByRole("radio",{name:"UPI"}).check();
-    const account=form.getByRole("combobox",{name:/UPI account/});
+    const account=form.getByRole("radio",{name:"Daily spending"});
     await expect(account).toHaveAttribute("required","");
-    await account.selectOption("account");
+    await account.check();
     if(method==="cash") await form.getByRole("radio",{name:"Cash"}).check();
     await form.getByRole("button",{name:"Save transaction"}).click();
     await expect(form).toHaveCount(0);
     expect(payload.payment_method).toBe(method);
     expect(payload.upi_account_id).toBe(method==="upi" ? "account" : undefined);
   }
+});
+
+test("Settings manages UPI accounts and Finance uses them", async ({ page }) => {
+  const items: Array<{id:string;name:string}> = [];
+  await page.route("**/api/v1/finance/upi-accounts", route => {
+    if (route.request().method() === "POST") {
+      const item = { id: "daily", name: route.request().postDataJSON().name };
+      items.push(item);
+      return route.fulfill({ status: 201, json: { item } });
+    }
+    return route.fulfill({ json: { items } });
+  });
+  await page.route("**/api/v1/finance/upi-accounts/daily", route => {
+    items.length = 0;
+    return route.fulfill({json:{status:"archived"}});
+  });
+  await page.goto("/settings#upi-accounts");
+  const settings = page.getByRole("region", {name:"UPI accounts"});
+  await settings.getByRole("button",{name:"Add account"}).click();
+  const create = page.getByRole("dialog", {name:"Add UPI account"});
+  await create.getByLabel("Account nickname").fill("Everyday");
+  await create.getByRole("button",{name:"Save account"}).click();
+  await expect(create).toHaveCount(0);
+  await expect(settings.getByRole("button",{name:"Archive Everyday"})).toBeVisible();
+  await page.goto("/finance?new=1");
+  const form = page.getByRole("dialog",{name:"Add transaction"});
+  await form.getByRole("radio",{name:"UPI",exact:true}).check();
+  await expect(form.getByRole("radio",{name:"Everyday"})).toBeVisible();
+  await page.goto("/settings#upi-accounts");
+  await settings.getByRole("button",{name:"Archive Everyday"}).click();
+  await expect(settings.getByText("No UPI accounts yet.")).toBeVisible();
+});
+
+test("every monthly transaction remains in page flow without a side-scroll pane", async ({ page }) => {
+  await page.setViewportSize({width:320,height:700});
+  const rows = Array.from({length:14}, (_,i) => ({
+    id:String(i), transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR",
+    amount: 1000.25, description:"Transaction "+i+" "+("long-description-".repeat(9)),
+    payment_method:"upi", upi_account_name:"Daily expenses",
+  }));
+  await page.route("**/api/v1/finance/transactions?*", route=>route.fulfill({json:{items:rows}}));
+  await page.goto("/finance");
+  const table = page.getByRole("table", {name:"Monthly transactions"});
+  await expect(table.getByRole("row")).toHaveCount(15);
+  const dimensions = await table.evaluate(el => ({table:el.clientWidth, content:el.scrollWidth, parent:el.parentElement!.clientWidth}));
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.parent + 1);
 });

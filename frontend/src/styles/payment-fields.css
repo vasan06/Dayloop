@@ -1,0 +1,13 @@
+.payment-group { min-inline-size: 0; border: 0; margin: 0 0 12px; padding: 0; }
+.payment-group legend { padding: 0 0 6px; color: var(--ink); font-weight: 650; }
+.payment-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.payment-accounts { grid-template-columns: minmax(0, 1fr); max-block-size: 192px; overflow-y: auto; padding: 2px; }
+.payment-option { display: flex; align-items: center; gap: 9px; min-block-size: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: var(--card); cursor: pointer; }
+.payment-option input[type="radio"] { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--acc); }
+.payment-option span, .upi-account-list span { overflow-wrap: anywhere; min-width: 0; }
+.payment-option:has(input:checked) { border-color: var(--acc); background: var(--acc-soft); }
+.payment-option:focus-within { outline: 2px solid var(--acc); outline-offset: 1px; }
+.settings-upi { scroll-margin-top: 5rem; min-width: 0; }
+.upi-account-list { padding: 0; list-style: none; }
+.upi-account-list li { border-top: 1px solid var(--line); gap: 12px; padding: 8px 0; }
+.upi-account-list button { flex: none; }

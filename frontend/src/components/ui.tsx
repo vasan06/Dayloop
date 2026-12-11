@@ -44,7 +44,7 @@ export function ErrorBox({ error, retry }: { error: unknown; retry?: () => void 
   return <div className="err" role="alert"><div className="row"><CircleAlert className="ic" /><b>Something went wrong</b></div><p className="sm" style={{ margin: "6px 0 10px" }}>{error instanceof Error ? error.message : "Please try again."}</p>{retry && <button className="btn sm" onClick={retry}>Retry</button>}</div>;
 }
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children, className = "" }: { title: string; onClose: () => void; children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const closeRef = useRef(onClose);
@@ -96,7 +96,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   }, []);
   return createPortal(
     <div className="ov" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
+      <div className={`modal ${className}`} role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref} tabIndex={-1}>
         <div className="row sb" style={{ marginBottom: 14 }}><h2 id={titleId} style={{ fontSize: 18 }}>{title}</h2><button type="button" className="iconbtn" aria-label="Close" onClick={onClose} style={{ width: 34, height: 34 }}><X className="ic" /></button></div>
         {children}
       </div>
