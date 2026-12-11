@@ -15,3 +15,5 @@ Open **Notes → Media library → Connect Google Drive**. Complete Google conse
 Disconnect removes DayLoop’s stored connection and keeps files in Drive. Manage Google’s grant separately in the Google Account third-party connections page. Reconnecting the same Google account restores its library. Detaching only removes the link to that Task or Note.
 
 [Google OAuth web-server deployment](https://developers.google.com/identity/protocols/oauth2/web-server) · [Drive API authorization scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
+
+For an existing Render service, enter these four values under Environment on the API service and deploy. Adding `sync: false` entries to the Blueprint does not configure an existing service automatically. A 503 before Google opens can mean this setup is incomplete. Keep credentials server-side; never add them to Vite or APK configuration.

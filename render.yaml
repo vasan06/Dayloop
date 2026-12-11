@@ -23,3 +23,11 @@ services:
         sync: false
       - key: DAYLOOP_ADMIN_OWNER_EMAIL
         sync: false
+      - key: DAYLOOP_DRIVE_CLIENT_ID
+        sync: false
+      - key: DAYLOOP_DRIVE_CLIENT_SECRET
+        sync: false
+      - key: DAYLOOP_DRIVE_REDIRECT_URI
+        sync: false
+      - key: DAYLOOP_DRIVE_ENCRYPTION_KEY
+        sync: false
