@@ -3,6 +3,7 @@ import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { App } from "@capacitor/app";
 import { Modal } from "./ui";
+import PendingUpdateNotes from "./PendingUpdateNotes";
 
 
 type Release = {version_code:number;version_name:string;product_build?:number;apk_url:string;sha256:string;notes:string;force_update:boolean;min_supported_code:number};
@@ -114,7 +115,7 @@ export default function AndroidUpdate({children}: {children: ReactNode}) {
       <div className="release-history">
         <p>Install the required update before continuing. Your workspace is preserved by an in-place Android update.</p>
         <div className="logo-update-versions"><span>Installed <b>v{currentVersion}</b></span><span>Required <b>v{release.version_name}</b></span></div>
-        <p className="logo-update-notes">{release.notes}</p>
+        <PendingUpdateNotes notes={release.notes} />
         {phase&&<div role="status">{phase}{phase==="Downloading"&&progress!==null?" - "+progress+"%":""}</div>}
         {phase==="Downloading"&&<progress max={100} value={progress??undefined} aria-label="Download progress"/>}
         {error&&<p role="alert">{error}</p>}
