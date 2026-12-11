@@ -12,6 +12,7 @@ on:
       - 'release.json'
       - 'scripts/publish_android.py'
       - '.github/workflows/android-apk.yml'
+      - '.github/workflows/dayloop-ci.yml'
 
 concurrency:
   group: dayloop-android-publish
