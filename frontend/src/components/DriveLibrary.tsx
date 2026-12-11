@@ -36,7 +36,7 @@ export default function DriveLibrary({ target }: { target?: Target }) {
   const query = useQuery({
     queryKey: [...libraryKey, target?.kind, target?.id],
     enabled: open,
-    queryFn: () => apiRequest<{ connected: boolean; items: Media[] }>("/drive/library" +
+    queryFn: () => apiRequest<{ configured?: boolean; connected: boolean; items: Media[] }>("/drive/library" +
       (target ? "?" + new URLSearchParams({ kind: target.kind, target: target.id }) : "")),
   });
   const action = useMutation({
@@ -55,13 +55,21 @@ export default function DriveLibrary({ target }: { target?: Target }) {
   function closePreview() { setPreviewId(""); setOriginal(null); action.reset(); }
   const busy = action.isPending;
   const error = action.error || query.error;
+  const unavailable = query.data?.configured === false;
   const missingSetup = error instanceof ApiRequestError && error.status === 503 &&
     error.details === "Google Drive connection is not configured on this deployment.";
+  const setupMessage = "Google Drive hasn’t been set up on this DayLoop server. Contact the DayLoop administrator.";
   return <details className="card" onToggle={e => {setOpen(e.currentTarget.open); if (!e.currentTarget.open) {setPreviewId("");setOriginal(null);}}}>
     <summary>{target ? "Drive attachments" : "Media library"}</summary>
     {open && <>
       {query.isLoading && <p role="status">Loading library…</p>}
-      {query.data && !query.data.connected && <>
+      {unavailable && <>
+        <p role="alert" className="err">{setupMessage}</p>
+        <button className="btn" disabled={query.isFetching} type="button" onClick={()=>void query.refetch()}>
+          Check Drive availability
+        </button>
+      </>}
+      {query.data && !unavailable && !query.data.connected && <>
         <button className="btn" disabled={busy} onClick={() => action.mutate(async () => {
           const result = await apiRequest<{url:string}>("/drive/consent", {method:"POST"});
           setUrl(result.url);
@@ -75,7 +83,7 @@ export default function DriveLibrary({ target }: { target?: Target }) {
           <button className="btn" disabled={busy}>Finish connection</button>
         </form>}
       </>}
-      {query.data?.connected && <>
+      {query.data?.connected && !unavailable && <>
         <label className="field">{target ? "Upload and attach" : "Upload original"} (up to 25 MiB)
           <input type="file" disabled={busy} onChange={e => {
             const file = e.target.files?.[0]; e.target.value = "";
@@ -130,9 +138,7 @@ export default function DriveLibrary({ target }: { target?: Target }) {
         </Modal>}
         {!target && <button className="btn" disabled={busy} onClick={()=>action.mutate(()=>apiRequest("/drive/connect",{method:"DELETE"}))}>Disconnect Drive</button>}
       </>}
-      {error && !previewItem && <p role="alert" className="err">{missingSetup
-        ? "Google Drive hasn’t been set up on this DayLoop server. Contact the DayLoop administrator."
-        : error.message}</p>}
+      {error && !previewItem && <p role="alert" className="err">{missingSetup ? setupMessage : error.message}</p>}
     </>}
   </details>;
 }

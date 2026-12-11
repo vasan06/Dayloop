@@ -17,3 +17,14 @@ Disconnect removes DayLoop’s stored connection and keeps files in Drive. Manag
 [Google OAuth web-server deployment](https://developers.google.com/identity/protocols/oauth2/web-server) · [Drive API authorization scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
 
 For an existing Render service, enter these four values under Environment on the API service and deploy. Adding `sync: false` entries to the Blueprint does not configure an existing service automatically. A 503 before Google opens can mean this setup is incomplete. Keep credentials server-side; never add them to Vite or APK configuration.
+
+## Check readiness before opening Google
+
+On the API host, run this in the same environment as the running service. It prints only missing or invalid variable names (never secret values):
+
+```sh
+cd backend
+python -c 'from app.features.attachments.drive import configuration_issues; print(configuration_issues() or "Drive settings present and valid in shape")'
+```
+
+A successful check confirms that the variables are present, the callback URL has the expected path, and the encryption key is valid in shape. It does **not** verify the Google Cloud client, the registered callback, or the consent screen. Test these using a permitted Google account. If the encryption key was lost or replaced, disconnect and reconnect to restore access to the originals; files in Google Drive are not deleted.

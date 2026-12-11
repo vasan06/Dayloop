@@ -70,3 +70,21 @@ test("filter a Drive library and preview and download the original file", async 
   await page.getByRole("button",{name:"Preview Sketch.png"}).click();
   await expect(page.getByRole("dialog",{name:"Preview: Sketch.png"}).getByRole("img",{name:"Sketch.png"})).toBeVisible();
 });
+
+test("Drive preflight blocks setup before opening Google and can be rechecked", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("dayloop:local-access", "true"));
+  let configured = false;
+  await page.route("**/api/v1/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/profile")) return route.fulfill({json:{item:{username:"reviewer",display_name:"Reviewer",age:30,role:"working",tour_completed:true}}});
+    if (path.endsWith("/drive/library")) return route.fulfill({json:{configured,connected:false,items:[]}});
+    return route.fulfill({json:{items:[],tasks:[],events:[],upcoming:[],native_habits:[]}});
+  });
+  await page.goto("/notes");
+  await page.getByText("Media library",{exact:true}).click();
+  await expect(page.getByRole("alert")).toContainText("Google Drive hasn’t been set up");
+  await expect(page.getByRole("button",{name:"Connect Google Drive"})).toHaveCount(0);
+  configured = true;
+  await page.getByRole("button",{name:"Check Drive availability"}).click();
+  await expect(page.getByRole("button",{name:"Connect Google Drive"})).toBeVisible();
+});
