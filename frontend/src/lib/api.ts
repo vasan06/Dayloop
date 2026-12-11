@@ -59,12 +59,12 @@ async function directApiRequest<T>(path: string, options: RequestInit, user: Use
     }
   };
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort("timeout"), 20_000);
+  const timeout = window.setTimeout(() => controller.abort("timeout"), options.body instanceof FormData ? 180_000 : 20_000);
   const cancel = () => controller.abort("cancelled");
   if (options.signal?.aborted) cancel();
   else options.signal?.addEventListener("abort", cancel, { once: true });
   const headers = new Headers(options.headers);
-  if (options.body && !headers.has("Content-Type")) {
+  if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
 
@@ -128,6 +128,6 @@ async function directApiRequest<T>(path: string, options: RequestInit, user: Use
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const user = firebaseAuth?.currentUser ?? null;
-  if (!isNativeMobile || path === "/profile/account-deletion" || path.startsWith("/admin/") || path.startsWith("/notifications/native-")) return directApiRequest<T>(path, options, user);
+  if (!isNativeMobile || path.startsWith("/drive/") || path === "/profile/account-deletion" || path.startsWith("/admin/") || path.startsWith("/notifications/native-")) return directApiRequest<T>(path, options, user);
   return mobileRequest<T>(path, options, (url, init = {}) => directApiRequest(url, init, user));
 }

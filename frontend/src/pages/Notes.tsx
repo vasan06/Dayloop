@@ -1,3 +1,4 @@
+import DriveLibrary from "../components/DriveLibrary";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -276,6 +277,7 @@ export function Editor({ id, onDelete, kind = "note", taskTitle = "", embedded =
 
   return (
     <div className={kind === "task" || embedded ? "note-editor embedded-note-editor" : "note-editor"}>
+      <DriveLibrary target={{kind,id}} />
       <div className="note-toolbar">
         <span className="note-save-status" role="status" data-status={status}>
           <StatusIcon aria-hidden="true" />
@@ -395,6 +397,7 @@ export default function Notes() {
         <div><span className="mono">KNOWLEDGE SPACE</span><h1>Notes</h1><p>Capture ideas, structure plans, and keep long-form thinking in one place.</p></div>
         <div className="notes-head-actions"><span>{notes.data?.length ?? 0} pages</span><button className="btn pri" onClick={showNew}><Plus className="ic" />New note</button></div>
       </header>
+      <DriveLibrary />
       <div className="notebook">
         <aside className="notebook-index" aria-label="Note library">
           <div className="notebook-index-head">

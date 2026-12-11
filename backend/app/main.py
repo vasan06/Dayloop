@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException
 from app.api.health import router as health_router
 from app.core.config import get_settings
 from app.features.admin.routes import router as admin_router
+from app.features.attachments.drive import router as drive_router
 from app.features.attachments.routes import router as attachments_router
 from app.features.calendar.routes import router as calendar_router
 from app.features.feedback.routes import router as feedback_router
@@ -149,6 +150,7 @@ def create_app() -> FastAPI:
         native_actions_router,
         search_router,
         attachments_router,
+        drive_router,
     ]
     for router in routers:
         application.include_router(router, prefix="/api/v1")
