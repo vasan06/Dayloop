@@ -28,7 +28,7 @@ for(const width of [360,412,1280]) test("fixed collection geometry and priority 
     if(route==="/tasks"){
       const labels=await page.locator(".task-card-badge").allTextContents();
       expect(labels.sort()).toEqual(["High","Low","Normal","Urgent"]);
-      const colors=await page.locator(".task-list-row").evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).borderTopColor));
+      const colors=await page.locator(".task-list-row").evaluateAll(nodes=>nodes.map(node=>getComputedStyle(node).borderInlineStartColor));
       expect(new Set(colors).size).toBe(4);
       await expect(page.getByText(/Overdue ·/)).toHaveCount(1);
     } else await expect(page.locator(".habit-reminder-mark")).toHaveCount(1);

@@ -1,7 +1,16 @@
 {
-  "version": "1.2.7",
-  "build": 23,
+  "version": "1.2.8",
+  "build": 24,
   "releases": [
+    {
+      "version": "1.2.8",
+      "status": "In development",
+      "changes": [
+        "Tasks use the current theme’s surfaces and labeled priority icons. Urgent cards pulse briefly when motion is enabled.",
+        "Connect your own Google Drive from Notes to upload originals and attach them to tasks and notes. Supported images include original-quality viewing.",
+        "Finance records Cash or UPI. Add named UPI accounts in Finance settings and retain historical account names after archiving."
+      ]
+    },
     {
       "version": "1.2.7",
       "status": "In development",
@@ -148,5 +157,5 @@
       ]
     }
   ],
-  "androidVersionCode": 36
+  "androidVersionCode": 40
 }

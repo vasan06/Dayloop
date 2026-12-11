@@ -1,60 +1,28 @@
-/* Start from the workspace surface and layer semantic accents over it.
-   Labels and icons keep their meaning even in the monochrome preset. */
-.task-collection { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+/* Task surfaces inherit the current preset, including the system theme. */
+.task-collection { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+[data-task-appearance="urgent"] { --task-edge:var(--rose) }
+[data-task-appearance="high"] { --task-edge:var(--amber) }
+[data-task-appearance="normal"] { --task-edge:var(--acc) }
+[data-task-appearance="low"] { --task-edge:var(--blue) }
+[data-task-appearance="completed"] { --task-edge:var(--green) }
+[data-task-appearance="cancelled"] { --task-edge:var(--mute) }
+:root[data-preset="mono"] [data-task-appearance] { --task-edge:var(--mute) }
 .task-collection .task-list-row {
- --task-base:color-mix(in srgb,var(--card) 80%,var(--acc-soft));
- --task-edge:var(--line); --task-ink:var(--ink); --task-glow:var(--mute); --task-band:var(--task-base);
- --task-wash:color-mix(in srgb,var(--task-base) 55%,var(--task-band));
- position:relative; isolation:isolate; display:grid;
- grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"check content actions";
- gap:10px; align-items:center; padding:10px 10px 10px 12px; min-height:94px;
- border-color:var(--task-edge); border-radius:15px; overflow:hidden;
- background:linear-gradient(109deg, var(--task-wash), var(--task-base) 72%);
+ display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+ grid-template-areas:"check content actions"; gap:10px; align-items:center;
+ border-inline-start:3px solid var(--task-edge); background:var(--card);
 }
-.task-collection [data-task-appearance="urgent"] { --task-edge:#c55370; --task-ink:#851831; --task-glow:#e34c73; --task-band:#ffedf1; }
-.task-collection [data-task-appearance="high"] { --task-edge:#b87721; --task-ink:#713c04; --task-glow:#e19c32; --task-band:#fff4df; }
-.task-collection [data-task-appearance="normal"] { --task-edge:#5793c3; --task-ink:#174c78; --task-glow:#4e9ee3; --task-band:#eef7ff; }
-.task-collection [data-task-appearance="low"] { --task-edge:#9879ca; --task-ink:#563184; --task-glow:#a487eb; --task-band:#f7f1ff; }
-.task-collection [data-task-appearance="completed"] { --task-edge:#479976; --task-ink:#126044; --task-glow:#46b288; --task-band:#eaf9f0; }
-
-/* The system fallback also covers the first paint before theme JS runs. */
-@media (prefers-color-scheme:dark) {
- :root:not([data-theme]) .task-collection [data-task-appearance="urgent"] { --task-edge:#b8526d; --task-ink:#ffc0cb; --task-glow:#fc6b92; --task-band:#351e2a; }
- :root:not([data-theme]) .task-collection [data-task-appearance="high"] { --task-edge:#ac7939; --task-ink:#ffda9d; --task-glow:#f1ac52; --task-band:#382a1c; }
- :root:not([data-theme]) .task-collection [data-task-appearance="normal"] { --task-edge:#477fa9; --task-ink:#badfff; --task-glow:#6cb9fb; --task-band:#192d40; }
- :root:not([data-theme]) .task-collection [data-task-appearance="low"] { --task-edge:#8f72c1; --task-ink:#e0ceff; --task-glow:#ac8ff2; --task-band:#2a2240; }
- :root:not([data-theme]) .task-collection [data-task-appearance="completed"] { --task-edge:#3e9b78; --task-ink:#a9efd0; --task-glow:#5fdbac; --task-band:#18342b; }
+@media (prefers-reduced-motion:no-preference) {
+ .task-collection .task-list-row[data-task-appearance="urgent"] { animation:task-urgency 1.4s ease-in-out 2 }
 }
-:root[data-theme="dark"] .task-collection [data-task-appearance="urgent"] { --task-edge:#b8526d; --task-ink:#ffc0cb; --task-glow:#fc6b92; --task-band:#351e2a; }
-:root[data-theme="dark"] .task-collection [data-task-appearance="high"] { --task-edge:#ac7939; --task-ink:#ffda9d; --task-glow:#f1ac52; --task-band:#382a1c; }
-:root[data-theme="dark"] .task-collection [data-task-appearance="normal"] { --task-edge:#477fa9; --task-ink:#badfff; --task-glow:#6cb9fb; --task-band:#192d40; }
-:root[data-theme="dark"] .task-collection [data-task-appearance="low"] { --task-edge:#8f72c1; --task-ink:#e0ceff; --task-glow:#ac8ff2; --task-band:#2a2240; }
-:root[data-theme="dark"] .task-collection [data-task-appearance="completed"] { --task-edge:#3e9b78; --task-ink:#a9efd0; --task-glow:#5fdbac; --task-band:#18342b; }
-
-/* Mono stays monochrome. Badge text and icon still distinguish every state. */
-:root[data-preset="mono"] .task-collection .task-list-row {
- --task-edge:var(--line); --task-ink:var(--ink); --task-glow:var(--mute); --task-band:var(--acc-soft);
+@keyframes task-urgency {
+ 50% { background-color:color-mix(in srgb,var(--rose) 9%,var(--card)) }
 }
-:root[data-preset="mono"] .task-collection .task-list-row > .chk.on {
- color:var(--acc); background:var(--acc-soft); border-color:var(--acc);
-}
-
-.task-card-art {
- position:absolute; inset:0 0 0 auto; width:90px; display:grid; place-items:center;
- z-index:-1; overflow:clip; pointer-events:none; color:var(--task-glow);
-}
-.task-card-art::before {
- content:""; position:absolute; inset:-10% -32% -12% 14%;
- border-inline-start:1px solid color-mix(in srgb,var(--task-glow) 55%,transparent);
- border-radius:24px; transform:skewX(-20deg);
- background:linear-gradient(129deg,color-mix(in srgb,var(--task-glow) 28%,transparent),transparent 63%);
-}
-.task-card-art svg { width:30px; height:30px; position:relative; margin-top:26px; }
 .task-card-body { grid-area:content; min-width:0; display:grid; justify-items:start; gap:4px; }
 .task-card-badge {
  display:inline-flex; align-items:center; gap:4px; border-radius:100px;
- padding:2px 7px; min-height:21px; color:var(--task-ink); background:var(--task-band);
- border:1px solid var(--task-edge); text-transform:uppercase; font-size:10px; line-height:1.3; font-weight:750; letter-spacing:.045em;
+ padding:2px 7px; min-height:21px; color:var(--ink); background:var(--card);
+ border:1px solid color-mix(in srgb,var(--task-edge) 55%,var(--line)); text-transform:uppercase; font-size:10px; line-height:1.3; font-weight:750; letter-spacing:.045em;
 }
 .task-collection .task-list-row > .chk { grid-area:check; }
 .task-collection .task-list-row > .chk:not(.on) .ic { visibility:hidden; }
@@ -70,8 +38,6 @@
 
 @media (max-width:400px) {
  .task-collection .task-list-row { gap:7px; padding-inline:8px; }
- .task-card-art { width:72px; }
- .task-card-art svg { width:26px; height:26px; }
 }
 .habit-feed {display:grid; grid-template-columns:minmax(0,1fr); gap:12px}
 .habit-feed .habit-card {position:relative; display:flex; flex-direction:column; gap:9px; min-height:0; min-width:0}

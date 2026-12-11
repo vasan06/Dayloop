@@ -72,12 +72,55 @@ def get_transactions(month: str | None = None, user: dict = Depends(get_current_
     date_filter = "AND transaction_date >= %s AND transaction_date < %s::date + interval '1 month' " if start else ""
     return {
         "items": fetch_all(
-            "SELECT id,category_id,transaction_type,amount,currency,transaction_date,description,created_at "
+            "SELECT id,category_id,transaction_type,amount,currency,transaction_date,description,created_at,payment_method,upi_account_id,upi_account_name "
             "FROM finance_transactions WHERE user_id=%s AND voided_at IS NULL "
             + date_filter + "ORDER BY transaction_date DESC,created_at DESC LIMIT 250",
             (user["id"], start, start) if start else (user["id"],),
         )
     }
+
+
+@router.get("/upi-accounts")
+def upi_accounts(user: dict = Depends(get_current_user)) -> dict:
+    return {"items": fetch_all("SELECT id,name FROM upi_accounts WHERE user_id=%s AND archived_at IS NULL ORDER BY name", (user["id"],))}
+
+
+@router.post("/upi-accounts", status_code=201)
+def add_upi_account(payload: dict, user: dict = Depends(get_current_user)) -> dict:
+    name = payload.get("name")
+    if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
+        raise HTTPException(422, "Enter an account name of up to 80 characters.")
+    row = fetch_one("INSERT INTO upi_accounts(user_id,name) VALUES (%s,%s) ON CONFLICT DO NOTHING RETURNING id,name",
+                    (user["id"], name.strip()))
+    if not row:
+        raise HTTPException(409, "An account with that name already exists.")
+    return {"item": row}
+
+
+@router.delete("/upi-accounts/{account_id}", status_code=204)
+def archive_upi_account(account_id: UUID, user: dict = Depends(get_current_user)) -> Response:
+    if not fetch_one("UPDATE upi_accounts SET archived_at=now() WHERE user_id=%s AND id=%s AND archived_at IS NULL RETURNING id",
+                     (user["id"], account_id)):
+        raise HTTPException(404, "UPI account unavailable.")
+    return Response(status_code=204)
+
+
+def transaction_payment(connection, payload, owner):
+    method = payload.get("payment_method")
+    account = payload.get("upi_account_id")
+    if method not in (None, "cash", "upi") or (method != "upi" and account is not None):
+        raise HTTPException(422, "Select Cash or UPI. Only UPI accepts an account.")
+    if method != "upi":
+        return method, None, None
+    try:
+        account = UUID(str(account))
+    except ValueError as error:
+        raise HTTPException(422, "Select a UPI account.") from error
+    row = connection.execute("SELECT name FROM upi_accounts WHERE user_id=%s AND id=%s AND archived_at IS NULL FOR SHARE",
+                             (owner, account)).fetchone()
+    if not row:
+        raise HTTPException(422, "The selected UPI account is unavailable.")
+    return method, account, row["name"]
 
 
 @router.post("/transactions", status_code=201)
@@ -106,6 +149,7 @@ def create_transaction(payload: dict, user: dict = Depends(get_current_user)) ->
     if category_name and category_id:
         raise HTTPException(status_code=422, detail="Specify a category name or an existing category ID.")
     with get_connection() as connection:
+        payment = transaction_payment(connection, payload, user["id"])
         if category_id and not connection.execute(
             "SELECT id FROM finance_categories WHERE id=%s AND user_id=%s AND category_type=%s",
             (category_id, user["id"], transaction_type),
@@ -120,12 +164,26 @@ def create_transaction(payload: dict, user: dict = Depends(get_current_user)) ->
             category_id = category["id"]
         transaction = connection.execute(
             "INSERT INTO finance_transactions "
-            "(user_id,category_id,transaction_type,amount,currency,transaction_date,description) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING *",
+            "(user_id,category_id,transaction_type,amount,currency,transaction_date,description,payment_method,upi_account_id,upi_account_name) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *",
             (user["id"], category_id, transaction_type, amount, currency, transaction_date,
-             str(payload.get("description", ""))[:240]),
+             str(payload.get("description", ""))[:240], *payment),
         ).fetchone()
     return {"item": transaction}
+
+
+@router.patch("/transactions/{transaction_id}")
+def edit_transaction_payment(transaction_id: UUID, payload: dict, user: dict = Depends(get_current_user)) -> dict:
+    if payload.get("payment_method") not in ("cash", "upi"):
+        raise HTTPException(422, "Choose Cash or UPI.")
+    with get_connection() as db:
+        payment = transaction_payment(db, payload, user["id"])
+        row = db.execute("UPDATE finance_transactions SET payment_method=%s,upi_account_id=%s,upi_account_name=%s "
+                         "WHERE user_id=%s AND id=%s AND voided_at IS NULL RETURNING *",
+                         (*payment,user["id"],transaction_id)).fetchone()
+        if not row:
+            raise HTTPException(404, "Transaction unavailable.")
+    return {"item": row}
 
 
 @router.get("/categories")

@@ -12,3 +12,6 @@ ruff>=0.9,<1
 
 # FastAPI telemetry still uses the pre-1.46 logger call signature.
 opentelemetry-api<1.46
+
+Pillow>=12.2,<14
+cryptography>=46,<52

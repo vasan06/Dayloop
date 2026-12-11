@@ -84,6 +84,9 @@ export type TrackerEntry = { id: string; recorded_at: string; numeric_value: num
 export type NoteBlock = { id?: string; block_type: string; content: { text?: string }; position?: number };
 
 export type Transaction = {
+  payment_method?: "cash" | "upi" | null;
+  upi_account_id?: string | null;
+  upi_account_name?: string | null;
   id: string;
   category_id: string | null;
   transaction_type: "income" | "expense";

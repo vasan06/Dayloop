@@ -130,3 +130,26 @@ test("changing transaction currency uses the matching Finance summary and list",
   await expect(page.getByText("Income · USD")).toBeVisible();
   await expect.poll(() => requestedCurrency).toBe("USD");
 });
+
+test("UPI requires a named account and Cash omits it", async ({page})=>{
+  await page.route("**/api/v1/finance/upi-accounts", route=>route.fulfill({json:{items:[{id:"account",name:"Daily spending"}]}}));
+  let payload: Record<string,unknown> = {};
+  await page.route("**/api/v1/finance/transactions",route=>{
+    payload=route.request().postDataJSON() || {};
+    return route.fulfill({json:{item:payload}});
+  });
+  for (const method of ["upi","cash"]) {
+    await page.goto("/finance?new=1");
+    const form=page.getByRole("dialog", {name:"Add transaction"});
+    await form.getByLabel("Amount (INR)").fill("12");
+    await form.getByRole("radio",{name:"UPI"}).check();
+    const account=form.getByRole("combobox",{name:/UPI account/});
+    await expect(account).toHaveAttribute("required","");
+    await account.selectOption("account");
+    if(method==="cash") await form.getByRole("radio",{name:"Cash"}).check();
+    await form.getByRole("button",{name:"Save transaction"}).click();
+    await expect(form).toHaveCount(0);
+    expect(payload.payment_method).toBe(method);
+    expect(payload.upi_account_id).toBe(method==="upi" ? "account" : undefined);
+  }
+});

@@ -1,0 +1,17 @@
+# Deploying the private Google Drive library
+
+In Google Cloud, enable the Google Drive API, configure the OAuth consent screen and declare only `https://www.googleapis.com/auth/drive.file`. Create a Web application OAuth client. Register the exact public HTTPS URL of the API callback, typically `https://api.example.com/api/v1/drive/callback`. Add authorized testers while the consent screen is in testing. Production deployments must complete the applicable Google publishing requirements.
+
+Configure these secrets and settings **on the API server**. Restart after changing them.
+
+- `DAYLOOP_DRIVE_CLIENT_ID` and `DAYLOOP_DRIVE_CLIENT_SECRET` come from the same Web application client.
+- `DAYLOOP_DRIVE_REDIRECT_URI` must exactly match the registered callback.
+- `DAYLOOP_DRIVE_ENCRYPTION_KEY` is a stable Fernet key. Generate it using Python’s `Fernet.generate_key()` and keep it in the deployment secret manager. Back it up securely. Losing it requires reconnection.
+
+Configure reverse-proxy and ASGI access logging to omit OAuth callback query strings (for Uvicorn use `--no-access-log`). Run the database migrations. OAuth codes and tokens must stay out of request/body tracing. Production requires authenticated DayLoop sessions and TLS. Android users open Google consent in their system browser and enter the one-time confirmation back in the app.
+
+Open **Notes → Media library → Connect Google Drive**. Complete Google consent and enter the confirmation in the same DayLoop account within ten minutes. Task and Note editors expose **Drive attachments** for uploading or linking existing library entries. All formats upload as original bytes, up to 25 MiB per file. Small JPEG previews may accompany supported raster images. Choose **View original quality** on supported images to retrieve the original bytes directly from Drive. Open or download the original for editing. Drive chooses the viewer for supported formats. For other formats, download the original and open it in a suitable app.
+
+Disconnect removes DayLoop’s stored connection and keeps files in Drive. Manage Google’s grant separately in the Google Account third-party connections page. Reconnecting the same Google account restores its library. Detaching only removes the link to that Task or Note.
+
+[Google OAuth web-server deployment](https://developers.google.com/identity/protocols/oauth2/web-server) · [Drive API authorization scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth)
