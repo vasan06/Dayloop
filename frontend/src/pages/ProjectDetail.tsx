@@ -291,7 +291,7 @@ export default function ProjectDetail() {
                   const isDone = t.status === "completed";
                   const overdue = isOverdue(t);
                   return (
-                    <div key={t.id} className={`li ${isDone ? "done" : ""}`}>
+                    <div key={t.id} data-task-appearance={taskAppearance(t)} className={`li task-priority-frame task-project-row ${isDone ? "done" : ""}`}>
                       <Check22
                         on={isDone}
                         label={`Toggle ${t.title}`}

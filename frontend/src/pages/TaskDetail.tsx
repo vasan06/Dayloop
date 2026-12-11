@@ -178,7 +178,7 @@ export default function TaskDetail() {
       <div className="g">
         {/* Left Column (s8) - Task Details */}
         <div className="s8" style={{ display: "grid", gap: 14 }}>
-          <Card>
+          <Card className="task-priority-frame" data-task-appearance={taskAppearance(task)}>
             <div className="row sb wrap" style={{ marginBottom: 14, gap: 10 }}>
               <div className="row wrap" style={{ gap: 8 }}>
                 <span className={`pill ${STATUS_PILL[task.status]?.cls ?? ""}`}>

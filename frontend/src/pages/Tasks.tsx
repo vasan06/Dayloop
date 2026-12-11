@@ -70,7 +70,7 @@ export default function Tasks() {
           const appearance = taskAppearance(t);
           const projectLabel = projectName(t.project_id);
           return (
-          <div key={t.id} data-task-id={t.id} data-priority={t.priority} data-task-status={t.status} data-task-appearance={appearance} className="li task-list-row">
+          <div key={t.id} data-task-id={t.id} data-priority={t.priority} data-task-status={t.status} data-task-appearance={appearance} className="li task-list-row task-priority-frame">
             <Check22 on={t.status === "completed"} label={`Toggle ${t.title}`} onClick={() => { if (update.isPending) return; const completing=t.status !== "completed"; update.mutate({ id: t.id, status: completing ? "completed" : "not_started" }, { onSuccess: () => { if (completing) confetti(); }, onError: (error) => toast(error.message, "error") }); }} />
             <div className="task-card-body">
               <TaskBadge appearance={appearance} />
