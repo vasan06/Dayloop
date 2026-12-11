@@ -142,8 +142,22 @@ def get_current_user(
             detail = f"{detail} ({type(error).__name__}: {error})"
         raise HTTPException(status_code=401, detail=detail) from error
 
+    return sync_firebase_account(claims)
+
+
+def sync_firebase_account(claims: dict, *, designated_owner_email: str | None = None) -> dict:
+    """Upsert a trusted Firebase identity while respecting disabled and deleted accounts."""
     from app.core.database import get_connection
     with get_connection() as connection:
+        if designated_owner_email:
+            lock_identity(connection, "dayloop:designated-owner:" + designated_owner_email)
+            conflict = connection.execute(
+                "SELECT 1 FROM users WHERE lower(btrim(email))=%s AND firebase_uid<>%s "
+                "AND firebase_uid NOT LIKE 'local:%%' LIMIT 1",
+                (designated_owner_email, claims["uid"]),
+            ).fetchone()
+            if conflict:
+                raise HTTPException(409, "Owner access does not match the existing Firebase identity.")
         lock_identity(connection, claims["uid"])
         if connection.execute("SELECT 1 FROM account_deletions WHERE uid_hash=%s", (uid_hash(claims["uid"]),)).fetchone():
             raise HTTPException(410, "This DayLoop account has been permanently deleted or is awaiting final cleanup.")
