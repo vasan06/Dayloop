@@ -246,11 +246,12 @@ def streak_overview(user: dict = Depends(get_current_user)) -> dict:
             "active_today": habit_is_scheduled(habit_day, habit["schedule_type"] or "daily", habit["schedule_config"] or {}),
             "today_status": next((e["status"] for e in history if e["entry_date"] == habit_day), None),
         })
-        logged = {entry["entry_date"]: entry for entry in history}
+        logged = {entry["entry_date"]: entry for entry in entries[habit["id"]]}
         for event in result["events"]:
             entry = logged.get(event["event_date"], {})
             events.append({**event, "habit_id": habit["id"], "reason": entry.get("note", ""),
-                           "created_at": entry.get("updated_at")})
+                           "created_at": entry.get("updated_at"), "recorded": bool(entry),
+                           "note_required": entry_note_required(habit, entry.get("status"))})
 
     task_days = fetch_all(
         "SELECT (due_at AT TIME ZONE %s)::date AS day, bool_and(status='completed') AS complete FROM tasks "
@@ -286,19 +287,27 @@ def get_entries(habit_id: UUID, user: dict = Depends(get_current_user)) -> dict:
     }
 
 
+def entry_note_required(habit, status):
+    return status == "skipped" or (
+        status == "completed" and (habit["daily_note_required"] or habit["measurement_type"] == "text")
+    )
+
+
+def validate_entry_note(habit, status, note):
+    if not isinstance(note, str):
+        raise HTTPException(422, "Habit notes must be text.")
+    if entry_note_required(habit, status) and not note.strip():
+        raise HTTPException(422, "A skip requires a note." if status == "skipped" else "A note is required for this check-in.")
+    return note
+
+
 def validate_entry(habit, entry_date, payload):
     if payload.get("status") not in ("completed", "skipped", "missed", "failed"):
         raise HTTPException(422, "Unsupported habit entry status.")
     if entry_date > local_today(habit.get("timezone") or "Asia/Kolkata"):
         raise HTTPException(status_code=422, detail="Habit entries cannot be dated in the future.")
     status = payload["status"]
-    note = payload.get("note", "")
-    if not isinstance(note, str):
-        raise HTTPException(422, "Habit notes must be text.")
-    if status == "skipped" and not note.strip():
-        raise HTTPException(status_code=422, detail="A skip requires a note.")
-    if status == "completed" and (habit["daily_note_required"] or habit["measurement_type"] == "text") and not note.strip():
-        raise HTTPException(422, "A note is required for this check-in.")
+    note = validate_entry_note(habit, status, payload.get("note", ""))
     value = measurement(payload.get("value"))
     if status == "completed" and habit["measurement_type"] in {"quantity", "duration"} and value is None:
         raise HTTPException(422, "A numeric measurement is required for this check-in.")
@@ -333,6 +342,30 @@ def save_entry(
         (habit_id, entry_date, status, value, note),
     )
     return {"item": entry}
+
+
+@router.patch("/{habit_id}/entries/{entry_date}/note")
+def update_entry_note(
+    habit_id: UUID, entry_date: date, payload: dict, user: dict = Depends(get_current_user)
+) -> dict:
+    # Lock the actual, owner-scoped check-in while validating its existing outcome.
+    # Do not call the normal upsert: changing a comment must never recalculate status.
+    with get_connection() as conn:
+        entry = conn.execute(
+            "SELECT e.status,h.daily_note_required,h.measurement_type FROM habit_entries e "
+            "JOIN habits h ON h.id=e.habit_id WHERE h.id=%s AND h.user_id=%s "
+            "AND h.archived_at IS NULL AND e.entry_date=%s FOR UPDATE OF e, h",
+            (habit_id, user["id"], entry_date),
+        ).fetchone()
+        if not entry:
+            raise HTTPException(404, "Habit entry not found.")
+        note = validate_entry_note(entry, entry["status"], payload.get("note")).strip()
+        updated = conn.execute(
+            "UPDATE habit_entries SET note=%s,updated_at=now() WHERE habit_id=%s AND entry_date=%s "
+            "RETURNING entry_date,status,value,note,updated_at",
+            (note, habit_id, entry_date),
+        ).fetchone()
+        return {"item": updated}
 
 
 @router.delete("/{habit_id}/entries/{entry_date}", status_code=204)

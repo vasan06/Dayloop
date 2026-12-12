@@ -8,6 +8,7 @@ import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../lib/api";
 import { Flame, Plus, Trash2, CheckCircle2, Circle, CalendarClock } from "lucide-react";
 import { Card, CardHead, ConfirmModal, Empty, ErrorBox, FormModal, PageHead, Progress, Skeleton, confetti, type FieldDef } from "../components/ui";
+import { HabitEntryNote } from "../components/HabitEntryNote";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import { HabitProgressChart, Heatmap } from "../components/charts";
 import { useClearHabitEntry, useCheckHabit, useCreateHabit, useDeleteHabit, useHabitEntries, useHabitInsights, useHabits, useUpdateHabit } from "../hooks/data";
@@ -16,8 +17,8 @@ import { addDays, isoDate } from "../lib/format";
 import { habitToday, habitBucket } from "../lib/habitStatus";
 import type { Habit, HabitEntry } from "../lib/types";
 
-function HabitHistory({ id, name, today }: { id: string; name: string; today: string }) {
-  const entries = useHabitEntries(id);
+function HabitHistory({ habit, today }: { habit: Habit; today: string }) {
+  const entries = useHabitEntries(habit.id);
   const month = useHistoryMonth(today);
   const days = Array.from({ length: month.end.getDate() }, (_, index) => addDays(month.start, index));
   const done = new Set((entries.data ?? []).filter((entry) => entry.status === "completed").map((entry) => entry.entry_date.slice(0, 10)));
@@ -25,9 +26,18 @@ function HabitHistory({ id, name, today }: { id: string; name: string; today: st
   if (entries.isError) return <ErrorBox error={entries.error} retry={() => void entries.refetch()} />;
   return <>
     <MonthNavigation month={month} context="habit" />
-    <Heatmap name={name} values={days.map((day) => Number(done.has(isoDate(day))))}
+    <Heatmap name={habit.name} values={days.map((day) => Number(done.has(isoDate(day))))}
       cells={days.map((day) => done.has(isoDate(day)) ? 4 : 0)} startWeekday={month.start.getDay()}
       tips={days.map((day) => `${day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}\n${done.has(isoDate(day)) ? "Done" : "—"}`)} />
+    {(entries.data ?? []).filter(entry => entry.entry_date.slice(0, 7) === month.key).map(entry => {
+      const date = entry.entry_date.slice(0, 10);
+      const status = { completed: "Completed", skipped: "Skipped", missed: "Declined", failed: "Target not reached" }[entry.status];
+      return <div className="li" style={{ display: "block" }} key={date}>
+        <b>{date} · {status}</b>
+        <HabitEntryNote id={habit.id} date={date} note={entry.note}
+          required={entry.status === "skipped" || (entry.status === "completed" && (habit.daily_note_required || habit.measurement_type === "text"))} />
+      </div>;
+    })}
   </>;
 }
 
@@ -195,7 +205,7 @@ export default function Habits() {
               <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setSkipping(h);}}>Skip</button>
             </div>
             <button type="button" className="habit-history-toggle" aria-expanded={historyOpen.has(h.id)} onClick={() => setHistoryOpen((current) => { const next = new Set(current); next.has(h.id) ? next.delete(h.id) : next.add(h.id); return next; })}>{historyOpen.has(h.id) ? "Hide progress" : "View progress"}</button>
-            {historyOpen.has(h.id) && <div className="habit-history-panel"><HabitHistory id={h.id} name={h.name} today={habitToday(h)} /></div>}
+            {historyOpen.has(h.id) && <div className="habit-history-panel"><HabitHistory habit={h} today={habitToday(h)} /></div>}
           </Card>
         ))}</div>
       )}

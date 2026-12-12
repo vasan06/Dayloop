@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, Flame } from "lucide-react";
+import { HabitEntryNote } from "./HabitEntryNote";
 import { ProjectIcon } from "./ProjectIcon";
 import { habitIconKey } from "../lib/habitIcons";
 
 import { AxisBars } from "./InteractiveCharts";
 
-type Event = { habit_id: string | null; event_type: string; event_date: string; streak_length?: number; reason?: string };
+type Event = { habit_id: string | null; event_type: string; event_date: string; streak_length?: number; reason?: string; recorded?: boolean; note_required?: boolean };
 type Habit = { icon?: string | null; habit_id: string; name: string; current: number; start?: string | null; last_update?: string; best?: number; created_day?: string; schedule_type?: string; weekdays?: number[]; color?: string | null; active_today?: boolean; today_status?: string | null };
 type Status = "completed" | "failed" | "missed" | "skipped" | "unscheduled" | "future" | "pending";
 const completed = (event: Event) => ["started","continued","resumed","completed"].includes(event.event_type);
@@ -52,10 +53,15 @@ function History({habit,events,today}:{habit:Habit;events:Event[];today:string})
       <span className="sr-only">{fmt(d)}: {labels[state]}</span>
     </button>;
   })}</div>;
+  const selectedEvent = selected ? byDate.get(selected) : undefined;
   return <section className="streak-expanded" aria-label={habit.name+" history"}>
     <div className="streak-period" role="group" aria-label="History period">{(["30","90","all"] as const).map(p=><button key={p} aria-pressed={period===p} onClick={()=>{setPeriod(p);setSelected(null);}}>{p==="all"?"All":p+" days"}</button>)}</div>
     {[...months].reverse().map(([month,values])=><details key={period+":"+month} className="streak-month" open={period!=="all"}><summary>{new Date(month+"-01T00:00:00Z").toLocaleDateString(undefined,{month:"long",year:"numeric",timeZone:"UTC"})}</summary>{renderDays(values)}</details>)}
-    {selected&&<div role="status" className="streak-day-detail"><b>{fmt(selected)} - {labels[status(habit,selected,today,byDate.get(selected))]}</b>{byDate.get(selected)?.reason&&<p>{byDate.get(selected)?.reason}</p>}</div>}
+    {selected && <div className="streak-day-detail">
+      <b role="status">{fmt(selected)} - {labels[status(habit,selected,today,selectedEvent)]}</b>
+      {selectedEvent?.recorded ? <HabitEntryNote key={selected} id={habit.habit_id} date={selected}
+        note={selectedEvent.reason} required={selectedEvent.note_required} /> : selectedEvent?.reason && <p>{selectedEvent.reason}</p>}
+    </div>}
     <div className="streak-legend">{(["completed","failed","skipped","pending"] as Status[]).map(s=><span key={s}><i className={"state-"+s}/>{labels[s]}</span>)}</div>
   </section>;
 }
