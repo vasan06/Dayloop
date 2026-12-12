@@ -4,9 +4,6 @@
 [data-task-appearance="high"] { --task-edge:var(--amber) }
 [data-task-appearance="normal"] { --task-edge:var(--acc) }
 [data-task-appearance="low"] { --task-edge:var(--blue) }
-[data-task-appearance="completed"] { --task-edge:var(--green) }
-[data-task-appearance="cancelled"] { --task-edge:var(--mute) }
-:root[data-preset="mono"] [data-task-appearance] { --task-edge:var(--mute) }
 .task-collection .task-list-row {
  display:grid; grid-template-columns:auto minmax(0,1fr) auto;
  grid-template-areas:"check content actions"; gap:10px; align-items:center;
@@ -14,13 +11,11 @@
 }
 .task-card-body { grid-area:content; min-width:0; display:grid; justify-items:start; gap:4px; }
 .task-card-badge {
- display:inline-flex; align-items:center; gap:5px; border-radius:8px;
- padding:2px 7px 2px 3px; min-height:24px; color:var(--ink);
- background:color-mix(in srgb,var(--task-edge) 9%,var(--card));
- border:1px solid color-mix(in srgb,var(--task-edge) 32%,var(--line));
- font-size:11px; line-height:1.25; font-weight:720;
+ display:inline-flex; align-items:center; border-radius:5px;
+ padding:3px 7px; min-height:21px; color:color-mix(in srgb,var(--task-edge) 43%,var(--ink));
+ background:color-mix(in srgb,var(--task-edge) 13%,var(--card));
+ font-size:11px; line-height:1.25; font-weight:740; white-space:nowrap;
 }
-.task-badge-icon { display:grid; place-items:center; flex:none; width:18px; height:18px; border-radius:5px; background:color-mix(in srgb,var(--task-edge) 24%,var(--card)); }
 .task-collection .task-list-row > .chk { grid-area:check; }
 .task-collection .task-list-row > .chk:not(.on) .ic { visibility:hidden; }
 .task-collection .task-list-row .task-list-title { grid-area:auto; color:inherit; padding:0; text-decoration:none; line-height:1.3; }
@@ -31,10 +26,11 @@
 .task-card-project { display:inline-flex; align-items:center; gap:4px; color:var(--mute); font-size:11px; min-width:0; overflow-wrap:anywhere; }
 .task-card-project svg { flex:none; }
 .task-collection .task-list-row .task-list-actions { align-self:start; }
-.task-collection [data-task-appearance="completed"] .task-list-title b { text-decoration:line-through; }
+.task-collection [data-task-status="completed"] .task-list-title b { text-decoration:line-through; }
 
-@media (max-width:400px) {
- .task-collection .task-list-row { gap:7px; padding-inline:10px; }
+@media (max-width:560px) {
+ .task-collection .task-list-row { grid-template-columns:auto minmax(0,1fr); grid-template-areas:"check content" ". actions"; gap:5px 8px; }
+ .task-collection .task-list-row .task-list-actions { justify-self:stretch; justify-content:flex-end; }
 }
 .habit-feed {display:grid; grid-template-columns:minmax(0,1fr); gap:12px}
 .habit-feed .habit-card {position:relative; display:flex; flex-direction:column; gap:9px; min-height:0; min-width:0}
@@ -47,34 +43,30 @@
 .habit-feed .habit-card[data-habit-status="skipped"] .habit-outcome {color:var(--mute)}
 .habit-feed .habit-card[data-habit-status="completed"] .habit-outcome {color:var(--green)}
 
-/* A progress-like highlight travels around the edge; task text stays on the workspace surface. */
-@property --task-sweep-angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+/* A solid priority rail frames the left edge; the short segment never reports progress. */
 .task-priority-frame[data-task-appearance] {
- position:relative; isolation:isolate;
- border:1px solid color-mix(in srgb,var(--task-edge) 58%,var(--line));
- border-radius:12px; min-width:0;
+ position:relative; isolation:isolate; min-width:0; border-radius:12px;
+ border:1px solid var(--line);
+ box-shadow:inset 4px 0 0 var(--task-edge);
+ padding-inline-start: max(14px, var(--task-row-inset, 14px));
 }
-.task-priority-frame[data-task-appearance="urgent"] { --task-sweep-time:2.8s; }
-.task-priority-frame[data-task-appearance="high"] { --task-sweep-time:3.4s; }
-.task-priority-frame[data-task-appearance="normal"] { --task-sweep-time:4.2s; }
-.task-priority-frame[data-task-appearance="low"] { --task-sweep-time:5s; }
-.task-priority-dot { width:6px; height:6px; flex:none; background:var(--task-edge); border-radius:50%; }
+.task-priority-frame[data-task-appearance]::after {
+ content:""; position:absolute; z-index:0; pointer-events:none; inset-inline-start:0;
+ inset-block-start:8%; width:3px; height:34%; border-radius:4px;
+ background:color-mix(in srgb,var(--task-edge) 35%,var(--ink)); opacity:0;
+}
+@media (prefers-reduced-motion:no-preference) {
+ :root:not([data-motion="reduce"]) .task-priority-frame:not([data-task-status="completed"],[data-task-status="cancelled"])::after {
+   animation:task-rail-travel 3.8s ease-in-out infinite alternate;
+   opacity:.8;
+ }
+}
+@keyframes task-rail-travel { from{inset-block-start:8%} to{inset-block-start:58%} }
+.task-status-select {
+ appearance:auto; align-self:center; min-height:32px; min-width:0; max-width:127px;
+ margin-inline-end:4px; padding:2px 3px; background:var(--card); color:var(--ink);
+ border:1px solid var(--line); border-radius:7px; font:inherit; font-size:11px;
+}
+.task-status-select:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
 .task-project-row { gap:8px; margin-block:6px; }
-@supports (mask-composite: exclude) {
- .task-priority-frame:is([data-task-appearance="urgent"],[data-task-appearance="high"],[data-task-appearance="normal"],[data-task-appearance="low"])::after {
-   content:""; position:absolute; pointer-events:none; inset:-1px; border-radius:inherit; padding:2px;
-   background:conic-gradient(from var(--task-sweep-angle),transparent 0% 72%,var(--task-edge) 89%,transparent 100%);
-   mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
-   mask-composite:exclude; opacity:0;
- }
- @media (prefers-reduced-motion:no-preference) {
-  :root:not([data-motion="reduce"]) .task-priority-frame::after { animation:task-border-sweep var(--task-sweep-time) linear infinite; }
-  :root:not([data-motion="reduce"]) .task-priority-dot { animation:task-label-blink 2.8s ease-in-out infinite; }
- }
-}
-@keyframes task-border-sweep {
- from { --task-sweep-angle:0deg; opacity:.88; }
- to { --task-sweep-angle:360deg; opacity:.88; }
-}
-@keyframes task-label-blink { 50% { opacity:.35; } }
 @media (max-width:400px) { .task-project-row { flex-wrap:wrap; } }
