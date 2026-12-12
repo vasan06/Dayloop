@@ -81,7 +81,7 @@ export const useStreakOverview = () => useQuery({
     today: string;
     combined: { current: number; last_update: string };
     habits: Array<{ habit_id: string; name: string; icon?: string | null; current: number; start: string | null; last_update: string; break_date: string | null; best?: number; created_day?: string; schedule_type?: string; weekdays?: number[]; color?: string | null; active_today?: boolean; today_status?: string | null }>;
-    events: Array<{ habit_id: string | null; event_type: string; event_date: string; streak_length: number; reason: string; created_at: string }>;
+    events: Array<{ habit_id: string | null; event_type: string; event_date: string; streak_length: number; reason: string; created_at: string; recorded?: boolean; note_required?: boolean }>;
     longest: number;
   }>("/habits/streaks/overview"),
 });
@@ -166,6 +166,11 @@ function useRefreshHabitCheckIn() {
     ));
   };
 }
+
+export const useUpdateHabitEntryNote = () =>
+  useAction(({ id, date, note }: { id: string; date: string; note: string }) =>
+    apiRequest<{ item: HabitEntry }>(`/habits/${id}/entries/${date}/note`, { method: "PATCH", ...json({ note }) }),
+  [["habit-entries"], ["streaks"]], "Comment saved");
 
 export function useCheckHabit() {
   const refresh = useRefreshHabitCheckIn();

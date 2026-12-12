@@ -18,7 +18,8 @@ for(const width of [360,412]) for(const theme of ["light","dark"]){
     await sheet.getByRole("button",{name:/Sleep/}).click();
     await expect(sheet.locator(".streak-day")).toHaveCount(30);
     await sheet.getByRole("button",{name:/Dec 1: Failed|1 Dec: Failed/}).click();
-    await expect(sheet.getByRole("status")).toContainText("Late night");
+    await expect(sheet.getByRole("status")).toContainText("Failed");
+    await expect(sheet.locator(".streak-day-detail").getByText("Late night",{exact:true})).toBeVisible();
     expect(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
     expect(await sheet.locator(".streak-day-grid").evaluateAll(grids=>grids.every(grid=>{const parent=grid.getBoundingClientRect();return Array.from(grid.children).every(cell=>{const b=cell.getBoundingClientRect();return b.left>=parent.left-1&&b.right<=parent.right+1;})}))).toBeTruthy();
     await page.screenshot({path:`docs/screenshots/item-2-${width}-${theme}.png`});

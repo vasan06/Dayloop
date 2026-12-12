@@ -71,15 +71,16 @@ test("successful Finance transaction create/delete closes; failures keep the dia
   await expect(create).toHaveCount(0);
   expect(saves).toBe(2);
   await expect(page).toHaveURL(/\/finance$/);
-  const remove = page.getByRole("button", { name: "Delete transaction Coffee" });
-  await page.getByRole("button", { name: "Transaction actions: Coffee" }).click();
-  await remove.click();
+  const entry = page.getByRole("button", { name: "Coffee", exact: true });
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
+  await entry.click();
+  await page.getByRole("dialog", { name: "Transaction details" }).getByRole("button", {name:"Delete",exact:true}).click();
   const confirm = page.getByRole("dialog", { name: "Delete transaction?" });
   await confirm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(confirm.getByRole("alert")).toHaveText("Please retry");
   await confirm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(confirm).toHaveCount(0);
-  await expect(remove).toHaveCount(0);
+  await expect(entry).toHaveCount(0);
 });
 
 test("budget and savings create dialogs only close after a successful save", async ({ page }) => {
@@ -201,7 +202,7 @@ test("every monthly transaction remains in page flow without a side-scroll pane"
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.parent + 1);
 });
 
-test("ledger keeps all five columns aligned on phones and desktop", async ({ page }) => {
+test("ledger keeps all four columns aligned on phones and desktop", async ({ page }) => {
   await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({ json: { items: [
     { id:"a", transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR", amount:1000.25, description:"Coffee", payment_method:"cash" },
     { id:"b", transaction_type:"income", transaction_date:"2026-12-10", currency:"INR", amount:50, description:"Refund" },
@@ -210,7 +211,7 @@ test("ledger keeps all five columns aligned on phones and desktop", async ({ pag
   const table = page.getByRole("table",{name:"Monthly transactions"});
   for (const width of [320, 360, 412, 768, 1280]) {
     await page.setViewportSize({width,height:720});
-    for (const name of ["Date","Description","Category","Amount","Actions"]) {
+    for (const name of ["Date","Entry","Category","Amount"]) {
       await expect(table.getByRole("columnheader",{name,exact:true})).toBeVisible({timeout:3000});
     }
     const positions = await table.evaluate(el => ({
@@ -227,11 +228,41 @@ test("ledger keeps all five columns aligned on phones and desktop", async ({ pag
       viewportFits:document.documentElement.scrollWidth <= innerWidth + 1,
     }));
     expect(positions).toMatchObject({head:"table-header-group",table:"table",row:"table-row",viewportFits:true});
-    expect(positions.columns).toEqual([true,true,true,true,true]);
+    expect(positions.columns).toEqual([true,true,true,true]);
   }
 });
 
-test("edit payment uses the compact ledger actions and retries without losing the selection", async ({ page }) => {
+test("ledger uses the workspace table style without a boxed grid", async ({ page }) => {
+  await page.setViewportSize({width:320,height:720});
+  await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({json:{items:[
+    {id:"sample",transaction_type:"expense",transaction_date:"2026-12-11",currency:"INR",amount:123456.78,description:"A long transaction description with a very long reference string Reference1234567890"},
+    {id:"sample2",transaction_type:"income",transaction_date:"2026-12-10",currency:"INR",amount:300,description:"Refund"},
+  ]}}));
+  await page.goto("/finance");
+  for (const theme of ["light","dark"]) {
+    await page.evaluate(mode => { localStorage.setItem("dl-theme",mode); localStorage.setItem("dayloop:appearance-preset","lavender"); }, theme);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme",theme);
+    const table = page.getByRole("table",{name:"Monthly transactions"});
+    await expect(table.getByRole("row")).toHaveCount(3);
+    await expect(table.getByRole("columnheader",{name:"Entry",exact:true})).toBeVisible();
+    const styles = await table.evaluate(el => {
+      const cells = [...el.querySelectorAll("td")].map(cell => getComputedStyle(cell));
+      return {
+        edges: cells.map(cell => [cell.borderInlineStartWidth, cell.borderInlineEndWidth]),
+        rowRule: cells[4].borderTopStyle,
+        fits: el.scrollWidth <= el.parentElement!.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1,
+        scroll: getComputedStyle(el.parentElement!).overflowX,
+      };
+    });
+    expect(styles.edges.every(([start,end]) => start === "0px" && end === "0px")).toBe(true);
+    expect(styles.rowRule).toBe("solid");
+    expect(styles.fits).toBe(true);
+    expect(styles.scroll).toBe("visible");
+  }
+});
+
+test("edit payment opens from transaction details and retries without losing the selection", async ({ page }) => {
   await page.setViewportSize({width:320,height:680});
   const item = { id:"txn", transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR", amount:12, description:"Bus ticket", payment_method:"cash" };
   await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({json:{items:[item]}}));
@@ -244,12 +275,17 @@ test("edit payment uses the compact ledger actions and retries without losing th
     return route.fulfill({json:{item}});
   });
   await page.goto("/finance");
-  const trigger = page.getByRole("button",{name:"Transaction actions: Bus ticket"});
+  const trigger = page.getByRole("button",{name:"Bus ticket",exact:true});
   await trigger.click();
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await trigger.click();
-  await page.getByRole("button",{name:"Edit payment method for Bus ticket"}).click();
+  const receipt = page.getByRole("dialog",{name:"Transaction details"});
+  await expect(receipt.getByRole("region",{name:"Transaction amount"})).toContainText("₹12");
+  await expect(receipt.getByRole("region",{name:"Payment information"})).toContainText("Cash");
+  await expect(receipt.locator(`time[datetime="${item.transaction_date}"]`)).toBeVisible();
+  expect(await receipt.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  await receipt.getByRole("button",{name:"Edit payment",exact:true}).click();
   const edit = page.getByRole("dialog",{name:"Edit payment method"});
   await edit.getByRole("radio",{name:"UPI", exact:true}).check();
   await edit.getByRole("radio",{name:"Everyday"}).check();
@@ -258,6 +294,28 @@ test("edit payment uses the compact ledger actions and retries without losing th
   await expect(edit.getByRole("radio",{name:"Everyday"})).toBeChecked();
   await edit.getByRole("button",{name:"Save payment method"}).click();
   await expect(edit).toHaveCount(0);
-  await expect(page.getByText("UPI · Everyday")).toBeVisible();
+  await trigger.click();
+  await expect(page.getByRole("dialog",{name:"Transaction details"}).getByText("UPI · Everyday")).toBeVisible();
   expect(attempts).toBe(2);
+});
+
+
+test("ledger groups dates and keeps type and category filters behind Filters", async ({ page }) => {
+  await page.route("**/api/v1/finance/categories", route => route.fulfill({json:{items:[{id:"travel",name:"Travel",category_type:"expense"}]}}));
+  await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({json:{items:[
+    {id:"ticket",transaction_type:"expense",transaction_date:"2026-12-11",currency:"INR",amount:25,category_id:"travel",description:"Bus ticket"},
+    {id:"refund",transaction_type:"income",transaction_date:"2026-12-11",currency:"INR",amount:40,description:"Refund"},
+  ]}}));
+  await page.goto("/finance");
+  const table=page.getByRole("table",{name:"Monthly transactions"});
+  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(table.locator(".finance-date-repeat")).toHaveCount(1);
+  await expect(table.getByRole("columnheader",{name:"Actions"})).toHaveCount(0);
+  const filters=page.getByRole("button",{name:"Filters",exact:true});
+  await expect(filters).toHaveAttribute("aria-expanded","false");
+  await filters.click();
+  await page.getByRole("combobox",{name:"Filter by type"}).selectOption("expense");
+  await page.getByRole("combobox",{name:"Filter by category"}).selectOption("travel");
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(table.getByRole("button",{name:"Bus ticket"})).toBeVisible();
 });

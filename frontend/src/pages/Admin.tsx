@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Activity, BarChart3, History, LogOut, RefreshCw, Trash2, Users, UserPlus, Search, Edit3, ChevronLeft, ChevronRight } from "lucide-react";
+import { Activity, BarChart3, History, LogOut, RefreshCw, Trash2, Users, UserPlus, Search, Edit3, ChevronLeft, ChevronRight, Cloud, ShieldCheck, CheckSquare, BookOpen, CalendarClock, FolderKanban, MessageSquare, Repeat } from "lucide-react";
 import { Logo } from "../components/Shell";
 import { Modal } from "../components/ui";
+import AdminDriveIntegration, { type DriveReadiness } from "../components/AdminDriveIntegration";
 import { AxisBars } from "../components/InteractiveCharts";
 import { shortDate } from "../lib/format";
 import { apiRequest, ApiRequestError } from "../lib/api";
@@ -11,6 +12,23 @@ import { onAuthStateChanged } from "firebase/auth";
 import "../styles/admin.css";
 
 type Counts={users:number;active_sessions:number;tasks:number;habits:number;projects:number;notes:number;feedback:number};
+const metrics = [
+  ["users", "Workspace users", Users],
+  ["active_sessions", "Active sessions", CalendarClock],
+  ["tasks", "Tasks", CheckSquare],
+  ["habits", "Habits", Repeat],
+  ["projects", "Projects", FolderKanban],
+  ["notes", "Notes", BookOpen],
+  ["feedback", "Feedback", MessageSquare],
+] as const;
+const sections = [
+  ["overview", "Overview", "Workspace activity and usage at a glance.", BarChart3],
+  ["users", "Users", "Manage member access, roles, and activity.", Users],
+  ["feedback", "Feedback", "Review feedback received from the workspace.", Activity],
+  ["audit", "Audit", "Recent actions taken from the admin workspace.", History],
+  ["integrations", "Integrations", "Manage server readiness for optional DayLoop features.", Cloud],
+] as const;
+
 type Point={day:string;users?:number;tasks?:number};
 type Overview={counts:Counts;user_creations:Point[];task_creations:Point[]};
 type UserRow={
@@ -46,7 +64,7 @@ export default function Admin(){
   const [users,setUsers]=useState<UserRow[]>([]);
   const [feedback,setFeedback]=useState<Feedback[]>([]);
   const [audit,setAudit]=useState<Audit[]>([]);
-  const [tab,setTab]=useState<"overview"|"users"|"feedback"|"audit">("overview");
+  const [tab,setTab]=useState<(typeof sections)[number][0]>("overview");
   const [page,setPage]=useState(1),[total,setTotal]=useState(0);
   const [search,setSearch]=useState(""),[query,setQuery]=useState("");
   const [loading,setLoading]=useState(false),[working,setWorking]=useState(false);
@@ -95,13 +113,28 @@ export default function Admin(){
     void execute(()=>adminFetch(editor.mode==="create"?"/users":"/users/"+editor.id,{method:editor.mode==="create"?"POST":"PATCH",body:JSON.stringify({display_name:editor.name,role:editor.role,...(editor.mode==="create"?{email:editor.email}:{})})}),()=>setEditor(null));
   }
   if(!overview)return <main className="admin-login"><section><Logo light={false}/><div className="admin-login-copy"><div className="mono">DAYLOOP CONTROL</div><h1>Admin workspace</h1><p>{loading?"Verifying your signed-in account…":"Administrator access is restricted to the verified owner."}</p></div>{error&&<p role="alert" className="err">{error}</p>}{!loading&&error&&<button className="btn" onClick={()=>void load()}>Retry</button>}<Link className="btn ghost" to="/settings">Back to DayLoop</Link></section></main>;
-  const tabs=[["overview",BarChart3],["users",Users],["feedback",Activity],["audit",History]] as const;
-  return <div className="admin-shell"><aside><div className="admin-brand"><Logo light={false}/><small>CONTROL CENTER</small></div>
-    <nav aria-label="Admin navigation">{tabs.map(([name,Icon])=><button className={tab===name?"on":""} key={name} onClick={()=>setTab(name)}><Icon/>{name}</button>)}</nav>
+  const section = sections.find(([id]) => id === tab) ?? sections[0];
+  return <div className="admin-shell"><aside className="admin-sidebar"><div className="admin-brand"><Logo light={false}/><small>CONTROL CENTER</small></div>
+    <nav aria-label="Admin navigation">{sections.map(([id,label,,Icon])=><button type="button" className={tab===id?"on":""} aria-current={tab===id?"page":undefined} key={id} onClick={()=>setTab(id)}><Icon aria-hidden="true"/><span>{label}</span></button>)}</nav>
     <button className="admin-logout" onClick={()=>navigate("/settings",{replace:true})}><LogOut/>Close admin</button></aside>
-    <main><header><div><div className="mono">DAYLOOP / CONTROL CENTER</div><h1>{tab[0].toUpperCase()+tab.slice(1)}</h1></div><button className="admin-refresh" disabled={loading} onClick={()=>void load()}><RefreshCw/>{loading?"Loading…":"Refresh"}</button></header>
+    <main><header className="admin-page-header">
+      <div><div className="admin-eyebrow"><ShieldCheck aria-hidden="true"/> Owner workspace</div><h1>{section[1]}</h1><p>{section[2]}</p></div>
+      {tab!=="integrations"&&<button className="admin-refresh" disabled={loading} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{loading?"Loading…":"Refresh"}</button>}
+    </header>
       {error&&<p role="alert" className="err">{error}</p>}{actionError&&!editor&&!removing&&<p role="alert" className="err">{actionError}</p>}
-      {tab==="overview"&&<><div className="admin-stats">{Object.entries(overview.counts).map(([name,value])=><article key={name}><span>{name.replace(/_/g," ")}</span><b>{value}</b></article>)}</div><div className="admin-grid"><section><h2>User creation · 14 days</h2><MiniBars points={overview.user_creations} field="users"/></section><section><h2>Task creation · 14 days</h2><MiniBars points={overview.task_creations} field="tasks"/></section></div></>}
+      {tab==="overview"&&<>
+        <div className="admin-stats">{metrics.map(([key,label,Icon])=><article key={key}>
+          <span className="admin-feature-icon" aria-hidden="true"><Icon/></span><div><span>{label}</span><b>{overview.counts[key] ?? 0}</b></div>
+        </article>)}</div>
+        <div className="admin-grid">
+          <section><p className="admin-eyebrow">Last 14 days</p><h2>User creation</h2><MiniBars points={overview.user_creations} field="users"/></section>
+          <section><p className="admin-eyebrow">Last 14 days</p><h2>Task creation</h2><MiniBars points={overview.task_creations} field="tasks"/></section>
+        </div>
+        <button type="button" className="admin-overview-link" onClick={() => setTab("integrations")}>
+          <span className="admin-feature-icon"><Cloud aria-hidden="true"/></span><span><b>Google Drive setup</b><small>Check the API credentials and view provisioning steps.</small></span><ChevronRight aria-hidden="true"/>
+        </button>
+      </>}
+      {tab==="integrations"&&<AdminDriveIntegration fetchStatus={(signal) => adminFetch<DriveReadiness>("/integrations/drive", {signal,cache:"no-store"})}/>}
       {tab==="users"&&<>
         <section className="admin-user-toolbar"><div><h2>Workspace members</h2><p>{total} accounts · Names, roles and activity</p></div><button className="admin-primary" onClick={()=>{setActionError("");setEditor({...emptyEditor})}}><UserPlus size={17}/>Create user</button>
         <form onSubmit={event=>{event.preventDefault();setPage(1);setQuery(search.trim())}}><label className="admin-search"><Search size={18}/><input aria-label="Search users" placeholder="Name, username or email" value={search} onChange={event=>setSearch(event.target.value)}/></label><button className="admin-refresh">Search</button></form></section>

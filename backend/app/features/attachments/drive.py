@@ -65,6 +65,18 @@ def configuration_issues() -> list[tuple[str, str]]:
     return _configuration()[1]
 
 
+def configuration_status() -> dict:
+    """Describe validation results, without returning the underlying settings."""
+    problems = dict(configuration_issues())
+    checks = []
+    for suffix in _ENV_KEYS:
+        name = "DAYLOOP_DRIVE_" + suffix
+        issue = problems.get(name)
+        status = "missing" if issue == "missing" else "invalid" if issue else "configured"
+        checks.append({"name": name, "status": status})
+    return {"status": "setup_required" if problems else "ready_for_consent", "checks": checks}
+
+
 def config():
     values, issues = _configuration()
     if issues:

@@ -1,10 +1,21 @@
 {
-  "version": "1.2.11",
-  "build": 27,
+  "version": "1.2.12",
+  "build": 28,
   "releases": [
     {
-      "version": "1.2.11",
+      "version": "1.2.12",
       "status": "In development",
+      "changes": [
+        "Tasks: Text-only priority labels and a slim flowing left rail. Change status from the Tasks list without reopening the editor.",
+        "Finance: Four aligned columns and grouped dates, with no sideways scrolling. Select a row for an amount-first receipt and payment edit or delete.",
+        "Finance: Explore UPI expenses by account or category for the selected month and currency, with a matching list.",
+        "Habits: Edit saved check-in comments from progress and Streak History without changing the outcome or value.",
+        "Admin: Responsive owner dashboard with a Google Drive readiness checklist; OAuth values remain on the server."
+      ]
+    },
+    {
+      "version": "1.2.11",
+      "status": "Released",
       "changes": [
         "Finance: Date, Description, Category, Amount and Actions stay in separate, visibly aligned columns on phones and desktop. The table wraps long entries and needs no sideways scrolling."
       ]
@@ -188,5 +199,5 @@
       ]
     }
   ],
-  "androidVersionCode": 44
+  "androidVersionCode": 45
 }

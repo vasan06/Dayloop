@@ -1,5 +1,4 @@
 import { TaskBadge, taskAppearance } from "../components/TaskBadge";
-import { toast } from "../lib/toast";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -41,6 +40,13 @@ export default function Tasks() {
     return !q || t.title.toLowerCase().includes(q.toLowerCase());
   }).sort((a, b) => taskOrder(a) - taskOrder(b) || Number(isOverdue(b))-Number(isOverdue(a)) || ["urgent","high","normal","low"].indexOf(a.priority)-["urgent","high","normal","low"].indexOf(b.priority) || (a.due_at ?? "9").localeCompare(b.due_at ?? "9"));
 
+  function changeStatus(task: Task, status: TaskStatus) {
+    if (update.isPending || task.status === status) return;
+    update.mutate({ id: task.id, status }, {
+      onSuccess: () => { if (status === "completed") confetti(); },
+    });
+  }
+
   const projectName = (id: string | null) => projects.data?.find((p) => p.id === id)?.name;
   const fields = (): FieldDef[] => [
     { name: "title", label: "Title", required: true, placeholder: "What needs doing?" },
@@ -71,7 +77,7 @@ export default function Tasks() {
           const projectLabel = projectName(t.project_id);
           return (
           <div key={t.id} data-task-id={t.id} data-priority={t.priority} data-task-status={t.status} data-task-appearance={appearance} className="li task-list-row task-priority-frame">
-            <Check22 on={t.status === "completed"} label={`Toggle ${t.title}`} onClick={() => { if (update.isPending) return; const completing=t.status !== "completed"; update.mutate({ id: t.id, status: completing ? "completed" : "not_started" }, { onSuccess: () => { if (completing) confetti(); }, onError: (error) => toast(error.message, "error") }); }} />
+            <Check22 on={t.status === "completed"} label={`Toggle ${t.title}`} onClick={() => changeStatus(t, t.status === "completed" ? "not_started" : "completed")} />
             <div className="task-card-body">
               <TaskBadge appearance={appearance} />
               <Link to={`/tasks/${t.id}`} className="t lnk task-list-title"><b>{t.title}</b></Link>
@@ -80,7 +86,9 @@ export default function Tasks() {
                 {projectLabel && <span className="task-card-project"><Layers3 size={13} aria-hidden="true"/>{projectLabel}</span>}
               </div>
             </div>
-            <div className="task-list-actions"><button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Edit ${t.title}`} onClick={() => { update.reset(); setEditing(t); }}><Edit2 className="ic" style={{ width: 14, height: 14 }} /></button>
+            <div className="task-list-actions"><select className="task-status-select" aria-label={`Status for ${t.title}`} value={t.status} disabled={update.isPending} onChange={(event) => changeStatus(t, event.target.value as TaskStatus)}>
+              {Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select><button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Edit ${t.title}`} onClick={() => { update.reset(); setEditing(t); }}><Edit2 className="ic" style={{ width: 14, height: 14 }} /></button>
             <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Delete ${t.title}`} onClick={() => { remove.reset(); setDeleting(t); }}><Trash2 className="ic" style={{ width: 15, height: 15 }} /></button></div>
           </div>
         ); })}</div>}

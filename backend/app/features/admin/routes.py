@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from uuid import UUID
 import json
 import re
@@ -9,6 +9,7 @@ from app.features.profile.deletion import admin_app, request_deletion, verify_de
 from app.core.config import get_settings
 from app.core.database import fetch_all, fetch_one, get_connection
 from app.features.admin.owner import require_owner
+from app.features.attachments.drive import configuration_status
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_owner)])
 
@@ -16,6 +17,13 @@ router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(requir
 @router.get("/access")
 def access() -> dict:
     return {"allowed": True}
+
+
+@router.get("/integrations/drive")
+def drive_status(response: Response) -> dict:
+    """Owner-only server readiness; never returns credentials or config values."""
+    response.headers["Cache-Control"] = "no-store"
+    return configuration_status()
 
 
 @router.get("/overview")
