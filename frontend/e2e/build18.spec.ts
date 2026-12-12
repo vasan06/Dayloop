@@ -103,7 +103,7 @@ test("admin members expose names and guarded CRUD on a small screen",async({page
   await page.getByRole("link",{name:"Open admin workspace"}).click();
   await expect(page.getByRole("navigation",{name:"Admin navigation"})).toBeVisible();
   await expect(page.getByLabel("Admin key")).toHaveCount(0);
-  await page.getByRole("button",{name:"users",exact:true}).click();
+  await page.getByRole("button",{name:"Users",exact:true}).click();
   const owner=page.locator(".user-activity-card").filter({hasText:"Review Owner"});
   const member=page.locator(".user-activity-card").filter({hasText:"Review Member"});
   await expect(owner).toBeVisible();await expect(owner.getByRole("button",{name:"Delete"})).toHaveCount(0);
