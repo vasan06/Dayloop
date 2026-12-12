@@ -2,12 +2,11 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { Card, CardHead, Empty, ErrorBox, FormModal, PageHead, Progress, Skeleton } from "../components/ui";
-import { Donut } from "../components/charts";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import FinanceTransactions from "../components/FinanceTransactions";
 import FinanceBudgets from "../components/FinanceBudgets";
 import TransactionForm from "../components/TransactionForm";
-import { PALETTE, spendingByCategory } from "../lib/derive";
+import FinanceSpending from "../components/FinanceSpending";
 import { useCreateSavings, useSavings, useSummary } from "../hooks/data";
 import { useNewParam } from "../hooks/useNewParam";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
@@ -22,7 +21,6 @@ export default function Finance() {
   const [savingOpen, setSavingOpen] = useState(false);
   const [currency, setCurrency] = useWorkspaceState("finance-currency", "INR");
   const summary = useSummary(period.key, currency);
-  const spend = spendingByCategory(summary.data, 6);
   const { hash } = useLocation();
 
   // Legacy links land at the relevant section after this lazy route has mounted.
@@ -50,12 +48,7 @@ export default function Finance() {
         </Card>
         <FinanceTransactions month={period.key} currency={currency} setCurrency={setCurrency} showNew={showNew} />
         <section className="s12 g finance-section finance-spending" id="spending" aria-label="Spending">
-          <Card className="s5">
-            <CardHead mono={period.label} title="Spending mix" />
-            {summary.isError ? <ErrorBox error={summary.error} retry={() => void summary.refetch()} /> : !summary.data ? <Skeleton rows={3} /> : spend.length ?
-              <Donut size={150} slices={spend.map((s, i) => ({ ...s, color: PALETTE[i % PALETTE.length] }))} center={money(spend.reduce((a, s) => a + s.value, 0), currency)} sub="spent" /> :
-              <Empty title="No spending yet" hint="Expenses appear here." />}
-          </Card>
+          <FinanceSpending month={period.key} monthLabel={period.label} currency={currency} />
           <div className="s7"><FinanceBudgets /></div>
         </section>
         <Card className="s12"><CardHead title="Savings goals" />{savings.isError ? <ErrorBox error={savings.error} retry={() => void savings.refetch()} /> : savings.isLoading ? <Skeleton rows={3} /> : (savings.data ?? []).length === 0 ? <Empty title="No savings goals" hint="Name something you're saving for." /> : <div className="list">{savings.data!.map((s) => <div key={s.id} className="li" style={{ display: "block" }}><div className="row sb"><b>{s.name}</b><span className="mono">{money(s.current_amount, s.currency)} / {money(s.target_amount, s.currency)}</span></div><Progress value={(num(s.current_amount) / num(s.target_amount)) * 100} label={s.name} detail={`${money(s.current_amount, s.currency)} saved toward ${money(s.target_amount, s.currency)}.`} /></div>)}</div>}</Card>

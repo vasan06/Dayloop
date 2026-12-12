@@ -1,0 +1,22 @@
+.finance-spending-card .finance-spending-controls { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 0 14px; }
+.finance-spending-card .finance-spending-controls button { min-height: 44px; min-width: 0; }
+.finance-upi { min-width: 0; overflow-wrap: anywhere; }
+.finance-upi-total { display: grid; gap: 3px; margin-bottom: 14px; }
+.finance-upi-total > strong { font-size: clamp(1.5rem, 4vw, 2.25rem); font-variant-numeric: tabular-nums; }
+.finance-upi-total > span, .finance-upi small { color: var(--mute); }
+.finance-upi-chart, .finance-upi-list { padding: 0; list-style: none; margin: 0; }
+.finance-upi-chart button, .finance-upi-list li {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content); align-items: start;
+  gap: 5px 10px; width: 100%; color: var(--ink); text-align: left; overflow-wrap: anywhere;
+}
+.finance-upi-chart button {
+  min-height: 44px; padding: 7px 6px; background: transparent; border: 1px solid transparent; border-radius: 8px;
+}
+.finance-upi-chart button[aria-pressed="true"] { background: var(--bg); border-color: var(--acc); }
+.finance-upi-chart button strong, .finance-upi-list li > strong { max-inline-size: 12ch; text-align: end; font-variant-numeric: tabular-nums; }
+.finance-upi-track { grid-column: 1 / -1; display: block; border-radius: 8px; background: var(--track); height: 5px; }
+.finance-upi-track > span { display: block; height: 100%; border-radius: inherit; }
+.finance-upi-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-block: 18px 5px; }
+.finance-upi-list-heading h3 { margin: 0; font-size: 1rem; }
+.finance-upi-list li { padding: 9px 0; border-top: 1px solid var(--line); }
+.finance-upi-list li small { display: block; margin-top: 3px; }
