@@ -1,11 +1,8 @@
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
-
-
-
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import { PaymentFields } from "./PaymentFields";
-import { Edit2, MoreHorizontal, Plus, Search, Trash2 } from "lucide-react";
+import { Edit2, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import {
   Modal, Card,
   ConfirmModal,
@@ -27,21 +24,10 @@ type TabType = "all" | "income" | "expense";
 export default function FinanceTransactions({ month, currency, setCurrency, showNew }: {
   month: string; currency: string; setCurrency: (value: string) => void; showNew: () => void;
 }) {
-  const [menu, setMenu] = useState<string | null>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
+  const [viewing, setViewing] = useState<Transaction | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterId = useId();
   const updating = useRef(false);
-  useEffect(() => {
-    if (!menu) return;
-    const close = (event: PointerEvent) => {
-      if (!(event.target instanceof Element) || !event.target.closest(".finance-row-actions")) setMenu(null);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { setMenu(null); trigger.current?.focus(); }
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
-  }, [menu]);
 
   const [editing,setEditing] = useState<Transaction|null>(null);
   const [method,setMethod] = useState("");
@@ -99,46 +85,29 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
           <select className="btn" aria-label="Transaction currency" value={currency} onChange={(event) => setCurrency(event.target.value)}>
             {currencies.map((code) => <option key={code}>{code}</option>)}
           </select>} />
-        <div className="row wrap finance-transaction-filters" style={{ marginBottom: 14, gap: 10 }}>
-          {/* Filter tabs */}
-          <div className="tabs" style={{ margin: 0 }}>
-            {(["all", "income", "expense"] as TabType[]).map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={tab === t}
-                className={tab === t ? "on" : ""}
-                onClick={() => setTab(t)}
-              >
-                {t === "all" ? "All" : t === "income" ? "Income" : "Expenses"}
-              </button>
-            ))}
-          </div>
-
-          {/* Category filter dropdown */}
-          <select
-            className="btn"
-            value={selectedCat}
-            onChange={(e) => setSelectedCat(e.target.value)}
-            aria-label="Filter by category"
-          >
-            <option value="all">All categories</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-
-          {/* Search filter input */}
+        <div className="finance-transaction-filters">
           <label className="search">
-            <Search className="ic" />
-            <input
-              placeholder="Search description, category, amount…"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search transactions"
-            />
+            <Search className="ic" aria-hidden="true"/>
+            <input type="search" placeholder="Find a transaction" value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)} aria-label="Search transactions" />
+          </label>
+          <button className="btn" type="button" aria-expanded={filtersOpen} aria-controls={filterId}
+            onClick={() => setFiltersOpen(open => !open)}>
+            <SlidersHorizontal size={15} aria-hidden="true"/>
+            Filters{tab !== "all" || selectedCat !== "all" ? " •" : ""}
+          </button>
+        </div>
+        <div id={filterId} className="finance-filter-panel" hidden={!filtersOpen}>
+          <label>Type
+            <select className="btn" aria-label="Filter by type" value={tab} onChange={e => setTab(e.target.value as TabType)}>
+              <option value="all">All transactions</option><option value="income">Income</option><option value="expense">Expenses</option>
+            </select>
+          </label>
+          <label>Category
+            <select className="btn" value={selectedCat} onChange={e => setSelectedCat(e.target.value)} aria-label="Filter by category">
+              <option value="all">All categories</option>
+              {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
           </label>
         </div>
 
@@ -163,71 +132,76 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
           />
         ) : (
           <div className="finance-table">
-            <table role="table" aria-label="Monthly transactions">
-              <thead role="rowgroup">
-                <tr role="row">
+            <div className="finance-ledger-caption" aria-live="polite">{filtered.length} {filtered.length === 1 ? "entry" : "entries"}</div>
+            <table aria-label="Monthly transactions">
+              <thead>
+                <tr>
                   <th scope="col" className="finance-date">Date</th>
-                  <th scope="col">Description</th>
+                  <th scope="col" className="finance-description">Entry</th>
                   <th scope="col" className="finance-category">Category</th>
                   <th scope="col" className="finance-amount">Amount</th>
-                  <th scope="col" className="finance-actions">Actions</th>
                 </tr>
               </thead>
-              <tbody role="rowgroup">
-                {filtered.map((t) => {
-                  const isInc = t.transaction_type === "income";
-                  const catName = catMap.get(t.category_id ?? "") ?? "Uncategorised";
+              <tbody>
+                {filtered.map((t, index) => {
+                  const isIncome = t.transaction_type === "income";
                   const title = t.description || "Untitled entry";
-                  const date = shortDate(t.transaction_date + "T00:00:00");
+                  const date = shortDate(t.transaction_date);
+                  const [dateMonth, dateDay] = date.split(" ");
+                  const repeatedDate = filtered[index - 1]?.transaction_date === t.transaction_date;
                   return (
-                    <tr key={t.id} role="row">
-                      <td role="cell" className="finance-date">
-                        <time dateTime={t.transaction_date}>{date}</time>
+                    <tr key={t.id} onClick={event => {
+                      event.currentTarget.querySelector("button")?.focus({preventScroll:true});
+                      setViewing(t);
+                    }}>
+                      <td className="finance-date">
+                        <time dateTime={t.transaction_date} aria-label={date}>
+                          {repeatedDate ? <span className="finance-date-repeat" aria-hidden="true">·</span>
+                            : <span aria-hidden="true"><b>{dateDay}</b>{dateMonth}</span>}
+                        </time>
                       </td>
-                      <td role="cell" className="finance-description">
-                        <strong>{title}</strong>
-                        {t.payment_method && <small>{t.payment_method === "cash" ? "Cash" : "UPI · " + (t.upi_account_name || "Account")}</small>}
+                      <td className="finance-description">
+                        <button className="finance-entry-trigger" type="button" aria-haspopup="dialog">{title}</button>
                       </td>
-                      <td role="cell" className="finance-category">
-                        <span>{catName}</span>
-                      </td>
-                      <td
-                        role="cell" className="finance-amount num"
-                        style={{
-                          textAlign: "right",
-                          fontWeight: 600,
-                          color: isInc ? "var(--green)" : "var(--ink)",
-                        }}
-                      >
-                        {isInc ? "+" : "−"}
-                        {money(t.amount, t.currency || "INR")}
-                      </td>
-                      <td className="finance-actions">
-                        <div className="finance-row-actions">
-                          <button type="button" className="finance-action-trigger iconbtn" aria-label={"Transaction actions: " + title}
-                            aria-expanded={menu === t.id} aria-controls={menu === t.id ? "finance-actions-" + t.id : undefined}
-                            onClick={event => { trigger.current = event.currentTarget; setMenu(menu === t.id ? null : t.id); }}>
-                            <MoreHorizontal size={19} aria-hidden="true" />
-                          </button>
-                          {menu === t.id && <div id={"finance-actions-" + t.id} className="finance-actions-panel" role="group" aria-label={"Actions for " + title}>
-                            <button type="button" aria-label={"Edit payment method for " + title} onClick={() => {
-                              setMenu(null); update.reset(); setEditing(t); setMethod(t.payment_method ?? "cash"); setAccount(t.upi_account_id ?? "");
-                            }}><Edit2 size={15} aria-hidden="true" /> Edit payment</button>
-                            <button type="button" aria-label={"Delete transaction " + title} onClick={() => {
-                              setMenu(null); deleteTx.reset(); setDeletingTx(t);
-                            }}><Trash2 size={15} aria-hidden="true" /> Delete</button>
-                          </div>}
-                        </div>
+                      <td className="finance-category">{catMap.get(t.category_id ?? "") ?? "Uncategorised"}</td>
+                      <td className={`finance-amount num ${isIncome ? "finance-income" : ""}`}>
+                        {isIncome ? "+" : "−"}{money(t.amount, t.currency || "INR")}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+            <p className="finance-ledger-hint">Tap an entry for payment details and actions.</p>
           </div>
         )}
       </Card>
 
+      {viewing && <Modal title="Transaction details" className="finance-entry-modal finance-receipt" onClose={() => setViewing(null)}>
+        <section className="finance-receipt-total" aria-label="Transaction amount">
+          <div className="mono">Total amount</div>
+          <strong className={`num ${viewing.transaction_type === "income" ? "finance-income" : ""}`}>{viewing.transaction_type === "income" ? "+" : "−"}{money(viewing.amount, viewing.currency)}</strong>
+          <span className="pill">{viewing.transaction_type === "income" ? "Income" : "Expense"}</span>
+        </section>
+        <section className="finance-entry-summary" aria-label="Payment information">
+          <div><span className="mono">Entry</span><b>{viewing.description || "Untitled entry"}</b></div>
+          <div><span className="mono">Payment</span><b>{viewing.payment_method === "cash" ? "Cash" : viewing.payment_method === "upi" ? "UPI · " + (viewing.upi_account_name || "Account") : "Not set"}</b></div>
+        </section>
+        <h3 className="finance-receipt-subheading">Details</h3>
+        <dl className="finance-entry-facts">
+          <div><dt>Date</dt><dd><time dateTime={viewing.transaction_date}>{new Date(viewing.transaction_date + "T12:00:00").toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"})}</time></dd></div>
+          <div><dt>Category</dt><dd>{catMap.get(viewing.category_id ?? "") ?? "Uncategorised"}</dd></div>
+        </dl>
+        <div className="finance-form-footer finance-entry-actions">
+          <button type="button" className="btn ghost" onClick={() => {
+            deleteTx.reset(); setDeletingTx(viewing); setViewing(null);
+          }}><Trash2 size={15} aria-hidden="true"/> Delete</button>
+          <button type="button" className="btn pri" onClick={() => {
+            update.reset(); setEditing(viewing); setMethod(viewing.payment_method ?? "cash");
+            setAccount(viewing.upi_account_id ?? ""); setViewing(null);
+          }}><Edit2 size={15} aria-hidden="true"/> Edit payment</button>
+        </div>
+      </Modal>}
 
       {editing && <Modal title="Edit payment method" className="finance-entry-modal" onClose={()=>{if (!updating.current) setEditing(null);}}>
         <form className="finance-entry-form" onSubmit={e=>{e.preventDefault();
