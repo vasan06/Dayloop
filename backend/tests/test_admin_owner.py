@@ -113,3 +113,46 @@ def test_owner_access_keeps_existing_firebase_uid_in_postgres(monkeypatch):
         assert fetch_one("SELECT id FROM users WHERE firebase_uid=%s", (unrelated_uid,)) is None
     finally:
         execute("DELETE FROM users WHERE firebase_uid IN (%s,%s)", (verified_uid, unrelated_uid))
+
+
+def test_drive_deployment_diagnostics_require_verified_owner_and_never_return_values(monkeypatch):
+    from cryptography.fernet import Fernet
+
+    configured_email = "owner@example.test"
+    claims = {"uid": "test-owner", "email": "other@example.test", "email_verified": True}
+    monkeypatch.setattr(owner, "get_settings", lambda: {"admin_owner_email": configured_email})
+    monkeypatch.setattr(owner, "verify_firebase_id_token", lambda _: claims)
+    monkeypatch.setattr(owner, "fetch_one", lambda *_: {"id": uuid4(), "email": configured_email, "admin_disabled": False})
+    monkeypatch.setenv("DAYLOOP_DRIVE_CLIENT_ID", "test-client-private")
+    monkeypatch.setenv("DAYLOOP_DRIVE_CLIENT_SECRET", "test-secret-private")
+    monkeypatch.setenv("DAYLOOP_DRIVE_REDIRECT_URI", "https://private-api.example.test/api/v1/drive/callback")
+    monkeypatch.setenv("DAYLOOP_DRIVE_ENCRYPTION_KEY", "test-invalid-private-key")
+    application = FastAPI()
+    application.include_router(routes.router)
+    client = TestClient(application)
+    path = "/admin/integrations/drive"
+    headers = {"Authorization": "Bearer signed-test-session"}
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=headers).status_code == 403
+    claims.update(email=configured_email, email_verified=False)
+    assert client.get(path, headers=headers).status_code == 403
+    claims.update(email_verified=True)
+    result = client.get(path, headers=headers)
+    assert result.status_code == 200
+    assert result.headers["Cache-Control"] == "no-store"
+    assert result.json() == {
+        "status": "setup_required",
+        "checks": [
+            {"name": "DAYLOOP_DRIVE_CLIENT_ID", "status": "configured"},
+            {"name": "DAYLOOP_DRIVE_CLIENT_SECRET", "status": "configured"},
+            {"name": "DAYLOOP_DRIVE_REDIRECT_URI", "status": "configured"},
+            {"name": "DAYLOOP_DRIVE_ENCRYPTION_KEY", "status": "invalid"},
+        ],
+    }
+    for value in ("test-secret-private", "test-client-private", "private-api.example.test", "test-invalid-private-key"):
+        assert value not in result.text
+    key = Fernet.generate_key().decode()
+    monkeypatch.setenv("DAYLOOP_DRIVE_ENCRYPTION_KEY", key)
+    result = client.get(path, headers=headers)
+    assert result.json()["status"] == "ready_for_consent"
+    assert key not in result.text

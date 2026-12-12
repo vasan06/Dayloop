@@ -28,3 +28,5 @@ python -c 'from app.features.attachments.drive import configuration_issues; prin
 ```
 
 A successful check confirms that the variables are present, the callback URL has the expected path, and the encryption key is valid in shape. It does **not** verify the Google Cloud client, the registered callback, or the consent screen. Test these using a permitted Google account. If the encryption key was lost or replaced, disconnect and reconnect to restore access to the originals; files in Google Drive are not deleted.
+
+In the app, the verified owner can open **Settings → Administration → Integrations → Google Drive** for the same checks and provisioning instructions. The page shows which settings are missing, invalid, or set; it never reads their values into the browser or writes deployment settings. After redeploying the API, select **Check setup again** and open **Notes → Media Library** to test Google consent.
