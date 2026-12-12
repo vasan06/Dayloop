@@ -250,7 +250,7 @@ test("ledger uses the workspace table style without a boxed grid", async ({ page
       const cells = [...el.querySelectorAll("td")].map(cell => getComputedStyle(cell));
       return {
         edges: cells.map(cell => [cell.borderInlineStartWidth, cell.borderInlineEndWidth]),
-        rowRule: cells[0].borderTopStyle,
+        rowRule: cells[4].borderTopStyle,
         fits: el.scrollWidth <= el.parentElement!.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1,
         scroll: getComputedStyle(el.parentElement!).overflowX,
       };
@@ -283,7 +283,7 @@ test("edit payment opens from transaction details and retries without losing the
   const receipt = page.getByRole("dialog",{name:"Transaction details"});
   await expect(receipt.getByRole("region",{name:"Transaction amount"})).toContainText("₹12");
   await expect(receipt.getByRole("region",{name:"Payment information"})).toContainText("Cash");
-  await expect(receipt.getByText("10 December 2026",{exact:true})).toBeVisible();
+  await expect(receipt.locator(`time[datetime="${item.transaction_date}"]`)).toBeVisible();
   expect(await receipt.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   await receipt.getByRole("button",{name:"Edit payment",exact:true}).click();
   const edit = page.getByRole("dialog",{name:"Edit payment method"});

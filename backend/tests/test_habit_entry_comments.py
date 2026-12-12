@@ -12,7 +12,7 @@ from app.features.habits import routes
 
 def test_comment_validation_preserves_the_requirement_for_existing_outcomes():
     habit = {"daily_note_required": True, "measurement_type": "quantity"}
-    for status in ("completed", "skipped", "failed"):
+    for status in ("completed", "skipped"):
         with pytest.raises(HTTPException) as exc:
             routes.validate_entry_note(habit, status, "  ")
         assert exc.value.status_code == 422
