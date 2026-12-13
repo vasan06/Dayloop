@@ -1,5 +1,10 @@
 # Deploying the private Google Drive library
 
+Media originals and generated previews are stored in each user’s connected Google Drive. Google Cloud Console is used to enable the Drive API and configure Google OAuth; **no Cloud Storage or Firebase Storage bucket is used**. The DayLoop API stores connection metadata and encrypted tokens in PostgreSQL. When Drive isn’t configured or connected, new uploads are blocked rather than stored elsewhere.
+
+Legacy server-disk attachments remain readable and deletable through the authenticated legacy API. New uploads to that old endpoint are disabled. No existing files are moved or deleted by this update.
+
+
 In Google Cloud, enable the Google Drive API, configure the OAuth consent screen and declare only `https://www.googleapis.com/auth/drive.file`. Create a Web application OAuth client. Register the exact public HTTPS URL of the API callback, typically `https://api.example.com/api/v1/drive/callback`. Add authorized testers while the consent screen is in testing. Production deployments must complete the applicable Google publishing requirements.
 
 Configure these secrets and settings **on the API server**. Restart after changing them.

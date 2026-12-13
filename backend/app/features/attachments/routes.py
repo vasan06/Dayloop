@@ -1,9 +1,8 @@
-import hashlib
 import os
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 
 from app.core.auth import get_current_user
@@ -11,17 +10,6 @@ from app.core.config import get_settings
 from app.core.database import fetch_all, fetch_one
 
 router = APIRouter(prefix="/attachments", tags=["attachments"])
-MAX_UPLOAD_BYTES = 10 * 1024 * 1024
-ALLOWED_TYPES = {
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "image/gif",
-    "application/pdf",
-    "text/plain",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-}
-
 
 def get_storage_root() -> Path:
     configured = Path(get_settings()["attachment_root"])
@@ -51,39 +39,10 @@ def list_attachments(user: dict = Depends(get_current_user)) -> dict:
     }
 
 
-@router.post("", status_code=201)
-async def upload_attachment(
-    file: UploadFile = File(...), user: dict = Depends(get_current_user)
-) -> dict:
-    if file.content_type not in ALLOWED_TYPES:
-        raise HTTPException(status_code=415, detail="This file type is not supported.")
-    content = await file.read(MAX_UPLOAD_BYTES + 1)
-    if not content or len(content) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="Attachments must be between 1 byte and 10 MB.")
-    attachment_id = uuid4()
-    relative_path = str(Path(str(user["id"])) / str(attachment_id))
-    target = resolve_storage_path(relative_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_bytes(content)
-    original_name = Path(file.filename or "attachment").name[:255]
-    try:
-        item = fetch_one(
-            "INSERT INTO attachments (id,user_id,original_name,storage_path,mime_type,size_bytes,checksum_sha256) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id,original_name,mime_type,size_bytes,created_at",
-            (
-                attachment_id,
-                user["id"],
-                original_name,
-                relative_path,
-                file.content_type,
-                len(content),
-                hashlib.sha256(content).hexdigest(),
-            ),
-        )
-    except Exception:
-        target.unlink(missing_ok=True)
-        raise
-    return {"item": item}
+@router.post("", deprecated=True)
+def upload_attachment(user: dict = Depends(get_current_user)) -> dict:
+    # Legacy files remain readable and removable. New uploads never fall back to server disk.
+    raise HTTPException(status_code=410, detail="New attachments use Google Drive. Open Notes → Media library to connect Drive.")
 
 
 @router.get("/{attachment_id}")
