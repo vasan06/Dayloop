@@ -138,6 +138,7 @@ export async function deriveOffline(path: string): Promise<unknown | null> {
   if (path === "/finance/transactions?month=" + today().slice(0, 7)) {
     const saved = await cachedResponse<{ items: Row[] }>("/finance/transactions");
     return await cachedResponse(path) ?? (saved ? {
+      is_partial: saved.items.length >= 250,
       items: saved.items.filter((transaction) => day(transaction.transaction_date).startsWith(today().slice(0, 7))),
     } : null);
   }

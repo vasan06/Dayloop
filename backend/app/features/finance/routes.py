@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
@@ -67,17 +67,35 @@ def get_summary(month: str | None = None, currency: str = "INR", user: dict = De
 
 
 @router.get("/transactions")
-def get_transactions(month: str | None = None, user: dict = Depends(get_current_user)) -> dict:
+def get_transactions(month: str | None = None, user: dict = Depends(get_current_user), cursor: str | None = None) -> dict:
     start = month_start(month) if month else None
-    date_filter = "AND transaction_date >= %s AND transaction_date < %s::date + interval '1 month' " if start else ""
-    return {
-        "items": fetch_all(
-            "SELECT id,category_id,transaction_type,amount,currency,transaction_date,description,created_at,payment_method,upi_account_id,upi_account_name "
-            "FROM finance_transactions WHERE user_id=%s AND voided_at IS NULL "
-            + date_filter + "ORDER BY transaction_date DESC,created_at DESC LIMIT 250",
-            (user["id"], start, start) if start else (user["id"],),
-        )
-    }
+    clauses = ["user_id=%s", "voided_at IS NULL"]
+    params = [user["id"]]
+    if start:
+        clauses.append("transaction_date >= %s AND transaction_date < %s::date + interval '1 month'")
+        params.extend((start, start))
+    if cursor is not None:
+        try:
+            if len(cursor) > 100:
+                raise ValueError
+            day, created, item_id = cursor.split("|")
+            stamp = datetime.fromisoformat(created)
+            if stamp.tzinfo is None:
+                raise ValueError
+            params.extend((date.fromisoformat(day), stamp, UUID(item_id)))
+        except ValueError as error:
+            raise HTTPException(422, "Invalid transaction page cursor.") from error
+        clauses.append("(transaction_date, created_at, id) < (%s,%s,%s)")
+    rows = fetch_all(
+        "SELECT id,category_id,transaction_type,amount,currency,transaction_date,description,created_at,"
+        "payment_method,upi_account_id,upi_account_name FROM finance_transactions WHERE " +
+        " AND ".join(clauses) + " ORDER BY transaction_date DESC, created_at DESC, id DESC LIMIT 251",
+        tuple(params),
+    )
+    boundary = rows[249] if len(rows) > 250 else None
+    return {"items": rows[:250], "next_cursor": "|".join((
+        boundary["transaction_date"].isoformat(), boundary["created_at"].isoformat(), str(boundary["id"]),
+    )) if boundary else None}
 
 
 @router.get("/upi-accounts")

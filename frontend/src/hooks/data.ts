@@ -25,7 +25,31 @@ export const useHabits = () => useQuery({ queryKey: keys.habits, queryFn: items<
 export const useHabitInsights = (days = 42) =>
   useQuery({ queryKey: ["habit-insights", days], queryFn: () => apiRequest<HabitInsights>(`/habits/insights?days=${days}`) });
 export const useNotes = () => useQuery({ queryKey: keys.notes, queryFn: items<NotePage>("/notes") });
-export const useTransactions = (month?: string) => useQuery({ queryKey: month ? [...keys.transactions, month] : keys.transactions, queryFn: items<Transaction>("/finance/transactions" + (month ? "?month=" + month : "")) });
+export const useTransactions = () => useQuery({ queryKey: keys.transactions, queryFn: items<Transaction>("/finance/transactions") });
+export const useMonthlyTransactions = (month: string) => useQuery({
+  queryKey: [...keys.transactions, month],
+  queryFn: async ({ signal }) => {
+    const rows = new Map<string, Transaction>();
+    const visited = new Set<string>();
+    let cursor: string | null = null;
+    let isPartial = false;
+    do {
+      const params = new URLSearchParams({ month });
+      if (cursor) params.set("cursor", cursor);
+      const page: { items: Transaction[]; next_cursor?: string | null; is_partial?: boolean } =
+        await apiRequest("/finance/transactions?" + params, { signal });
+      for (const row of page.items) rows.set(row.id, row);
+      // Older servers and a derived Android cache may not provide paging metadata.
+      isPartial ||= page.is_partial === true || (page.next_cursor === undefined && page.items.length >= 250);
+      cursor = page.next_cursor ?? null;
+      if (cursor) {
+        if (visited.has(cursor)) throw new Error("Transaction pagination did not advance.");
+        visited.add(cursor);
+      }
+    } while (cursor);
+    return { items: [...rows.values()], isPartial };
+  },
+});
 const upiPath = "/finance/upi-accounts";
 export const useUpiAccounts = () => useQuery({ queryKey: [upiPath], queryFn: items<{id:string;name:string}>(upiPath) });
 export const useAddUpiAccount = () => useAction((name:string) => apiRequest(upiPath, { method:"POST", ...json({name}) }), [[upiPath]]);
