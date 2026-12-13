@@ -1,0 +1,18 @@
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// CI applies this init script only after the primary Maven Central endpoint
+// returns HTTP 429. Leave Google Maven and all other repositories unchanged.
+def useCentralMirror = { repositories ->
+    repositories.withType(MavenArtifactRepository).configureEach { repository ->
+        def url = repository.url
+        if (url?.scheme == 'https' && url.host == 'repo.maven.apache.org' &&
+                url.path in ['/maven2', '/maven2/']) {
+            repository.setUrl('https://maven-central.storage-download.googleapis.com/maven2/')
+        }
+    }
+}
+
+gradle.beforeProject { project ->
+    useCentralMirror(project.buildscript.repositories)
+    useCentralMirror(project.repositories)
+}

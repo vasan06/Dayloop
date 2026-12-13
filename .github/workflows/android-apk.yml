@@ -12,6 +12,7 @@ on:
       - 'release.json'
       - 'scripts/publish_android.py'
       - 'scripts/gradle_maven_retry.sh'
+      - 'scripts/gradle_maven_central_mirror.init.gradle'
       - '.github/workflows/android-apk.yml'
       - '.github/workflows/dayloop-ci.yml'
 
