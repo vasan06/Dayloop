@@ -6,6 +6,7 @@ import { Bars, Donut, Gauge, Heatmap, LineChart, Progress, Rings, Spark } from "
 import { includesRecord, largestTransaction, PALETTE, isOpen, isOverdue, isToday, projectProgress, spendingByCategory } from "../lib/derive";
 import { useEvents, useHabits, useInsights, useProfile, useProjects, useSummary, useTasks, useTransactions, useUpdateTask } from "../hooks/data";
 import { addDays, compact, greeting, isoDate, money, num, shortDate, timeOf } from "../lib/format";
+import { useShortcutGuide } from "../hooks/shortcutGuide";
 import { toast } from "../lib/toast";
 
 function Count({ value, money: asMoney }: { value: number; money?: boolean }) {
@@ -15,6 +16,7 @@ function Count({ value, money: asMoney }: { value: number; money?: boolean }) {
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const showShortcutGuide = useShortcutGuide();
   const [range, setRange] = useState<"7" | "30">("7");
   const [weekMetric, setWeekMetric] = useState<"tasks_completed" | "habits_done" | "expenses">("tasks_completed");
   const [heatMonthOffset, setHeatMonthOffset] = useState(0);
@@ -236,7 +238,7 @@ export default function Dashboard() {
         </div>
       </Card>
 
-      <Card tone="mint" className="s6" i={16}>
+      {showShortcutGuide && <Card tone="mint" className="s6" i={16}>
         <CardHead mono="Guide" title="Get comfortable" />
         <div className="list">
           <div className="li">
@@ -255,7 +257,7 @@ export default function Dashboard() {
             <span className="kbd">Notes</span>
           </div>
         </div>
-      </Card>
+      </Card>}
 
       <Card className="s12" i={17}>
         <CardHead mono="Review" title="Period comparison" right={<span className="sm mute">Rolling 7-day windows · live workspace data</span>} />

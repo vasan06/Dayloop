@@ -143,6 +143,7 @@ export type Profile = {
   timezone: string | null;
   onboarding_completed: boolean;
   tour_completed: boolean;
+  shortcut_guide_eligible?: boolean;
 };
 
 export type InsightDay = {
