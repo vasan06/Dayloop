@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
-import { useCategories, useSummary, useTransactions, useUpiAccounts } from "../hooks/data";
+import { useMemo, useId, useState } from "react";
+import { useCategories, useSummary, useMonthlyTransactions, useUpiAccounts } from "../hooks/data";
 import { PALETTE, spendingByCategory } from "../lib/derive";
 import { money, shortDate } from "../lib/format";
+import { FinancePager, useFinancePage } from "./FinancePager";
 import { Donut } from "./charts";
 import { Card, CardHead, Empty, ErrorBox, Skeleton } from "./ui";
 import "../styles/finance-spending.css";
@@ -24,13 +25,24 @@ export default function FinanceSpending({ month, monthLabel, currency }: {
 }) {
   const [view, setView] = useState<"all" | "upi">("all");
   const summary = useSummary(month, currency);
-  const spend = spendingByCategory(summary.data, 6);
+  const [category, setCategory] = useState("");
+  const filterId = useId();
+  const categories = summary.data?.spending_by_category ?? [];
+  const selection = categories.find(item => item.label === category);
+  const spend = selection ? [{ label: selection.label, value: Number(selection.value) }] : spendingByCategory(summary.data, 6);
   return <Card className="s5 finance-spending-card">
     <CardHead mono={monthLabel} title="Spending mix" />
     <div className="tabs finance-spending-controls" role="group" aria-label="Spending view">
       <button type="button" className={view === "all" ? "on" : ""} aria-pressed={view === "all"} onClick={() => setView("all")}>All spending</button>
       <button type="button" className={view === "upi" ? "on" : ""} aria-pressed={view === "upi"} onClick={() => setView("upi")}>UPI spending</button>
     </div>
+    {view === "all" && categories.length > 0 && <div className="finance-spending-filter">
+      <label htmlFor={filterId}>Category</label>
+      <select className="btn" id={filterId} value={selection?.label ?? ""} onChange={event => setCategory(event.target.value)}>
+        <option value="">All categories</option>
+        {categories.map(item => <option key={item.label} value={item.label}>{item.label}</option>)}
+      </select>
+    </div>}
     {view === "upi" ? <UpiSpending key={month + currency} month={month} currency={currency} /> :
       summary.isError ? <ErrorBox error={summary.error} retry={() => void summary.refetch()} /> : !summary.data ? <Skeleton rows={3} /> : spend.length ?
         <Donut size={150} slices={spend.map((s, i) => ({ ...s, color: PALETTE[i % PALETTE.length] }))} center={money(spend.reduce((a, s) => a + s.value, 0), currency)} sub="spent" /> :
@@ -39,7 +51,7 @@ export default function FinanceSpending({ month, monthLabel, currency }: {
 }
 
 function UpiSpending({ month, currency }: { month: string; currency: string }) {
-  const transactions = useTransactions(month);
+  const transactions = useMonthlyTransactions(month);
   const categories = useCategories();
   const accounts = useUpiAccounts();
   const [groupBy, setGroupBy] = useState<"account" | "category">("account");
@@ -49,7 +61,7 @@ function UpiSpending({ month, currency }: { month: string; currency: string }) {
     const categoryNames = new Map(categories.data?.map(category => [category.id, category.name]));
     const groups = new Map<string, { key: string; label: string; amount: bigint }>();
     let total = 0n;
-    const entries = (transactions.data ?? []).flatMap(transaction => {
+    const entries = (transactions.data?.items ?? []).flatMap(transaction => {
       if (transaction.payment_method !== "upi" || transaction.transaction_type !== "expense" ||
           transaction.currency !== currency || transaction.transaction_date.slice(0, 7) !== month) return [];
       const amount = toMinor(transaction.amount);
@@ -69,13 +81,14 @@ function UpiSpending({ month, currency }: { month: string; currency: string }) {
     return { entries, groups: [...groups.values()].sort((a, b) => a.amount === b.amount ? a.label.localeCompare(b.label) : a.amount > b.amount ? -1 : 1), total };
   }, [accounts.data, categories.data, currency, groupBy, month, transactions.data]);
 
-  if (transactions.isError) return <ErrorBox error={transactions.error} retry={() => void transactions.refetch()} />;
-  if (transactions.isPending) return <Skeleton rows={3} />;
   const active = groups.find(group => group.key === selected);
   const visible = active ? entries.filter(entry => entry.key === active.key) : entries;
+  const page = useFinancePage(visible, JSON.stringify([month, currency, groupBy, active?.key]));
+  if (transactions.isError) return <ErrorBox error={transactions.error} retry={() => void transactions.refetch()} />;
+  if (transactions.isPending) return <Skeleton rows={3} />;
   return <div className="finance-upi">
     <div className="finance-upi-total"><strong>{moneyMinor(total, currency)}</strong><span>UPI expenses · {currency}</span></div>
-    {(transactions.data?.length ?? 0) >= 250 && <p className="mute sm">Based on the latest 250 transactions in this month. Older entries may not be included.</p>}
+    {transactions.data?.isPartial && <p className="mute sm">Some transactions are unavailable. This total may be incomplete.</p>}
     {entries.length === 0 ? <Empty title="No UPI expenses" hint="UPI expenses in this month and currency appear here." /> : <>
       <div className="tabs finance-spending-controls" role="group" aria-label="Group UPI spending by">
         <button type="button" className={groupBy === "account" ? "on" : ""} aria-pressed={groupBy === "account"} onClick={() => { setGroupBy("account"); setSelected(null); }}>By account</button>
@@ -97,11 +110,12 @@ function UpiSpending({ month, currency }: { month: string; currency: string }) {
         {active && <button className="btn sm" type="button" onClick={() => setSelected(null)}>Show all</button>}
       </div>
       <ul className="finance-upi-list" aria-label="Matching UPI expenses">
-        {visible.map(({ transaction, account, category, amount }) => <li key={transaction.id}>
+        {page.rows.map(({ transaction, account, category, amount }) => <li key={transaction.id}>
           <div><strong>{transaction.description || "Untitled expense"}</strong><small>{shortDate(transaction.transaction_date)} · {account} · {category}</small></div>
           <strong>{moneyMinor(amount, currency)}</strong>
         </li>)}
       </ul>
+      <FinancePager label="UPI expense pages" {...page} />
     </>}
   </div>;
 }

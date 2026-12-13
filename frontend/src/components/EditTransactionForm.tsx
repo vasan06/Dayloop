@@ -7,7 +7,7 @@ import "./../styles/finance-dialogs.css";
 export default function EditTransactionForm({ transaction, onClose }: { transaction: Transaction; onClose: () => void }) {
   const [kind, setKind] = useState(transaction.transaction_type);
   const [category, setCategory] = useState(transaction.category_id ?? "");
-  const [payment, setPayment] = useState(transaction.payment_method ?? "");
+  const [payment, setPayment] = useState<"cash" | "upi" | "">(transaction.payment_method ?? "");
   const [account, setAccount] = useState(transaction.upi_account_id ?? "");
   const categories = useCategories();
   const accounts = useUpiAccounts();

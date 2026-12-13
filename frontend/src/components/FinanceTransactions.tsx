@@ -1,6 +1,7 @@
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useId, useMemo, useState } from "react";
 
+import { FinancePager, useFinancePage } from "./FinancePager";
 import EditTransactionForm from "./EditTransactionForm";
 import { Edit2, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import {
@@ -72,6 +73,8 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
   }, [allTxs, currency, tab, selectedCat, searchQuery, catMap]);
 
 
+  const page = useFinancePage(filtered, JSON.stringify([month, currency, tab, selectedCat, searchQuery]));
+
   return (
     <>
       <Card className="s12 finance-section finance-ledger-card" id="transactions" aria-label="Transactions">
@@ -105,6 +108,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
           </label>
         </div>
 
+        {txs.data?.isPartial && <p className="mute sm">Only cached or recent transactions are available. Connect and refresh to see the full month.</p>}
         {txs.isLoading ? (
           <Skeleton rows={6} />
         ) : txs.isError ? (
@@ -137,12 +141,12 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((t, index) => {
+                {page.rows.map((t, index) => {
                   const isIncome = t.transaction_type === "income";
                   const title = t.description || "Untitled entry";
                   const date = shortDate(t.transaction_date);
                   const [dateMonth, dateDay] = date.split(" ");
-                  const repeatedDate = filtered[index - 1]?.transaction_date === t.transaction_date;
+                  const repeatedDate = page.rows[index - 1]?.transaction_date === t.transaction_date;
                   return (
                     <tr key={t.id} onClick={event => {
                       event.currentTarget.querySelector("button")?.focus({preventScroll:true});
@@ -166,6 +170,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
                 })}
               </tbody>
             </table>
+            <FinancePager label="Transaction pages" {...page} />
             <p className="finance-ledger-hint">Tap an entry for payment details and actions.</p>
           </div>
         )}

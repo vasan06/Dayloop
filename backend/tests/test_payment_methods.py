@@ -76,3 +76,40 @@ def test_postgres_history_and_owner_isolation(monkeypatch):
         assert edited["amount"]==edited_full["amount"] and edited["upi_account_id"] is None
     finally:
         execute("DELETE FROM users WHERE id IN (%s,%s)",(owner["id"],other["id"]))
+
+
+def test_postgres_transaction_pages_handle_ties_and_keep_user_and_month_scope(monkeypatch):
+    import os
+    from app.core.config import get_settings
+    from app.core.database import execute
+    from app.features.finance import routes
+
+    url = os.getenv("DAYLOOP_TEST_POSTGRES_URL")
+    if not url:
+        pytest.skip("Requires migrated test PostgreSQL")
+    monkeypatch.setitem(get_settings(), "database_url", url)
+    owner, other = {"id": uuid4()}, {"id": uuid4()}
+    for user in (owner, other):
+        execute("INSERT INTO users(id,firebase_uid) VALUES (%s,%s)", (user["id"], str(user["id"])))
+    try:
+        execute(
+            "INSERT INTO finance_transactions(user_id, transaction_type, transaction_date, amount) "
+            "SELECT %s, 'expense', '2026-10-12'::date, 1 FROM generate_series(1, 255)",
+            (owner["id"],),
+        )
+        routes.create_transaction({"currency": "INR", "amount": "1", "transaction_type": "expense",
+                                   "transaction_date": "2026-10-01"}, other)
+        routes.create_transaction({"currency": "INR", "amount": "1", "transaction_type": "expense",
+                                   "transaction_date": "2026-09-30"}, owner)
+        first = routes.get_transactions("2026-10", owner)
+        assert len(first["items"]) == 250
+        second = routes.get_transactions("2026-10", owner, first["next_cursor"])
+        assert len(second["items"]) == 5 and second["next_cursor"] is None
+        ids = [item["id"] for item in first["items"] + second["items"]]
+        assert sorted(set(ids), reverse=True) == ids
+        assert len(routes.get_transactions(None, owner)["items"]) == 250
+        with pytest.raises(HTTPException) as invalid:
+            routes.get_transactions("2026-10", owner, "broken")
+        assert invalid.value.status_code == 422
+    finally:
+        execute("DELETE FROM users WHERE id IN (%s,%s)", (owner["id"], other["id"]))
