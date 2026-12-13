@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { Card, CardHead, Empty, ErrorBox, FormModal, PageHead, Progress, Skeleton } from "../components/ui";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
@@ -43,9 +43,6 @@ export default function Finance() {
         <Card tone="blush" className="s4"><div className="mono">Expenses · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.expenses, currency)}</div></Card>
         <Card tone="sky" className="s4"><div className="mono">Net · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.net, currency)}</div></Card>
 
-        <Card className="s12">
-          <Link className="btn" to="/settings#upi-accounts">Manage UPI accounts</Link>
-        </Card>
         <FinanceTransactions month={period.key} currency={currency} setCurrency={setCurrency} showNew={showNew} />
         <section className="s12 g finance-section finance-spending" id="spending" aria-label="Spending">
           <FinanceSpending month={period.key} monthLabel={period.label} currency={currency} />

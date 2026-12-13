@@ -224,9 +224,10 @@ export const useDeleteNote = () =>
   useAction((id: string) => apiRequest(`/notes/${id}`, { method: "DELETE" }), [keys.notes], "Note deleted");
 export const useCreateTransaction = () =>
   useAction((v: Record<string, unknown>) => apiRequest("/finance/transactions", { method: "POST", ...json({ currency: "INR", ...v }) }), [keys.transactions, keys.categories, keys.budgets, ...everything], "Transaction saved");
-export const useEditPayment = () =>
-  useAction(({id,...payment}: {id:string;payment_method:string;upi_account_id:string|null;upi_account_name:string|null}) =>
-    apiRequest("/finance/transactions/"+id,{method:"PATCH",...json(payment)}),[keys.transactions],"Payment method updated");
+export const useEditTransaction = () =>
+  useAction(({id, ...changes}: { id: string } & Partial<Transaction>) =>
+    Object.keys(changes).length ? apiRequest("/finance/transactions/" + id, { method: "PATCH", ...json(changes) }) : Promise.resolve(),
+  [keys.transactions, keys.budgets, ...everything], "Transaction updated");
 export const useDeleteTransaction = () =>
   useAction((id: string) => apiRequest(`/finance/transactions/${id}`, { method: "DELETE" }), [keys.transactions, keys.budgets, ...everything], "Transaction removed");
 export const useCreateCategory = () =>

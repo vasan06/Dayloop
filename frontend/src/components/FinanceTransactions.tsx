@@ -1,7 +1,7 @@
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
-import { useId, useMemo, useRef, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
-import { PaymentFields } from "./PaymentFields";
+import EditTransactionForm from "./EditTransactionForm";
 import { Edit2, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import {
   Modal, Card,
@@ -12,9 +12,9 @@ import {
   Skeleton,
 } from "./ui";
 import {
-  useEditPayment, useUpiAccounts, useCategories,
+  useCategories,
   useDeleteTransaction,
-  useTransactions,
+  useMonthlyTransactions,
 } from "../hooks/data";
 import { money, shortDate } from "../lib/format";
 import type { Transaction } from "../lib/types";
@@ -27,14 +27,8 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
   const [viewing, setViewing] = useState<Transaction | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterId = useId();
-  const updating = useRef(false);
-
-  const [editing,setEditing] = useState<Transaction|null>(null);
-  const [method,setMethod] = useState("");
-  const [account,setAccount] = useState("");
-  const update = useEditPayment();
-  const accounts = useUpiAccounts();
-  const txs = useTransactions(month);
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const txs = useMonthlyTransactions(month);
   const cats = useCategories();
   const deleteTx = useDeleteTransaction();
 
@@ -44,7 +38,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
 
   const categories = cats.data ?? [];
-  const allTxs = txs.data ?? [];
+  const allTxs = txs.data?.items ?? [];
 
   const currencies = [...new Set(["INR", currency, ...allTxs.map((item) => item.currency)])].sort();
 
@@ -197,32 +191,12 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
             deleteTx.reset(); setDeletingTx(viewing); setViewing(null);
           }}><Trash2 size={15} aria-hidden="true"/> Delete</button>
           <button type="button" className="btn pri" onClick={() => {
-            update.reset(); setEditing(viewing); setMethod(viewing.payment_method ?? "cash");
-            setAccount(viewing.upi_account_id ?? ""); setViewing(null);
-          }}><Edit2 size={15} aria-hidden="true"/> Edit payment</button>
+            setEditing(viewing); setViewing(null);
+          }}><Edit2 size={15} aria-hidden="true"/> Edit transaction</button>
         </div>
       </Modal>}
 
-      {editing && <Modal title="Edit payment method" className="finance-entry-modal" onClose={()=>{if (!updating.current) setEditing(null);}}>
-        <form className="finance-entry-form" onSubmit={e=>{e.preventDefault();
-          if (updating.current || (method === "upi" && !accounts.data?.some(item => item.id === account))) return;
-          updating.current = true;
-          update.mutate({id:editing.id,payment_method:method,
-          upi_account_id:method==="upi" ? account : null,
-          upi_account_name:method==="upi" ? accounts.data?.find(a=>a.id===account)?.name ?? null : null
-        },{onSuccess:()=>setEditing(null),onSettled:()=>{updating.current = false;}});}}>
-          <div className="finance-edit-context">
-            <strong>{editing.description || "Untitled entry"}</strong>
-            <span>{money(editing.amount, editing.currency)} · {shortDate(editing.transaction_date + "T00:00:00")}</span>
-          </div>
-          <PaymentFields method={method} account={account} onMethod={setMethod} onAccount={setAccount}/>
-          {update.error && <p className="err" role="alert">{update.error.message}</p>}
-          <div className="finance-form-footer">
-            <button type="button" className="btn ghost" disabled={update.isPending} onClick={()=>{if (!updating.current) setEditing(null);}}>Cancel</button>
-            <button className="btn pri" disabled={update.isPending || (method === "upi" && !accounts.data?.some(item => item.id === account))}>{update.isPending ? "Saving…" : "Save payment method"}</button>
-          </div>
-        </form>
-      </Modal>}
+      {editing && <EditTransactionForm transaction={editing} onClose={() => setEditing(null)} />}
       {/* Delete Confirmation Modal */}
       {deletingTx && (
         <ConfirmModal
