@@ -60,7 +60,19 @@ def test_postgres_history_and_owner_isolation(monkeypatch):
         assert saved["upi_account_name"]=="Everyday" and saved["currency"]=="USD"
         with pytest.raises(HTTPException):
             routes.edit_transaction_payment(row["id"],{"payment_method":"upi","upi_account_id":account},owner)
+        with pytest.raises(HTTPException) as denied:
+            routes.edit_transaction_payment(row["id"], {"description": "Cross-account"}, other)
+        assert denied.value.status_code == 404
+        category = routes.create_category({"name":"Fees","category_type":"income"}, owner)["item"]["id"]
+        edited_full = routes.edit_transaction_payment(row["id"], {
+            "description":"Adjusted","amount":"4.75","currency":"inr",
+            "transaction_date":"2026-10-01","transaction_type":"income","category_id":str(category),
+        }, owner)["item"]
+        assert str(edited_full["amount"]) == "4.75" and edited_full["currency"] == "INR"
+        assert edited_full["upi_account_name"] == "Everyday" and edited_full["description"] == "Adjusted"
+        assert edited_full["category_id"] == category and edited_full["transaction_type"] == "income"
+        assert routes.get_summary("2026-10","INR",owner)["income"] == edited_full["amount"]
         edited=routes.edit_transaction_payment(row["id"],{"payment_method":"cash"},owner)["item"]
-        assert edited["amount"]==row["amount"] and edited["upi_account_id"] is None
+        assert edited["amount"]==edited_full["amount"] and edited["upi_account_id"] is None
     finally:
         execute("DELETE FROM users WHERE id IN (%s,%s)",(owner["id"],other["id"]))
