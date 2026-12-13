@@ -11,6 +11,7 @@ on:
       - 'package-lock.json'
       - 'release.json'
       - 'scripts/publish_android.py'
+      - 'scripts/gradle_maven_retry.sh'
       - '.github/workflows/android-apk.yml'
       - '.github/workflows/dayloop-ci.yml'
 
@@ -53,6 +54,7 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
       - name: Install web dependencies
         run: npm ci
       - name: Validate Android API address
@@ -146,7 +148,7 @@ jobs:
         run: npx cap sync android
       - name: Compile internal APK
         working-directory: mobile/android
-        run: ./gradlew assembleInternal --no-daemon
+        run: bash ../../scripts/gradle_maven_retry.sh ./gradlew assembleInternal --no-daemon
       - name: Verify APK identity, version, and signer
         run: |
           apk=mobile/android/app/build/outputs/apk/internal/app-internal.apk
