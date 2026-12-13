@@ -1,10 +1,11 @@
+import "../styles/tracker-history.css";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { ChevronRight, Ellipsis, Plus } from "lucide-react";
 import { Card, ConfirmModal, Empty, ErrorBox, FormModal, Modal, PageHead, Skeleton, type FieldDef } from "../components/ui";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import { Spark } from "../components/charts";
-import { useAddTrackerEntry, useArchiveTracker, useCreateTracker, useTrackerEntries, useTrackers, useUpdateTracker, useUpdateTrackerEntry } from "../hooks/data";
+import { useAddTrackerEntry, useArchiveTracker, useCreateTracker, useTrackerEntries, useTrackerMonthEntries, useTrackers, useUpdateTracker, useUpdateTrackerEntry } from "../hooks/data";
 import { useNewParam } from "../hooks/useNewParam";
 import { num, shortDate, timeOf } from "../lib/format";
 import { firebaseAuth } from "../lib/firebase";
@@ -25,15 +26,12 @@ type TrackerActions = { onEdit: (canChangeType: boolean) => void; onArchive: () 
 
 function TrackerCard({ tracker, i, onEdit, onArchive, onRecord, onEditEntry }: TrackerActions & { tracker: Tracker; i: number }) {
   const entries = useTrackerEntries(tracker.id);
-  const history = useHistoryMonth();
-  const historyEntries = (entries.data ?? []).filter((entry) => {
-    const date = new Date(entry.recorded_at);
-    return date.getFullYear() === history.start.getFullYear() && date.getMonth() === history.start.getMonth();
-  });
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [manage, setManage] = useState(false);
   const points = (entries.data ?? []).filter((entry) => entry.numeric_value != null).slice(0, 14).reverse();
   const last = points[points.length - 1];
   const format = (value: number) => tracker.metric_type === "boolean" ? (value ? "Yes" : "No") : [value, tracker.unit].filter((part) => part != null).join(" ");
-  return <Card i={i}>
+  return <Card i={i} className="tracker-card-compact">
     <div className="row sb wrap"><h3>{tracker.name}</h3><span className="pill">{tracker.frequency}</span></div>
     <span className="mute sm">{typeLabels[tracker.metric_type]}{tracker.target_value != null && ` · Target ${format(num(tracker.target_value))}`}</span>
     {entries.isLoading ? <Skeleton rows={2} /> : entries.isError ? <ErrorBox error={entries.error} retry={() => void entries.refetch()} /> : <>
@@ -43,24 +41,57 @@ function TrackerCard({ tracker, i, onEdit, onArchive, onRecord, onEditEntry }: T
         ? <Spark values={points.map((entry) => num(entry.numeric_value))} labels={points.map((entry) => `${shortDate(entry.recorded_at)}, ${timeOf(entry.recorded_at)}`)}
             name={tracker.name} format={format} compare={tracker.metric_type !== "boolean"} details={points.map((entry) => entry.notes)} w={220} h={44} />
         : <span className="mute sm">Record two entries to see a trend.</span>}</div>
-      {entries.data && entries.data.length > 0 && <details>
-        <summary>Entry history</summary>
-        <MonthNavigation month={history} context="tracker" />
-        {historyEntries.length === 0 && <p className="sm mute">No entries this month.</p>}
-        <ul>{historyEntries.map((entry) => <li key={entry.id} className="li row wrap">
-          <span>{shortDate(entry.recorded_at)} · {timeOf(entry.recorded_at)}</span>
-          {entry.notes && <p className="tracker-entry-note mute sm">{entry.notes}</p>}
-          <span>{entry.numeric_value == null ? "—" : format(num(entry.numeric_value))}</span>
-          <button type="button" className="btn sm" onClick={() => onEditEntry(entry)} aria-label={`Edit entry from ${shortDate(entry.recorded_at)} at ${timeOf(entry.recorded_at)}`}>Edit entry</button>
-        </li>)}</ul>
-      </details>}
     </>}
-    <div className="row wrap" style={{ marginTop: 12 }}>
+    <div className="row wrap tracker-card-actions" style={{ marginTop: 12 }}>
       <button className="btn sm pri" onClick={onRecord}>Record entry</button>
-      <button className="btn sm" aria-label={`Edit ${tracker.name}`} onClick={() => onEdit(entries.isSuccess && entries.data.length === 0)}>Edit</button>
-      <button className="btn sm ghost" aria-label={`Archive ${tracker.name}`} onClick={onArchive}>Archive</button>
+      <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setHistoryOpen(true)}>History</button>
+      <button type="button" className="btn sm ghost" aria-label={`Manage ${tracker.name}`} aria-expanded={manage} onClick={() => setManage(value => !value)}><Ellipsis size={17} aria-hidden="true" /></button>
+      {manage && <div className="tracker-card-manage">
+        <button className="btn sm" aria-label={`Edit ${tracker.name}`} onClick={() => { setManage(false); onEdit(entries.isSuccess && entries.data.length === 0); }}>Edit</button>
+        <button className="btn sm ghost" aria-label={`Archive ${tracker.name}`} onClick={() => { setManage(false); onArchive(); }}>Archive</button>
+      </div>}
     </div>
+    {historyOpen && <TrackerHistory tracker={tracker} format={format} onClose={() => setHistoryOpen(false)}
+      onEditEntry={entry => { setHistoryOpen(false); onEditEntry(entry); }} />}
   </Card>;
+}
+
+function TrackerHistory({ tracker, format, onClose, onEditEntry }: {
+  tracker: Tracker; format: (value: number) => string; onClose: () => void; onEditEntry: (entry: TrackerEntry) => void;
+}) {
+  const month = useHistoryMonth();
+  const upper = new Date(month.start.getFullYear(), month.start.getMonth() + 1, 1);
+  const history = useTrackerMonthEntries(tracker.id, month.start, upper);
+  const items = (history.data?.pages.flatMap(page => page.items) ?? []).filter(item => {
+    const t = new Date(item.recorded_at);
+    return t >= month.start && t < upper;
+  });
+  const entries = [...new Map(items.map(entry => [entry.id, entry])).values()];
+  const keyOfDate = (value: string) => new Date(value).toDateString();
+  return <Modal title="Entry history" className="tracker-history-sheet" onClose={onClose}>
+    <p className="tracker-history-subtitle">{tracker.name} · Tap an entry to edit</p>
+    <MonthNavigation month={month} context="tracker" />
+    {history.isLoading && <Skeleton rows={3} />}
+    {history.isError && !history.isFetchNextPageError && <ErrorBox error={history.error} retry={() => void history.refetch()} />}
+    {!history.isLoading && !history.isError && !entries.length && <Empty title="No entries this month" hint="Try another month to see your saved records." />}
+    <div className="tracker-history-rows">
+      {entries.map((entry, index) => {
+        const date = keyOfDate(entry.recorded_at);
+        return <div key={entry.id}>
+          {(!index || date !== keyOfDate(entries[index - 1].recorded_at)) && <h3>{new Date(entry.recorded_at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</h3>}
+          <button type="button" className="tracker-history-row" onClick={() => onEditEntry(entry)}
+            aria-label={`Edit entry from ${shortDate(entry.recorded_at)} at ${timeOf(entry.recorded_at)}${entry.numeric_value == null ? "" : ", " + format(num(entry.numeric_value))}`}>
+            <time dateTime={entry.recorded_at}>{timeOf(entry.recorded_at)}</time>
+            <strong>{entry.numeric_value == null ? "—" : format(num(entry.numeric_value))}</strong>
+            <ChevronRight size={14} aria-hidden="true" />
+            {entry.notes && <span className="tracker-history-note">{entry.notes}</span>}
+          </button>
+        </div>;
+      })}
+    </div>
+    {history.isFetchNextPageError && <p role="alert" className="sm">Could not load more entries. Try again.</p>}
+    {history.hasNextPage && <button type="button" className="btn sm" disabled={history.isFetchingNextPage} onClick={() => void history.fetchNextPage()}>{history.isFetchingNextPage ? "Loading…" : "Load more entries"}</button>}
+  </Modal>;
 }
 
 type ClockState={mode:"stopwatch"|"countdown"|"manual";minutes:string;seconds:string;elapsed:number;started:number|null;reminder:boolean;notes:string};

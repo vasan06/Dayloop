@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { apiRequest } from "../lib/api";
 import { isoDate } from "../lib/format";
 import { habitToday } from "../lib/habitStatus";
@@ -25,7 +25,31 @@ export const useHabits = () => useQuery({ queryKey: keys.habits, queryFn: items<
 export const useHabitInsights = (days = 42) =>
   useQuery({ queryKey: ["habit-insights", days], queryFn: () => apiRequest<HabitInsights>(`/habits/insights?days=${days}`) });
 export const useNotes = () => useQuery({ queryKey: keys.notes, queryFn: items<NotePage>("/notes") });
-export const useTransactions = (month?: string) => useQuery({ queryKey: month ? [...keys.transactions, month] : keys.transactions, queryFn: items<Transaction>("/finance/transactions" + (month ? "?month=" + month : "")) });
+export const useTransactions = () => useQuery({ queryKey: keys.transactions, queryFn: items<Transaction>("/finance/transactions") });
+export const useMonthlyTransactions = (month: string) => useQuery({
+  queryKey: [...keys.transactions, month],
+  queryFn: async ({ signal }) => {
+    const rows = new Map<string, Transaction>();
+    const visited = new Set<string>();
+    let cursor: string | null = null;
+    let isPartial = false;
+    do {
+      const params = new URLSearchParams({ month });
+      if (cursor) params.set("cursor", cursor);
+      const page: { items: Transaction[]; next_cursor?: string | null; is_partial?: boolean } =
+        await apiRequest("/finance/transactions?" + params, { signal });
+      for (const row of page.items) rows.set(row.id, row);
+      // Older servers and a derived Android cache may not provide paging metadata.
+      isPartial ||= page.is_partial === true || (page.next_cursor === undefined && page.items.length >= 250);
+      cursor = page.next_cursor ?? null;
+      if (cursor) {
+        if (visited.has(cursor)) throw new Error("Transaction pagination did not advance.");
+        visited.add(cursor);
+      }
+    } while (cursor);
+    return { items: [...rows.values()], isPartial };
+  },
+});
 const upiPath = "/finance/upi-accounts";
 export const useUpiAccounts = () => useQuery({ queryKey: [upiPath], queryFn: items<{id:string;name:string}>(upiPath) });
 export const useAddUpiAccount = () => useAction((name:string) => apiRequest(upiPath, { method:"POST", ...json({name}) }), [[upiPath]]);
@@ -35,6 +59,17 @@ export const useBudgets = () => useQuery({ queryKey: keys.budgets, queryFn: item
 export const useSavings = () => useQuery({ queryKey: keys.savings, queryFn: items<SavingsGoal>("/finance/savings") });
 export const useGoals = () => useQuery({ queryKey: keys.goals, queryFn: items<Goal>("/goals") });
 export const useTrackers = () => useQuery({ queryKey: keys.trackers, queryFn: items<Tracker>("/trackers") });
+export const useTrackerMonthEntries = (id: string, start: Date, end: Date) => {
+  const first = start.toISOString(), last = end.toISOString();
+  return useInfiniteQuery({
+    queryKey: ["tracker-entries", id, "history", first, last],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => apiRequest<{ items: TrackerEntry[]; next_offset?: number | null }>(
+      `/trackers/${encodeURIComponent(id)}/entries?${new URLSearchParams({ start: first, end: last, offset: String(pageParam) })}`,
+    ),
+    getNextPageParam: (lastPage, _, current) => typeof lastPage.next_offset === "number" && lastPage.next_offset > current ? lastPage.next_offset : undefined,
+  });
+};
 export const useTrackerEntries = (id: string) => useQuery({
   queryKey: ["tracker-entries", id], queryFn: items<TrackerEntry>(`/trackers/${id}/entries`),
 });
@@ -200,9 +235,10 @@ export const useDeleteNote = () =>
   useAction((id: string) => apiRequest(`/notes/${id}`, { method: "DELETE" }), [keys.notes], "Note deleted");
 export const useCreateTransaction = () =>
   useAction((v: Record<string, unknown>) => apiRequest("/finance/transactions", { method: "POST", ...json({ currency: "INR", ...v }) }), [keys.transactions, keys.categories, keys.budgets, ...everything], "Transaction saved");
-export const useEditPayment = () =>
-  useAction(({id,...payment}: {id:string;payment_method:string;upi_account_id:string|null;upi_account_name:string|null}) =>
-    apiRequest("/finance/transactions/"+id,{method:"PATCH",...json(payment)}),[keys.transactions],"Payment method updated");
+export const useEditTransaction = () =>
+  useAction(({id, ...changes}: { id: string } & Partial<Transaction>) =>
+    Object.keys(changes).length ? apiRequest("/finance/transactions/" + id, { method: "PATCH", ...json(changes) }) : Promise.resolve(),
+  [keys.transactions, keys.budgets, ...everything], "Transaction updated");
 export const useDeleteTransaction = () =>
   useAction((id: string) => apiRequest(`/finance/transactions/${id}`, { method: "DELETE" }), [keys.transactions, keys.budgets, ...everything], "Transaction removed");
 export const useCreateCategory = () =>

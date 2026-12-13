@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from uuid import UUID
+from datetime import datetime, timezone
 import json
 import re
 import time
@@ -9,9 +10,11 @@ from app.features.profile.deletion import admin_app, request_deletion, verify_de
 from app.core.config import get_settings
 from app.core.database import fetch_all, fetch_one, get_connection
 from app.features.admin.owner import require_owner
+from app.features.admin import records
 from app.features.attachments.drive import configuration_status
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_owner)])
+router.include_router(records.router)
 
 
 @router.get("/access")
@@ -27,7 +30,10 @@ def drive_status(response: Response) -> dict:
 
 
 @router.get("/overview")
-def overview() -> dict:
+def overview(response: Response, days: int = 14) -> dict:
+    if days not in {7, 14, 30, 90}:
+        raise HTTPException(422, "Choose a 7, 14, 30 or 90 day period.")
+    response.headers["Cache-Control"] = "no-store"
     counts = fetch_one(
         "SELECT "
         "(SELECT COUNT(*) FROM users) AS users,"
@@ -38,15 +44,42 @@ def overview() -> dict:
         "(SELECT COUNT(*) FROM note_pages WHERE deleted_at IS NULL) AS notes,"
         "(SELECT COUNT(*) FROM user_feedback) AS feedback"
     )
-    creations = fetch_all(
-        "SELECT day::date, COALESCE(COUNT(u.id),0) AS users FROM generate_series(current_date-13,current_date,interval '1 day') day "
-        "LEFT JOIN users u ON u.created_at::date=day::date GROUP BY day ORDER BY day"
+    points = fetch_all(
+        """WITH bounds AS (
+                SELECT (now() AT TIME ZONE 'UTC')::date AS today
+            ), dates AS (
+                SELECT generate_series(today-(%s-1),today,interval '1 day')::date AS day FROM bounds
+            ), user_totals AS (
+                SELECT (created_at AT TIME ZONE 'UTC')::date AS day,count(*) AS users
+                FROM users WHERE created_at >= ((SELECT min(day) FROM dates)::timestamp AT TIME ZONE 'UTC') GROUP BY 1
+            ), task_totals AS (
+                SELECT (created_at AT TIME ZONE 'UTC')::date AS day,count(*) AS tasks
+                FROM tasks WHERE created_at >= ((SELECT min(day) FROM dates)::timestamp AT TIME ZONE 'UTC') GROUP BY 1
+            ), changes AS (
+                SELECT (changed_at AT TIME ZONE 'UTC')::date AS day,count(*) AS changes
+                FROM sync_change_log
+                WHERE changed_at >= ((SELECT min(day) FROM dates)::timestamp AT TIME ZONE 'UTC')
+                AND entity IN ('tasks','habits','habit_entries','note_pages','tracker_definitions','tracker_entries')
+                GROUP BY 1
+            )
+            SELECT dates.day,coalesce(users,0) AS users,coalesce(tasks,0) AS tasks,coalesce(changes,0) AS changes
+            FROM dates LEFT JOIN user_totals USING (day) LEFT JOIN task_totals USING (day)
+            LEFT JOIN changes USING (day) ORDER BY dates.day""",
+        (days,),
     )
-    activity = fetch_all(
-        "SELECT day::date, COALESCE(COUNT(t.id),0) AS tasks FROM generate_series(current_date-13,current_date,interval '1 day') day "
-        "LEFT JOIN tasks t ON t.created_at::date=day::date GROUP BY day ORDER BY day"
+    recent = fetch_all(
+        """SELECT entity, count(*) AS count FROM sync_change_log
+           WHERE changed_at >= now()-interval '1 hour'
+           AND entity IN ('tasks','habits','habit_entries','note_pages','tracker_definitions','tracker_entries')
+           GROUP BY entity ORDER BY count DESC,entity"""
     )
-    return {"counts": counts, "user_creations": creations, "task_creations": activity}
+    return {
+        "counts": counts, "generated_at": datetime.now(timezone.utc), "days": days,
+        "user_creations": [{"day": point["day"], "users": point["users"]} for point in points],
+        "task_creations": [{"day": point["day"], "tasks": point["tasks"]} for point in points],
+        "activity": [{"day": point["day"], "changes": point["changes"]} for point in points],
+        "recent": recent,
+    }
 
 
 @router.get("/users")
@@ -187,12 +220,20 @@ def remove_user(
     return {"status":status}
 
 
+def list_admin_page(table: str, fields: str, page: int, limit: int) -> dict:
+    # Table names and columns are defined by route, never by the request.
+    total = fetch_one(f"SELECT count(*) AS total FROM {table}")["total"]
+    items = fetch_all(
+        f"SELECT {fields} FROM {table} ORDER BY created_at DESC,id DESC LIMIT %s OFFSET %s",
+        (limit, (page-1)*limit),
+    )
+    return {"items": items, "total": total, "page": page, "limit": limit}
+
+
 @router.get("/feedback")
-def feedback() -> dict:
-    return {"items": fetch_all(
-        "SELECT f.id,f.message,f.page,f.created_at FROM user_feedback f "
-        "ORDER BY f.created_at DESC LIMIT 250"
-    )}
+def feedback(response: Response, page: int = Query(1, ge=1, le=10000), limit: int = Query(20, ge=1, le=50)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return list_admin_page("user_feedback", "id,message,page,created_at", page, limit)
 
 
 @router.delete("/feedback/{feedback_id}", status_code=204)
@@ -206,5 +247,10 @@ def delete_feedback(feedback_id: str):
 
 
 @router.get("/audit")
-def audit() -> dict:
-    return {"items": fetch_all("SELECT * FROM admin_audit_log ORDER BY created_at DESC LIMIT 250")}
+def audit(response: Response, page: int = Query(1, ge=1, le=10000), limit: int = Query(20, ge=1, le=50)) -> dict:
+    response.headers["Cache-Control"] = "no-store"
+    return list_admin_page(
+        "admin_audit_log",
+        "id,action,target_type,created_at,detail->>'reason_code' AS reason_code",
+        page, limit,
+    )

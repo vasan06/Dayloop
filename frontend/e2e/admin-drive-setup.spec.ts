@@ -13,6 +13,7 @@ test("owner can check Drive settings and use the themed Admin workspace at 320px
   await page.route("**/api/v1/**", (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/profile")) return route.fulfill({json:{item:{username:"owner",display_name:"Owner",age:30,role:"working",tour_completed:true}}});
+    if (path.endsWith("/admin/access")) return route.fulfill({json:{allowed:true}});
     if (path.endsWith("/admin/overview")) return route.fulfill({json:{counts:{users:1,tasks:3},user_creations:[],task_creations:[]}});
     if (path.endsWith("/admin/users")) return route.fulfill({json:{items:[{
       id:"member",display_name:longName,username:"member",email:`${"long".repeat(35)}@example.test`,role:"working",timezone:"UTC",is_owner:false,

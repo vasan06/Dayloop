@@ -1,3 +1,4 @@
+import DayLoopMark from "./DayLoopMark";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from "react";
 import { createPortal } from "react-dom";
@@ -43,7 +44,7 @@ const safeSet = (k: string, v: string) => { try { window.localStorage.setItem(k,
 export function Logo({ light = true }: { light?: boolean }) {
   return (
     <span className="logo" style={light ? undefined : { color: "var(--ink)" }}>
-      <img src="/dayloop-mark.svg" alt="" width="28" height="28" />
+      <DayLoopMark />
       <span className="lab">dayloop</span>
     </span>
   );

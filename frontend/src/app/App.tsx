@@ -7,6 +7,7 @@ import { toast } from "../lib/toast";
 import type { Profile as WorkspaceProfile } from "../lib/types";
 import { registerNotificationActions } from "../lib/notifications";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { ShortcutGuideProvider, useShortcutGuideOpen } from "../hooks/shortcutGuide";
 import AuthGate from "./AuthGate";
 import Shell from "../components/Shell";
 import AndroidUpdate from "../components/AndroidUpdate";
@@ -26,7 +27,8 @@ const ProjectDetail = lazy(() => import("../pages/ProjectDetail"));
 const Admin = lazy(() => import("../pages/Admin"));
 
 
-function WorkspaceSession({ children, profile }: { children: ReactNode; profile: WorkspaceProfile | null }) {
+function WorkspaceSession({ children, profile, identity }: { children: ReactNode; profile: WorkspaceProfile | null; identity: string }) {
+  const showGuide = useShortcutGuideOpen(identity,profile?.shortcut_guide_eligible === true);
   const [client] = useState(() => {
     const queryClient = new QueryClient({
     mutationCache: new MutationCache({
@@ -58,7 +60,7 @@ function WorkspaceSession({ children, profile }: { children: ReactNode; profile:
       window.removeEventListener("dayloop:mobile-sync", refresh);
     };
   }, [client]);
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return <QueryClientProvider client={client}><ShortcutGuideProvider value={showGuide}>{children}</ShortcutGuideProvider></QueryClientProvider>;
 }
 
 function LegacyNotificationRedirect() {
@@ -116,7 +118,7 @@ export default function App() {
     <AndroidUpdate>
     <AuthGate>
       {(signOut, identity, profile) => (
-        <WorkspaceSession key={identity} profile={profile}>
+        <WorkspaceSession key={identity} identity={identity} profile={profile}>
         <Routes>
           <Route path="admin" element={<Suspense fallback={<div className="boot">Opening admin…</div>}><Admin /></Suspense>} />
           <Route path="notification-action" element={<LegacyNotificationRedirect />} />

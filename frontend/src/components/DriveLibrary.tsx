@@ -62,6 +62,7 @@ export default function DriveLibrary({ target }: { target?: Target }) {
   return <details className="card" onToggle={e => {setOpen(e.currentTarget.open); if (!e.currentTarget.open) {setPreviewId("");setOriginal(null);}}}>
     <summary>{target ? "Drive attachments" : "Media library"}</summary>
     {open && <>
+      <p className="mute sm">Original files go to your connected Google Drive. There’s no other storage fallback.</p>
       {query.isLoading && <p role="status">Loading library…</p>}
       {unavailable && <>
         <p role="alert" className="err">{setupMessage}</p>

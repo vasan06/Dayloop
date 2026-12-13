@@ -1,8 +1,7 @@
 {
   "project_info": {
     "project_number": "386109161178",
-    "project_id": "dayloop-a5c00",
-    "storage_bucket": "dayloop-a5c00.firebasestorage.app"
+    "project_id": "dayloop-a5c00"
   },
   "client": [
     {

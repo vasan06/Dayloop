@@ -187,7 +187,7 @@ test("Settings manages UPI accounts and Finance uses them", async ({ page }) => 
   await expect(settings.getByText("No UPI accounts yet.")).toBeVisible();
 });
 
-test("every monthly transaction remains in page flow without a side-scroll pane", async ({ page }) => {
+test("monthly transactions paginate without a side-scroll pane", async ({ page }) => {
   await page.setViewportSize({width:320,height:700});
   const rows = Array.from({length:14}, (_,i) => ({
     id:String(i), transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR",
@@ -197,7 +197,9 @@ test("every monthly transaction remains in page flow without a side-scroll pane"
   await page.route("**/api/v1/finance/transactions?*", route=>route.fulfill({json:{items:rows}}));
   await page.goto("/finance");
   const table = page.getByRole("table", {name:"Monthly transactions"});
-  await expect(table.getByRole("row")).toHaveCount(15);
+  await expect(table.getByRole("row")).toHaveCount(11);
+  await page.getByRole("navigation", {name:"Transaction pages"}).getByRole("button", {name:"Next",exact:true}).click();
+  await expect(table.getByRole("row")).toHaveCount(5);
   const dimensions = await table.evaluate(el => ({table:el.clientWidth, content:el.scrollWidth, parent:el.parentElement!.clientWidth}));
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.parent + 1);
 });
@@ -262,7 +264,7 @@ test("ledger uses the workspace table style without a boxed grid", async ({ page
   }
 });
 
-test("edit payment opens from transaction details and retries without losing the selection", async ({ page }) => {
+test("editing core fields and payment opens from transaction details and retries without losing the selection", async ({ page }) => {
   await page.setViewportSize({width:320,height:680});
   const item = { id:"txn", transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR", amount:12, description:"Bus ticket", payment_method:"cash" };
   await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({json:{items:[item]}}));
@@ -271,7 +273,9 @@ test("edit payment opens from transaction details and retries without losing the
   await page.route("**/api/v1/finance/transactions/txn", route => {
     attempts++;
     if (attempts === 1) return route.fulfill({status:409,json:{detail:"Retry payment update"}});
-    Object.assign(item, route.request().postDataJSON());
+    const changes = route.request().postDataJSON();
+    expect(changes).toMatchObject({ description: "Updated ticket", amount: "15.25", transaction_date: "2026-12-12", payment_method: "upi", upi_account_id: "upi-1" });
+    Object.assign(item, changes, { upi_account_name: "Everyday" });
     return route.fulfill({json:{item}});
   });
   await page.goto("/finance");
@@ -285,16 +289,20 @@ test("edit payment opens from transaction details and retries without losing the
   await expect(receipt.getByRole("region",{name:"Payment information"})).toContainText("Cash");
   await expect(receipt.locator(`time[datetime="${item.transaction_date}"]`)).toBeVisible();
   expect(await receipt.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
-  await receipt.getByRole("button",{name:"Edit payment",exact:true}).click();
-  const edit = page.getByRole("dialog",{name:"Edit payment method"});
-  await edit.getByRole("radio",{name:"UPI", exact:true}).check();
-  await edit.getByRole("radio",{name:"Everyday"}).check();
-  await edit.getByRole("button",{name:"Save payment method"}).click();
+  await receipt.getByRole("button",{name:"Edit transaction",exact:true}).click();
+  const edit = page.getByRole("dialog",{name:"Edit transaction"});
+  await edit.getByLabel("Description").fill("Updated ticket");
+  await edit.getByLabel("Amount").fill("15.25");
+  await edit.getByLabel("Date").fill("2026-12-12");
+  await edit.getByLabel("Payment method").selectOption("upi");
+  await edit.getByLabel("UPI account").selectOption("upi-1");
+  await edit.getByRole("button",{name:"Save transaction"}).click();
   await expect(edit.getByRole("alert")).toContainText("Retry payment update");
-  await expect(edit.getByRole("radio",{name:"Everyday"})).toBeChecked();
-  await edit.getByRole("button",{name:"Save payment method"}).click();
+  await expect(edit.getByLabel("UPI account")).toHaveValue("upi-1");
+  await expect(edit.getByLabel("Description")).toHaveValue("Updated ticket");
+  await edit.getByRole("button",{name:"Save transaction"}).click();
   await expect(edit).toHaveCount(0);
-  await trigger.click();
+  await page.getByRole("button",{name:"Updated ticket",exact:true}).click();
   await expect(page.getByRole("dialog",{name:"Transaction details"}).getByText("UPI · Everyday")).toBeVisible();
   expect(attempts).toBe(2);
 });
@@ -318,4 +326,32 @@ test("ledger groups dates and keeps type and category filters behind Filters", a
   await page.getByRole("combobox",{name:"Filter by category"}).selectOption("travel");
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(table.getByRole("button",{name:"Bus ticket"})).toBeVisible();
+});
+
+test("cursor pages feed the phone ledger and full UPI totals; filters reset the page", async ({ page }) => {
+  await page.setViewportSize({width:320,height:720});
+  const entry = (index: number) => ({ id: "p-" + index, description: "Expense " + index,
+    transaction_type: "expense", amount: 2, currency: "INR", transaction_date: "2026-12-11",
+    payment_method: "upi", upi_account_id: "example", upi_account_name: "Daily" });
+  await page.route("**/api/v1/finance/transactions?*", route => {
+    const cursor = new URL(route.request().url()).searchParams.get("cursor");
+    return route.fulfill({json: cursor ? {items: [entry(11)], next_cursor: null} :
+      {items: Array.from({length: 10}, (_, i) => entry(i + 1)), next_cursor: "page-boundary"}});
+  });
+  await page.goto("/finance");
+  const ledger = page.getByRole("region", { name: "Transactions", exact: true });
+  const next = ledger.getByRole("button", {name: "Next", exact: true});
+  await expect(ledger.getByRole("button", {name: "Expense 11", exact: true})).toHaveCount(0);
+  await next.click();
+  await expect(ledger.getByRole("button", {name: "Expense 11", exact: true})).toBeVisible();
+  await expect(next).toBeDisabled();
+  await ledger.getByRole("searchbox").fill("Expense 1");
+  await expect(ledger.getByRole("button", {name: "Expense 1", exact: true})).toBeVisible();
+  await expect(next).toHaveCount(0);
+  expect(await ledger.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.getByRole("button", {name: "UPI spending", exact: true}).click();
+  await expect(page.getByText("UPI expenses · INR")).toBeVisible();
+  await expect(page.locator(".finance-upi-total")).toContainText("₹22");
+  await page.getByRole("navigation", {name: "UPI expense pages"}).getByRole("button", {name: "Next", exact: true}).click();
+  await expect(page.getByRole("list", {name: "Matching UPI expenses"})).toContainText("Expense 11");
 });

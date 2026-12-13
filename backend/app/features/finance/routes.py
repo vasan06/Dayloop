@@ -1,5 +1,5 @@
 import re
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
@@ -67,17 +67,35 @@ def get_summary(month: str | None = None, currency: str = "INR", user: dict = De
 
 
 @router.get("/transactions")
-def get_transactions(month: str | None = None, user: dict = Depends(get_current_user)) -> dict:
+def get_transactions(month: str | None = None, user: dict = Depends(get_current_user), cursor: str | None = None) -> dict:
     start = month_start(month) if month else None
-    date_filter = "AND transaction_date >= %s AND transaction_date < %s::date + interval '1 month' " if start else ""
-    return {
-        "items": fetch_all(
-            "SELECT id,category_id,transaction_type,amount,currency,transaction_date,description,created_at,payment_method,upi_account_id,upi_account_name "
-            "FROM finance_transactions WHERE user_id=%s AND voided_at IS NULL "
-            + date_filter + "ORDER BY transaction_date DESC,created_at DESC LIMIT 250",
-            (user["id"], start, start) if start else (user["id"],),
-        )
-    }
+    clauses = ["user_id=%s", "voided_at IS NULL"]
+    params = [user["id"]]
+    if start:
+        clauses.append("transaction_date >= %s AND transaction_date < %s::date + interval '1 month'")
+        params.extend((start, start))
+    if cursor is not None:
+        try:
+            if len(cursor) > 100:
+                raise ValueError
+            day, created, item_id = cursor.split("|")
+            stamp = datetime.fromisoformat(created)
+            if stamp.tzinfo is None:
+                raise ValueError
+            params.extend((date.fromisoformat(day), stamp, UUID(item_id)))
+        except ValueError as error:
+            raise HTTPException(422, "Invalid transaction page cursor.") from error
+        clauses.append("(transaction_date, created_at, id) < (%s,%s,%s)")
+    rows = fetch_all(
+        "SELECT id,category_id,transaction_type,amount,currency,transaction_date,description,created_at,"
+        "payment_method,upi_account_id,upi_account_name FROM finance_transactions WHERE " +
+        " AND ".join(clauses) + " ORDER BY transaction_date DESC, created_at DESC, id DESC LIMIT 251",
+        tuple(params),
+    )
+    boundary = rows[249] if len(rows) > 250 else None
+    return {"items": rows[:250], "next_cursor": "|".join((
+        boundary["transaction_date"].isoformat(), boundary["created_at"].isoformat(), str(boundary["id"]),
+    )) if boundary else None}
 
 
 @router.get("/upi-accounts")
@@ -174,15 +192,59 @@ def create_transaction(payload: dict, user: dict = Depends(get_current_user)) ->
 
 @router.patch("/transactions/{transaction_id}")
 def edit_transaction_payment(transaction_id: UUID, payload: dict, user: dict = Depends(get_current_user)) -> dict:
-    if payload.get("payment_method") not in ("cash", "upi"):
-        raise HTTPException(422, "Choose Cash or UPI.")
+    allowed = {"transaction_type", "amount", "currency", "transaction_date", "description",
+               "category_id", "payment_method", "upi_account_id", "upi_account_name"}
+    # The historical client still sends a UPI label; only the server may choose it.
+    if not payload.keys() - {"upi_account_name"} or not payload.keys() <= allowed:
+        raise HTTPException(422, "Provide supported transaction fields to update.")
+    owner = user["id"]
     with get_connection() as db:
-        payment = transaction_payment(db, payload, user["id"])
-        row = db.execute("UPDATE finance_transactions SET payment_method=%s,upi_account_id=%s,upi_account_name=%s "
-                         "WHERE user_id=%s AND id=%s AND voided_at IS NULL RETURNING *",
-                         (*payment,user["id"],transaction_id)).fetchone()
-        if not row:
+        old = db.execute(
+            "SELECT * FROM finance_transactions WHERE user_id=%s AND id=%s AND voided_at IS NULL FOR UPDATE",
+            (owner, transaction_id),
+        ).fetchone()
+        if not old:
             raise HTTPException(404, "Transaction unavailable.")
+        kind = payload.get("transaction_type", old["transaction_type"])
+        if kind not in ("income", "expense"):
+            raise HTTPException(422, "Transaction type must be income or expense.")
+        amount = parse_amount(payload["amount"]) if "amount" in payload else old["amount"]
+        currency = currency_code(payload["currency"]) if "currency" in payload else old["currency"]
+        when = old["transaction_date"]
+        if "transaction_date" in payload:
+            try:
+                value = payload["transaction_date"]
+                if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+                    raise ValueError
+                when = date.fromisoformat(value)
+            except ValueError as error:
+                raise HTTPException(422, "Transaction date must use YYYY-MM-DD.") from error
+        description = payload.get("description", old["description"])
+        if not isinstance(description, str) or len(description) > 240 or "\x00" in description:
+            raise HTTPException(422, "Description may contain up to 240 characters.")
+        category = payload.get("category_id", old["category_id"] if kind == old["transaction_type"] else None)
+        if category is not None and ("category_id" in payload or kind != old["transaction_type"]):
+            try:
+                category = UUID(str(category))
+            except ValueError as error:
+                raise HTTPException(422, "Invalid category ID.") from error
+            if not db.execute(
+                "SELECT id FROM finance_categories WHERE id=%s AND user_id=%s AND category_type=%s",
+                (category, owner, kind),
+            ).fetchone():
+                raise HTTPException(404, "Finance category not found.")
+        if "payment_method" in payload or "upi_account_id" in payload:
+            method = payload.get("payment_method", old["payment_method"])
+            account = payload.get("upi_account_id", old["upi_account_id"] if method == "upi" else None)
+            payment = transaction_payment(db, {"payment_method": method, "upi_account_id": account}, owner)
+        else:
+            payment = (old["payment_method"], old["upi_account_id"], old["upi_account_name"])
+        row = db.execute(
+            "UPDATE finance_transactions SET category_id=%s,transaction_type=%s,amount=%s,currency=%s,transaction_date=%s,"
+            "description=%s,payment_method=%s,upi_account_id=%s,upi_account_name=%s,updated_at=now() "
+            "WHERE user_id=%s AND id=%s AND voided_at IS NULL RETURNING *",
+            (category, kind, amount, currency, when, description, *payment, owner, transaction_id),
+        ).fetchone()
     return {"item": row}
 
 

@@ -185,3 +185,24 @@
   .admin-brand .logo { margin:0; }
   .admin-page-header { padding:12px; }
 }
+
+/* Admin overview and member support flow use the existing workspace palette. */
+.admin-shell .admin-live,.admin-shell .admin-records {border:1px solid var(--line); background:var(--a-panel); border-radius:18px; padding:clamp(14px,3vw,26px); display:grid; gap:14px; margin-bottom:16px; min-width:0;}
+.admin-shell .admin-live {grid-template-columns:minmax(0,1fr) auto; align-items:center;}
+.admin-live h2,.admin-records h2 {margin:4px 0 8px; font-size:clamp(1.2rem,3vw,1.55rem);}
+.admin-live small,.admin-records small {color:var(--a-muted); overflow-wrap:anywhere;}
+.admin-live-dot,.admin-offline-dot {display:inline-block; width:7px; height:7px; border-radius:50%; background:#26a878; margin-right:6px; vertical-align:middle;}
+.admin-offline-dot {background:#df963e;}
+.admin-range {display:flex; flex-wrap:wrap; gap:7px; align-items:center;}
+.admin-range button {min-height:40px; padding:5px 10px; border:1px solid var(--line); border-radius:10px; background:transparent; color:var(--a-ink); cursor:pointer;}
+.admin-range button[aria-pressed=true] {background:var(--a-accent); color:var(--acc-ink,white); font-weight:700; border-color:var(--a-accent);}
+.admin-live-list,.admin-record-list {display:grid; gap:8px;}
+.admin-live-list div,.admin-record-list article {display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--line);}
+.admin-record-list article {flex-wrap:wrap;}
+.admin-record-list article div {min-width:0; overflow-wrap:anywhere;}
+.admin-record-list article div:first-child {flex:1 1 140px;}
+.admin-record-list article div:last-child {display:flex; gap:6px; flex-wrap:wrap;}
+.admin-record-list article small {display:block; margin-top:3px;}
+.admin-records-head {display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center;}
+.admin-records>.admin-refresh {justify-self:start;}
+@media(max-width:600px){.admin-shell .admin-live {grid-template-columns:minmax(0,1fr);}.admin-shell .admin-range button{min-height:44px;}}

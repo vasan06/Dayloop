@@ -1,3 +1,4 @@
+import "../styles/project-appearance.css";
 import { TaskBadge, taskAppearance } from "../components/TaskBadge";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useMemo, useState } from "react";
@@ -193,10 +194,10 @@ export default function ProjectDetail() {
           borderRadius: 28,
           border: "1px solid rgba(255,255,255,0.1)",
           marginBottom: 20,
-          background: project.banner_key?.startsWith("studio-") ? `linear-gradient(90deg,rgba(12,20,28,.92),rgba(12,20,28,.62)), ${bannerBackground(project.banner_key)}` : bannerBackground(project.banner_key),
+          background: bannerBackground(project.banner_key),
         }}
       >
-        <div style={{ zIndex: 1 }}>
+        <div className="project-hero-info">
           <div className="row wrap" style={{ gap: 8, marginBottom: 8 }}>
             <span
               className={`pill ${
@@ -206,33 +207,30 @@ export default function ProjectDetail() {
               {STATUS_OPTIONS.find(([k]) => k === project.status)?.[1] ?? project.status}
             </span>
             {project.due_date && (
-              <span className="pill" style={{ background: "rgba(255,255,255,0.12)", color: "#fff" }}>
+              <span className="pill project-hero-deadline">
                 <Calendar className="ic" style={{ width: 12, height: 12 }} />
                 Deadline: {shortDate(project.due_date)}
               </span>
             )}
           </div>
 
-          <h1 className="hh" style={{ margin: "6px 0 10px", color: "#fff" }}>
-            <ProjectIcon iconKey={project.icon_key} /> {project.name}
-          </h1>
-
-          <p style={{ maxWidth: "56ch", color: "rgba(255,255,255,0.85)", margin: "0 0 18px", fontSize: 15 }}>
-            {project.description || "Track tasks, progress, notes, and milestones for this project."}
-          </p>
+          <div className="project-hero-copy">
+            <h1 className="hh">
+              <ProjectIcon iconKey={project.icon_key} /> {project.name}
+            </h1>
+            <p>{project.description || "Track tasks, progress, notes, and milestones for this project."}</p>
+          </div>
 
           <div className="row wrap" style={{ gap: 10 }}>
             <button
-              className="btn"
-              style={{ background: "rgba(255,255,255,0.16)", color: "#fff", border: 0 }}
+              className="btn project-hero-action"
               onClick={() => setIsEditing(true)}
             >
               <Edit3 className="ic" style={{ width: 14, height: 14 }} />
               Edit project
             </button>
             <button
-              className="btn ghost"
-              style={{ color: "rgba(255,255,255,0.8)" }}
+              className="btn project-hero-action"
               onClick={() => setIsDeleting(true)}
             >
               <Trash2 className="ic" style={{ width: 14, height: 14 }} />
@@ -242,14 +240,14 @@ export default function ProjectDetail() {
         </div>
 
         {/* Hero Right - Glass Gauge */}
-        <div className="glass" style={{ minWidth: 200, textAlign: "center", justifySelf: "end" }}>
-          <div className="mono" style={{ color: "rgba(255,255,255,0.7)", marginBottom: 4 }}>
+        <div className="project-hero-progress">
+          <div className="mono" style={{ marginBottom: 4 }}>
             Project Progress
           </div>
           <div style={{ maxWidth: 170, margin: "0 auto" }}>
             <Gauge value={pct} label="Completed" detail={totalTasks ? `${doneTasks} of ${totalTasks} project tasks completed.` : `No tasks. Project status is ${project.status}.`} />
           </div>
-          <div className="row sb sm" style={{ color: "rgba(255,255,255,0.85)", marginTop: 6 }}>
+          <div className="row sb sm" style={{ marginTop: 6 }}>
             <span>
               <b>{doneTasks}</b> / {totalTasks} tasks done
             </span>

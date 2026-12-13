@@ -85,7 +85,7 @@ final class NativeAlerts {
     static synchronized void post(Context ctx,JSONObject alert,String message,boolean actionable) throws Exception {
         if(!isOwner(ctx,alert.getString("owner")))return;
         NotificationCompat.Builder builder=new NotificationCompat.Builder(ctx,alert.getString("channelId"))
-            .setSmallIcon(R.mipmap.ic_launcher).setContentTitle(alert.getString("title")).setContentText(message)
+            .setSmallIcon(R.drawable.ic_dayloop_notification).setContentTitle(alert.getString("title")).setContentText(message)
             .setStyle(new NotificationCompat.BigTextStyle().bigText(message)).setContentIntent(openIntent(ctx,alert))
             .setAutoCancel(true).setOnlyAlertOnce(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPriority(NotificationCompat.PRIORITY_HIGH);

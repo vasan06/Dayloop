@@ -59,3 +59,38 @@
 .project-cover-choice{min-width:0}
 .project-cover-choice>span:last-child{overflow-wrap:anywhere}
 @media(max-width:480px){.project-appearance .project-cover-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.project-appearance .project-icon-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Text and controls get their own contrast on both light and dark covers.
+   The cover itself is never tinted; empty space shows the original artwork. */
+.hero.project-detail-hero {
+  --cover-surface: var(--card);
+  --cover-ink: var(--ink);
+  --cover-border: var(--line);
+  --cover-surface: color-mix(in srgb, var(--card) 95%, transparent);
+  color: var(--cover-ink);
+}
+.project-hero-info { min-width: 0; z-index: 1; }
+.project-hero-copy {
+  display: table; max-width: min(100%, 58ch); margin: 0 0 10px; padding: 10px 14px;
+  background: var(--cover-surface); border: 1px solid var(--cover-border); border-radius: 12px;
+}
+.hero.project-detail-hero .project-hero-copy .hh {
+  margin: 0 0 7px; color: var(--cover-ink); overflow-wrap: anywhere;
+}
+.hero.project-detail-hero .project-hero-copy p {
+  margin: 0; color: var(--cover-ink); font-size: 15px; overflow-wrap: anywhere;
+}
+.project-detail-hero .project-hero-info .pill,
+.project-detail-hero .project-hero-action,
+.project-hero-progress {
+  color: var(--cover-ink); background: var(--cover-surface); border: 1px solid var(--cover-border);
+}
+.project-detail-hero .project-hero-action:hover,
+.project-detail-hero .project-hero-action:focus-visible { color: var(--cover-ink); background: var(--card); }
+.project-detail-hero .project-hero-action:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+.project-hero-progress {
+  min-width: min(100%, 200px); min-inline-size: min(100%, 200px); justify-self: end;
+  border-radius: 16px; padding: 14px; text-align: center;
+}
+.hero.project-detail-hero .project-hero-progress .mono,
+.hero.project-detail-hero .project-hero-progress p { color: var(--cover-ink); }

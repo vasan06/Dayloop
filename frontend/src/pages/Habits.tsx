@@ -1,3 +1,4 @@
+import "../styles/habit-history.css";
 import { habitIconKey, habitIconOptions } from "../lib/habitIcons";
 import { ProjectIcon } from "../components/ProjectIcon";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
@@ -7,7 +8,7 @@ import { useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../lib/api";
 import { Flame, Plus, Trash2, CheckCircle2, Circle, CalendarClock } from "lucide-react";
-import { Card, CardHead, ConfirmModal, Empty, ErrorBox, FormModal, PageHead, Progress, Skeleton, confetti, type FieldDef } from "../components/ui";
+import { Card, CardHead, ConfirmModal, Empty, ErrorBox, FormModal, Modal, PageHead, Progress, Skeleton, confetti, type FieldDef } from "../components/ui";
 import { HabitEntryNote } from "../components/HabitEntryNote";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import { HabitProgressChart, Heatmap } from "../components/charts";
@@ -17,23 +18,29 @@ import { addDays, isoDate } from "../lib/format";
 import { habitToday, habitBucket } from "../lib/habitStatus";
 import type { Habit, HabitEntry } from "../lib/types";
 
-function HabitHistory({ habit, today }: { habit: Habit; today: string }) {
+function HabitHistory({ habit, today, entriesOnly = false }: { habit: Habit; today: string; entriesOnly?: boolean }) {
   const entries = useHabitEntries(habit.id);
   const month = useHistoryMonth(today);
   const days = Array.from({ length: month.end.getDate() }, (_, index) => addDays(month.start, index));
   const done = new Set((entries.data ?? []).filter((entry) => entry.status === "completed").map((entry) => entry.entry_date.slice(0, 10)));
   if (entries.isLoading) return <Skeleton rows={2} />;
   if (entries.isError) return <ErrorBox error={entries.error} retry={() => void entries.refetch()} />;
+  const rows = (entries.data ?? []).filter(entry => entry.entry_date.slice(0, 7) === month.key).sort((a,b) => b.entry_date.localeCompare(a.entry_date));
   return <>
     <MonthNavigation month={month} context="habit" />
-    <Heatmap name={habit.name} values={days.map((day) => Number(done.has(isoDate(day))))}
+    {!entriesOnly && <Heatmap name={habit.name} values={days.map((day) => Number(done.has(isoDate(day))))}
       cells={days.map((day) => done.has(isoDate(day)) ? 4 : 0)} startWeekday={month.start.getDay()}
-      tips={days.map((day) => `${day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}\n${done.has(isoDate(day)) ? "Done" : "—"}`)} />
-    {(entries.data ?? []).filter(entry => entry.entry_date.slice(0, 7) === month.key).map(entry => {
+      tips={days.map((day) => `${day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}\n${done.has(isoDate(day)) ? "Done" : "—"}`)} />}
+    {entriesOnly && !rows.length && <Empty title="No recorded entries this month" hint="Use the month controls to check earlier dates." />}
+    {entriesOnly && rows.map(entry => {
       const date = entry.entry_date.slice(0, 10);
       const status = { completed: "Completed", skipped: "Skipped", missed: "Declined", failed: "Target not reached" }[entry.status];
-      return <div className="li" style={{ display: "block" }} key={date}>
-        <b>{date} · {status}</b>
+      return <div className="habit-record" key={date}>
+        <div className="habit-record-head">
+          <time dateTime={date}>{new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</time>
+          <span className="habit-record-outcome" data-outcome={entry.status}>{status}</span>
+        </div>
+        {entry.value != null && <small className="mute">{entry.value}{habit.unit ? " " + habit.unit : ""}</small>}
         <HabitEntryNote id={habit.id} date={date} note={entry.note}
           required={entry.status === "skipped" || (entry.status === "completed" && (habit.daily_note_required || habit.measurement_type === "text"))} />
       </div>;
@@ -152,6 +159,7 @@ export default function Habits() {
   const [skipping, setSkipping] = useWorkspaceState<Habit | null>("skipping", null);
   const [declining, setDeclining] = useWorkspaceState<Habit | null>("declining", null);
   const [editing, setEditing] = useWorkspaceState<Habit | null>("editing", null);
+  const [commentHabit, setCommentHabit] = useState<Habit | null>(null);
   const [historyOpen, setHistoryOpen] = useWorkspaceState<Set<string>>("historyOpen", () => new Set());
   const records = habits.data ?? [];
   // Older deployed APIs may omit today_status; use the actual daily entry in that case.
@@ -204,6 +212,7 @@ export default function Habits() {
               <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setDeclining(h);}}>Decline</button>
               <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setSkipping(h);}}>Skip</button>
             </div>
+            <button type="button" className="btn sm habit-entries-trigger" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>Entries &amp; comments</button>
             <button type="button" className="habit-history-toggle" aria-expanded={historyOpen.has(h.id)} onClick={() => setHistoryOpen((current) => { const next = new Set(current); next.has(h.id) ? next.delete(h.id) : next.add(h.id); return next; })}>{historyOpen.has(h.id) ? "Hide progress" : "View progress"}</button>
             {historyOpen.has(h.id) && <div className="habit-history-panel"><HabitHistory habit={h} today={habitToday(h)} /></div>}
           </Card>
@@ -211,6 +220,10 @@ export default function Habits() {
       )}
       {clear.error && <p role="alert">{clear.error.message}</p>}
       <Card className="s12 habit-combined-card"><CardHead mono="All habits" title="Combined progress" />{insights.isError ? <ErrorBox error={insights.error} retry={() => void insights.refetch()} /> : insights.isLoading ? <Skeleton rows={3} /> : insights.data?.series?.some((point) => point.completed || point.skipped || point.scheduled || point.active) ? <HabitProgressChart points={insights.data.series} /> : <Empty title="No habit activity yet" hint="Check in a habit to start the combined chart." />}</Card>
+      {commentHabit && <Modal title="Entries & comments" className="habit-entries-dialog" onClose={() => setCommentHabit(null)}>
+        <p className="habit-record-desc">{commentHabit.name} · Saved check-ins</p>
+        <HabitHistory habit={commentHabit} today={habitToday(commentHabit)} entriesOnly />
+      </Modal>}
       {isNew && <FormModal title="New habit" busy={create.isPending} error={create.error} onClose={closeNew}
         initial={{ measurement_type: "boolean", target_type: "at_least", frequency: "daily", reminder: "none", reminder_time: "09:00", daily_note_required: "no" }}
         fields={habitFields()}

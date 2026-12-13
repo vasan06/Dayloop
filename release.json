@@ -1,10 +1,23 @@
 {
-  "version": "1.2.12",
-  "build": 28,
+  "version": "1.2.13",
+  "build": 29,
   "releases": [
     {
-      "version": "1.2.12",
+      "version": "1.2.13",
       "status": "In development",
+      "changes": [
+        "Tasks: Open by default, with Project and Filters controls and themed status pickers. Completed tasks keep a high-visibility animated priority rail when motion is enabled.",
+        "Finance: Edit complete transactions from the receipt. Page through the ledger and UPI entries without changing full-period totals. Manage UPI in Settings.",
+        "Habits and Trackers: Open saved comments directly; browse monthly Tracker history in a separate sheet and tap an entry to edit.",
+        "Projects and icons: Keep the original project layout and artwork with contrast-aware foreground surfaces. Refine the supplied DayLoop mark and Android icons.",
+        "Dashboard: Hide only the shortcut guide after the first ten opens for new members.",
+        "Admin: Responsive analytics and activity, paged queues, and verified-owner record management with required audit reasons and restoration.",
+        "Media: New uploads go only to Google Drive. Existing legacy attachments remain readable."
+      ]
+    },
+    {
+      "version": "1.2.12",
+      "status": "Released",
       "changes": [
         "Tasks: Text-only priority labels and a slim flowing left rail. Change status from the Tasks list without reopening the editor.",
         "Finance: Four aligned columns and grouped dates, with no sideways scrolling. Select a row for an amount-first receipt and payment edit or delete.",
@@ -199,5 +212,5 @@
       ]
     }
   ],
-  "androidVersionCode": 45
+  "androidVersionCode": 46
 }
