@@ -36,6 +36,7 @@ def test_snapshot_and_stale_account():
 
 def test_postgres_history_and_owner_isolation(monkeypatch):
     import os
+
     from app.core.config import get_settings
     from app.core.database import execute
     from app.features.finance import routes
@@ -80,6 +81,7 @@ def test_postgres_history_and_owner_isolation(monkeypatch):
 
 def test_postgres_transaction_pages_handle_ties_and_keep_user_and_month_scope(monkeypatch):
     import os
+
     from app.core.config import get_settings
     from app.core.database import execute
     from app.features.finance import routes
