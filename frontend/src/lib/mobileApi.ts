@@ -221,10 +221,13 @@ export async function mobileRequest<T>(
   if (method === "GET") {
     let fetchFailure: unknown = null;
     const pending = await forAccount(uid, pendingMutations)();
+    const [resource, query] = path.split("?", 2);
+    const trackerHistory = !!query && /^\/trackers\/[^/]+\/entries$/.test(resource);
     const affected = pending.some((item) => {
       const group = section(item.path);
       return path === item.path || (group && path === group.list) ||
-        item.path.startsWith(path + "/") || path.startsWith(item.path + "/");
+        item.path.startsWith(path + "/") || path.startsWith(item.path + "/") ||
+        (trackerHistory && (item.path === resource || item.path.startsWith(resource + "/")));
     });
     if (!affected) {
       try {
@@ -237,6 +240,29 @@ export async function mobileRequest<T>(
         assertCurrentAccount(uid);
         if (init.signal?.aborted || !transportFailed(error)) throw error;
         fetchFailure = error;
+      }
+    }
+    if (trackerHistory) {
+      const read = forAccount(uid, cachedResponse);
+      const exact = affected ? null : await read(path);
+      if (exact !== null) {
+        window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
+        return exact as T;
+      }
+      const saved = await read(resource) as { items?: JsonRecord[] } | null;
+      const params = new URLSearchParams(query);
+      const start = Date.parse(params.get("start") ?? "");
+      const end = Date.parse(params.get("end") ?? "");
+      const offset = Number(params.get("offset") ?? 0);
+      if (Array.isArray(saved?.items) && Number.isFinite(start) && Number.isFinite(end) && end > start &&
+        Number.isSafeInteger(offset) && offset >= 0 && offset <= 100_000) {
+        const items = saved.items.filter(entry => {
+          const recorded = Date.parse(String(entry.recorded_at));
+          return recorded >= start && recorded < end;
+        }).sort((a, b) => Date.parse(String(b.recorded_at)) - Date.parse(String(a.recorded_at)) ||
+          String(b.id).localeCompare(String(a.id)));
+        window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
+        return { items: items.slice(offset, offset + 100), next_offset: items.length > offset + 100 ? offset + 100 : null } as T;
       }
     }
     const derived = await forAccount(uid, deriveOffline)(path);

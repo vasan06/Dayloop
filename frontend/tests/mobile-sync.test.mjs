@@ -315,3 +315,17 @@ test("updating a historical tracker entry replaces the matching cached row", asy
     async () => ({ item: updated }));
   assert.deepEqual(mock.account().cache.get(path), { items: [updated] });
 });
+
+test("historical tracker pages fall back to the current account's saved entries offline", async () => {
+  const base = "/trackers/owned/entries";
+  const query = base + "?start=2026-11-01T00%3A00%3A00Z&end=2026-12-01T00%3A00%3A00Z&offset=0";
+  await mobileRequest(base, {}, async () => ({ items: [
+    { id: "keep", recorded_at: "2026-11-13T12:00:00Z" },
+    { id: "drop", recorded_at: "2026-12-01T00:00:00Z" },
+  ] }));
+  const offline = async () => { throw requestError(0); };
+  assert.deepEqual(await mobileRequest(query, {}, offline), {
+    items: [{ id: "keep", recorded_at: "2026-11-13T12:00:00Z" }], next_offset: null,
+  });
+  await assert.rejects(mobileRequest(query, {}, async () => { throw requestError(403); }), { status: 403 });
+});
