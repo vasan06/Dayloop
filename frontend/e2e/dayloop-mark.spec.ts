@@ -4,6 +4,7 @@ test("Admin uses the original DayLoop mark and honours reduced motion", async ({
   await page.addInitScript(() => localStorage.setItem("dayloop:local-access", "true"));
   await page.route("**/api/v1/**", route => {
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/admin/overview")) return route.fulfill({ json: { counts: { users: 1 }, user_creations: [], task_creations: [] } });
     return route.fulfill({ json: path.endsWith("/profile")
       ? { item: { username: "tester", age: 25, role: "working", tour_completed: true, display_name: "Tester" } }
       : { items: [] } });
