@@ -61,6 +61,8 @@ jobs:
       - name: Backend tests
         working-directory: backend
         run: python -m pytest -q
+      - name: Test Gradle rate-limit handling
+        run: bash scripts/tests/gradle-retry.test.sh
       - name: Check frontend types
         run: npm run typecheck
       - name: Frontend unit tests
@@ -110,6 +112,6 @@ jobs:
           npm ci --prefix mobile
           cd mobile
           npx cap sync android
-      - name: Compile Android and run native unit tests
+      - name: Package Android and run native unit tests
         working-directory: mobile/android
-        run: bash gradlew :app:compileDebugJavaWithJavac :app:testDebugUnitTest --no-daemon
+        run: bash ../../scripts/gradle_maven_retry.sh bash gradlew :app:assembleInternal :app:testDebugUnitTest --no-daemon
