@@ -187,7 +187,7 @@ test("Settings manages UPI accounts and Finance uses them", async ({ page }) => 
   await expect(settings.getByText("No UPI accounts yet.")).toBeVisible();
 });
 
-test("every monthly transaction remains in page flow without a side-scroll pane", async ({ page }) => {
+test("monthly transactions paginate without a side-scroll pane", async ({ page }) => {
   await page.setViewportSize({width:320,height:700});
   const rows = Array.from({length:14}, (_,i) => ({
     id:String(i), transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR",
@@ -197,7 +197,9 @@ test("every monthly transaction remains in page flow without a side-scroll pane"
   await page.route("**/api/v1/finance/transactions?*", route=>route.fulfill({json:{items:rows}}));
   await page.goto("/finance");
   const table = page.getByRole("table", {name:"Monthly transactions"});
-  await expect(table.getByRole("row")).toHaveCount(15);
+  await expect(table.getByRole("row")).toHaveCount(11);
+  await page.getByRole("navigation", {name:"Transaction pages"}).getByRole("button", {name:"Next",exact:true}).click();
+  await expect(table.getByRole("row")).toHaveCount(5);
   const dimensions = await table.evaluate(el => ({table:el.clientWidth, content:el.scrollWidth, parent:el.parentElement!.clientWidth}));
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.parent + 1);
 });
