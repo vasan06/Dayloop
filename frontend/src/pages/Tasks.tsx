@@ -1,3 +1,4 @@
+import ChoiceSheet, { ChoiceTrigger } from "../components/ChoiceSheet";
 import { TaskBadge, taskAppearance } from "../components/TaskBadge";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useState } from "react";
@@ -12,7 +13,8 @@ import type { Task, TaskPriority, TaskStatus } from "../lib/types";
 
 const taskOrder = (task: Task) => task.status === "completed" ? 2 : task.status === "cancelled" ? 1 : 0;
 
-type Tab = "open" | "today" | "overdue" | "done" | "all";
+type Tab = "open" | "today" | "overdue" | "done" | "cancelled" | "all";
+const tabs: Record<Tab, string> = {open:"Open",done:"Completed",cancelled:"Cancelled",today:"Today",overdue:"Overdue",all:"All"};
 const toInput = (iso: string | null) => (iso ? isoDate(new Date(iso)) : "");
 const toIso = (date: string, time = "18:00") => (date ? new Date(`${date}T${time || "18:00"}:00`).toISOString() : null);
 
@@ -23,18 +25,20 @@ export default function Tasks() {
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const { isNew, closeNew, showNew, submit } = useCollectionCreate();
-  const [tab, setTab] = useWorkspaceState<Tab>("tab", "all");
+  const [tab, setTab] = useWorkspaceState<Tab>("tab", "open");
   const [q, setQ] = useWorkspaceState("q", "");
   const [project, setProject] = useWorkspaceState("project", "");
   const [editing, setEditing] = useWorkspaceState<Task | null>("editing", null);
   const [deleting, setDeleting] = useState<Task | null>(null);
+  const [chooser, setChooser] = useState<"project" | "filter" | Task | null>(null);
 
   const all = (tasks.data ?? []).filter((t) => !t.parent_task_id);
-  const counts = { open: all.filter(isOpen).length, today: all.filter(isToday).length, overdue: all.filter(isOverdue).length, done: all.filter((t) => t.status === "completed").length, all: all.length };
+  const counts = { open: all.filter(isOpen).length, today: all.filter(isToday).length, overdue: all.filter(isOverdue).length, done: all.filter((t) => t.status === "completed").length, cancelled: all.filter((t) => t.status === "cancelled").length, all: all.length };
   const shown = all.filter((t) => {
     if (tab === "open" && !isOpen(t)) return false;
     if (tab === "today" && !isToday(t)) return false;
     if (tab === "overdue" && !isOverdue(t)) return false;
+    if (tab === "cancelled" && t.status !== "cancelled") return false;
     if (tab === "done" && t.status !== "completed") return false;
     if (project && t.project_id !== project) return false;
     return !q || t.title.toLowerCase().includes(q.toLowerCase());
@@ -65,9 +69,10 @@ export default function Tasks() {
       </PageHead>
       <Card className="task-list-card">
         <div className="row wrap task-filter-bar" style={{ marginBottom: 12 }}>
-          <div className="tabs" style={{ margin: 0 }}>{(["open", "today", "overdue", "done", "all"] as Tab[]).map((k) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{k[0].toUpperCase() + k.slice(1)} <span className="num">{counts[k]}</span></button>)}</div>
-          <div className="task-filter-spacer" style={{ flex: 1 }} />
-          <select className="btn" aria-label="Filter by project" value={project} onChange={(e) => setProject(e.target.value)}><option value="">All projects</option>{(projects.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+          <div className="task-choice-toolbar">
+            <ChoiceTrigger label="Project" value={projectName(project) || "All projects"} onClick={() => setChooser("project")} />
+            <ChoiceTrigger label="Filters" value={tabs[tab]} onClick={() => setChooser("filter")} />
+          </div>
           <label className="search"><Search className="ic" /><input placeholder="Filter tasks" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Filter tasks" /></label>
         </div>
         {tasks.isLoading ? <Skeleton rows={5} /> : tasks.isError ? <ErrorBox error={tasks.error} retry={() => void tasks.refetch()} /> : shown.length === 0 ? (
@@ -86,14 +91,21 @@ export default function Tasks() {
                 {projectLabel && <span className="task-card-project"><Layers3 size={13} aria-hidden="true"/>{projectLabel}</span>}
               </div>
             </div>
-            <div className="task-list-actions"><select className="task-status-select" aria-label={`Status for ${t.title}`} value={t.status} disabled={update.isPending} onChange={(event) => changeStatus(t, event.target.value as TaskStatus)}>
-              {Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select><button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Edit ${t.title}`} onClick={() => { update.reset(); setEditing(t); }}><Edit2 className="ic" style={{ width: 14, height: 14 }} /></button>
+            <div className="task-list-actions"><ChoiceTrigger compact label={`Status for ${t.title}`} value={statusLabel[t.status]} disabled={update.isPending} onClick={() => setChooser(t)} /><button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Edit ${t.title}`} onClick={() => { update.reset(); setEditing(t); }}><Edit2 className="ic" style={{ width: 14, height: 14 }} /></button>
             <button className="iconbtn" style={{ width: 32, height: 32 }} aria-label={`Delete ${t.title}`} onClick={() => { remove.reset(); setDeleting(t); }}><Trash2 className="ic" style={{ width: 15, height: 15 }} /></button></div>
           </div>
         ); })}</div>}
       </Card>
 
+      {chooser === "project" && <ChoiceSheet title="Choose project" hint="Show tasks from a project or from the whole workspace."
+        options={[{key:"",label:"All projects"}, ...(projects.data ?? []).map(p => ({key:p.id,label:p.name}))]} value={project}
+        onClose={() => setChooser(null)} onSelect={v => {setProject(v);setChooser(null);}} />}
+      {chooser === "filter" && <ChoiceSheet title="Filter tasks" hint="Choose which tasks to show."
+        options={(Object.keys(tabs) as Tab[]).map(key => ({key,label:tabs[key],detail:counts[key]}))} value={tab}
+        onClose={() => setChooser(null)} onSelect={v => {setTab(v);setChooser(null);}} />}
+      {chooser && typeof chooser !== "string" && <ChoiceSheet title="Change status" hint={chooser.title}
+        options={(Object.keys(statusLabel) as TaskStatus[]).map(key => ({key,label:statusLabel[key]}))} value={chooser.status}
+        onClose={() => setChooser(null)} onSelect={v => {changeStatus(chooser,v);setChooser(null);}} />}
       {isNew && <FormModal title="New task" fields={fields()} initial={{ priority: "normal", status: "not_started", project_id: project }} busy={create.isPending} error={create.error} onClose={closeNew} onSubmit={(v) => submit(() => create.mutateAsync(payload(v)), () => { if (v.status === "completed") confetti(); })} />}
       {editing && (
         <FormModal title="Edit task" submit="Save changes" fields={fields()} busy={update.isPending} error={update.error} onClose={() => setEditing(null)}

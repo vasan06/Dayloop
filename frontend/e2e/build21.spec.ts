@@ -57,7 +57,8 @@ test("task completion and undo in the fixed feed", async ({page}) => {
     return route.fulfill({json:{item:records[0]}});
   });
   await page.goto("/tasks");
-  await page.getByRole("button",{name:/^All 2/}).click();
+  await page.getByRole("button",{name:"Filters: Open"}).click();
+  await page.getByRole("dialog",{name:"Filter tasks"}).getByRole("button",{name:/^All 2/}).click();
   const first = page.locator("[data-task-id]").first();
   await expect(first).toHaveAttribute("data-task-id","0");
   const toggle = page.getByRole("button",{name:"Toggle Task 0"});

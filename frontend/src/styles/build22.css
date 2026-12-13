@@ -43,6 +43,12 @@
 .habit-feed .habit-card[data-habit-status="skipped"] .habit-outcome {color:var(--mute)}
 .habit-feed .habit-card[data-habit-status="completed"] .habit-outcome {color:var(--green)}
 
+:root:not([data-preset="mono"]) .task-priority-frame[data-task-status="completed"][data-task-appearance] {
+ --task-edge:color-mix(in srgb,var(--task-completed-edge,var(--acc)) 86%,var(--ink));
+}
+.task-priority-frame[data-task-appearance="urgent"] { --task-completed-edge:var(--rose); }
+.task-priority-frame[data-task-appearance="high"] { --task-completed-edge:var(--amber); }
+.task-priority-frame[data-task-appearance="low"] { --task-completed-edge:var(--blue); }
 /* A solid priority rail frames the left edge; the short segment never reports progress. */
 .task-priority-frame[data-task-appearance] {
  position:relative; isolation:isolate; min-width:0; border-radius:12px;
@@ -56,7 +62,7 @@
  background:color-mix(in srgb,var(--task-edge) 35%,var(--ink)); opacity:0;
 }
 @media (prefers-reduced-motion:no-preference) {
- :root:not([data-motion="reduce"]) .task-priority-frame:not([data-task-status="completed"],[data-task-status="cancelled"])::after {
+ :root:not([data-motion="reduce"]) .task-priority-frame:not([data-task-status="cancelled"])::after {
    animation:task-rail-travel 3.8s ease-in-out infinite alternate;
    opacity:.8;
  }
