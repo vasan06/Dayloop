@@ -1,0 +1,12 @@
+.habit-entries-trigger{align-self:flex-start;min-height:40px;margin-top:4px}
+.habit-record-desc{margin:-4px 0 13px;color:var(--mute);font-size:13px}
+.habit-record{padding:11px;border:1px solid var(--line);border-radius:12px;margin-top:9px;background:var(--card)}
+.habit-record-head{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-size:14px}
+.habit-record-head time{font-weight:700}
+.habit-record-outcome{font-size:11px;font-weight:750;padding:3px 7px;border-radius:6px;background:var(--bg);color:var(--ink)}
+.habit-record-outcome[data-outcome=completed]{background:color-mix(in srgb,var(--green) 15%,var(--card));color:color-mix(in srgb,var(--green) 43%,var(--ink))}
+.habit-record-outcome[data-outcome=skipped]{background:color-mix(in srgb,var(--amber) 23%,var(--card))}
+.habit-record-outcome:is([data-outcome=failed],[data-outcome=missed]){background:color-mix(in srgb,var(--rose) 18%,var(--card))}
+.habit-record .habit-entry-comment p{padding:8px 9px;border-radius:8px;background:var(--bg);margin:8px 0 4px}
+.habit-record .habit-entry-comment button{min-height:38px}
+.habit-record .habit-entry-comment textarea{min-height:80px}

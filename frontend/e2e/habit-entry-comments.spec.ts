@@ -34,7 +34,7 @@ test("edit saved habit comments without changing the check-in, from progress and
   });
 
   await page.goto("/habits");
-  await page.getByRole("button", { name: "View progress" }).click();
+  await page.getByRole("button", { name: "Entries & comments" }).click();
   await page.getByRole("button", { name: "Edit comment for " + day }).click();
   let field = page.getByRole("textbox", { name: "Comment" });
   await expect(field).toHaveValue(comment);
@@ -47,6 +47,7 @@ test("edit saved habit comments without changing the check-in, from progress and
   await expect(page.getByText("Returned late.", { exact: true })).toBeVisible();
   await expect(page.getByText("Skipped today", { exact: true })).toBeVisible();
 
+  await page.getByRole("dialog", { name: "Entries & comments" }).getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: "Browse", exact: true }).click();
   await page.getByRole("button", { name: "Streak history", exact: true }).click();
   await page.getByRole("button", { name: /Walk.*Best/ }).click();
