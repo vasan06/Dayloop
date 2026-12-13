@@ -50,7 +50,9 @@ svg{display:block;max-width:100%}
 .rl{display:flex;align-items:center;justify-content:space-between;width:100%;padding:2px 4px 14px 8px;gap:6px}
 .logo{display:flex;align-items:center;gap:10px;font-family:var(--f-d);font-weight:600;font-size:17px;letter-spacing:-.03em;color:#fff;white-space:nowrap}
 .logo svg{width:28px;height:28px;flex:none}
-.logo img{animation:dayloop-logo-spin 5.5s linear infinite;transform-origin:center}
+.dayloop-mark-ring{transform-origin:16px 16px;animation:dayloop-logo-spin 5.5s linear infinite}
+@media(prefers-reduced-motion:reduce){.dayloop-mark-ring{animation:none}}
+:root[data-motion="reduce"] .dayloop-mark-ring{animation:none}
 .railbtn,.rbtn{width:32px;height:32px;border-radius:10px;border:0;background:none;color:#B4B9C6;cursor:pointer;display:grid;place-items:center;flex:none}
 .railbtn:hover,.rbtn:hover{background:rgba(255,255,255,.1);color:#fff}
 .rail.c .rl{flex-direction:column;padding:10px 0 14px;gap:10px;align-items:center;width:48px;margin:0 auto}.rail.c .logo{justify-content:center;width:48px;overflow:visible}.rail.c .logo svg{width:30px;height:30px}.rail.c .railbtn{margin:0 auto}
@@ -302,7 +304,7 @@ tr:hover td{background:var(--bg)}
 
 
 /* Account menu and shared brand mark */
-.logo img { width:28px; height:28px; flex:none; display:block; }
+.logo .dayloop-mark { width:28px; height:28px; flex:none; display:block; }
 .me { position:relative; }
 .profile-avatar { border:0; padding:0; cursor:pointer; }
 .profile-identity { border:0; background:transparent; color:inherit; text-align:left; cursor:pointer; padding:2px 0; overflow:hidden; }

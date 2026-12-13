@@ -6,6 +6,7 @@ const config: CapacitorConfig = {
   webDir: "../frontend/dist",
   android: { allowMixedContent: false, zoomEnabled: false },
   plugins: {
+    LocalNotifications: { smallIcon: "ic_dayloop_notification" },
     SystemBars: { insetsHandling: "css", initialViewportFitValueHint: "cover" },
     FirebaseAuthentication: {
       skipNativeAuth: true,

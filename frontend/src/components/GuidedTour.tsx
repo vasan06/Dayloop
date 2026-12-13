@@ -1,3 +1,4 @@
+import DayLoopMark from "./DayLoopMark";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
@@ -65,7 +66,7 @@ export default function GuidedTour({step,index,total,busy,error,onNext,onBack,on
       {t&&<rect className="dl-tour-ring" x={t.x} y={t.y} width={t.w} height={t.h} rx="12" fill="none"/>}
     </svg>
     <section ref={card} tabIndex={-1} className="dl-tour-card" style={{left:pos.x,top:pos.y}}>
-      <div className="dl-tour-head"><img src="/dayloop-mark.svg" alt="" width="24" height="24"/><span>DAYLOOP TOUR · {index+1}/{total}</span>{direction&&<span className="dl-tour-direction" aria-hidden="true">{direction}</span>}<button className="dl-tour-close" aria-label="Skip tour" disabled={busy} onClick={onSkip}><X size={18}/></button></div>
+      <div className="dl-tour-head"><DayLoopMark size={24} /><span>DAYLOOP TOUR · {index+1}/{total}</span>{direction&&<span className="dl-tour-direction" aria-hidden="true">{direction}</span>}<button className="dl-tour-close" aria-label="Skip tour" disabled={busy} onClick={onSkip}><X size={18}/></button></div>
       <div className="dl-tour-progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={index+1}><i style={{width:`${(index+1)/total*100}%`}}/></div>
       <div key={step.target} className="dl-tour-copy" aria-live="polite"><h2 id="dl-tour-title">{step.title}</h2><p>{layout.fallback?(step.target==="sidebar"?"On smaller screens, use Browse to access the workspace.":`Open Browse to find ${step.title}. ${step.body}`):step.body}</p></div>
       {error&&<p role="alert" className="err">{error}</p>}
