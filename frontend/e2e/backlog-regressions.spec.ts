@@ -61,10 +61,18 @@ test("editing a past tracker entry keeps its original date", async ({ page }) =>
       entry = { ...entry, ...payload };
       return route.fulfill({ json: { item: entry } });
     }
-    return route.fulfill({ json: { items: route.request().url().endsWith("/entries") ? [entry] : [tracker] } });
+    const url = new URL(route.request().url());
+    if (url.searchParams.has("start")) {
+      const { start, end, offset } = Object.fromEntries(url.searchParams);
+      expect(Date.parse(end)).toBeGreaterThan(Date.parse(start));
+      expect(offset).toBe("0");
+      const isVisible = Date.parse(entry.recorded_at) >= Date.parse(start) && Date.parse(entry.recorded_at) < Date.parse(end);
+      return route.fulfill({ json: { items: isVisible ? [entry] : [], next_offset: null } });
+    }
+    return route.fulfill({ json: { items: url.pathname.endsWith("/entries") ? [entry] : [tracker] } });
   });
   await page.goto("/trackers");
-  await page.getByText("Entry history", { exact: true }).click();
+  await page.getByRole("button", { name: "History", exact: true }).click();
   await page.getByRole("button", { name: "Previous tracker month" }).click();
   await page.getByRole("button", { name: /^Edit entry from/ }).click();
   const dialog = page.getByRole("dialog", { name: "Edit entry · Water" });

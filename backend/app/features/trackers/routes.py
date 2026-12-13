@@ -1,6 +1,9 @@
+from datetime import UTC, timedelta
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+
+from pydantic import AwareDatetime
 
 from app.core.auth import get_current_user
 from app.core.database import fetch_all, fetch_one, get_connection
@@ -47,15 +50,33 @@ def create_tracker(payload: TrackerFields, user: dict = Depends(get_current_user
 
 
 @router.get("/{tracker_id}/entries")
-def get_entries(tracker_id: UUID, user: dict = Depends(get_current_user)) -> dict:
+def get_entries(
+    tracker_id: UUID, start: AwareDatetime | None = None, end: AwareDatetime | None = None,
+    offset: int = Query(0, ge=0, le=100_000), user: dict = Depends(get_current_user),
+) -> dict:
+    if (start is None) != (end is None) or (start is None and offset):
+        raise HTTPException(422, "Provide both start and end dates to paginate history.")
+    if start is not None and end is not None:
+        start, end = start.astimezone(UTC), end.astimezone(UTC)
+        if not timedelta(0) < end - start <= timedelta(days=32):
+            raise HTTPException(422, "Choose a positive history range of no more than 32 days.")
     if not fetch_one(
         "SELECT id FROM tracker_definitions WHERE id=%s AND user_id=%s AND archived_at IS NULL",
         (tracker_id, user["id"]),
     ):
         raise HTTPException(status_code=404, detail="Tracker not found.")
+    if start is not None and end is not None:
+        rows = fetch_all(
+            "SELECT e.id,e.recorded_at,e.numeric_value,e.text_value,e.notes FROM tracker_entries e "
+            "JOIN tracker_definitions d ON d.id=e.tracker_id AND d.user_id=%s AND d.archived_at IS NULL "
+            "WHERE e.tracker_id=%s AND e.recorded_at >= %s AND e.recorded_at < %s "
+            "ORDER BY e.recorded_at DESC,e.id DESC LIMIT 101 OFFSET %s",
+            (user["id"], tracker_id, start, end, offset),
+        )
+        return {"items": rows[:100], "next_offset": offset + 100 if len(rows) > 100 else None}
     return {
         "items": fetch_all(
-            "SELECT id,recorded_at,numeric_value,text_value,notes FROM tracker_entries WHERE tracker_id=%s ORDER BY recorded_at DESC LIMIT 365",
+            "SELECT id,recorded_at,numeric_value,text_value,notes FROM tracker_entries WHERE tracker_id=%s ORDER BY recorded_at DESC,id DESC LIMIT 365",
             (tracker_id,),
         )
     }

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { apiRequest } from "../lib/api";
 import { isoDate } from "../lib/format";
 import { habitToday } from "../lib/habitStatus";
@@ -59,6 +59,17 @@ export const useBudgets = () => useQuery({ queryKey: keys.budgets, queryFn: item
 export const useSavings = () => useQuery({ queryKey: keys.savings, queryFn: items<SavingsGoal>("/finance/savings") });
 export const useGoals = () => useQuery({ queryKey: keys.goals, queryFn: items<Goal>("/goals") });
 export const useTrackers = () => useQuery({ queryKey: keys.trackers, queryFn: items<Tracker>("/trackers") });
+export const useTrackerMonthEntries = (id: string, start: Date, end: Date) => {
+  const first = start.toISOString(), last = end.toISOString();
+  return useInfiniteQuery({
+    queryKey: ["tracker-entries", id, "history", first, last],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => apiRequest<{ items: TrackerEntry[]; next_offset?: number | null }>(
+      `/trackers/${encodeURIComponent(id)}/entries?${new URLSearchParams({ start: first, end: last, offset: String(pageParam) })}`,
+    ),
+    getNextPageParam: (lastPage, _, current) => typeof lastPage.next_offset === "number" && lastPage.next_offset > current ? lastPage.next_offset : undefined,
+  });
+};
 export const useTrackerEntries = (id: string) => useQuery({
   queryKey: ["tracker-entries", id], queryFn: items<TrackerEntry>(`/trackers/${id}/entries`),
 });
