@@ -1,3 +1,4 @@
+import "../styles/project-appearance.css";
 import { TaskBadge, taskAppearance } from "../components/TaskBadge";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useMemo, useState } from "react";
