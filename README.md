@@ -1,8 +1,8 @@
 # DayLoop
 
-**DayLoop** is a personal-first productivity and life-management workspace for planning, execution, reflection, and tracking. One React application powers the browser experience and the Capacitor Android build; a Python API owns server-side logic and PostgreSQL persistence.
+**DayLoop** is a personal workspace for tasks, habits, projects, notes, trackers, and money. It runs on the web and on Android, where core workspace data and pending edits can be kept offline.
 
-> Status: actively developed web and Android V1. The in-app APK updater is implemented on the development branch; native installation and data-preservation verification are pending.
+> For Android, get the [latest signed APK and release notes](https://github.com/vasan06/Dayloop/releases/latest). Install updates over your existing app instead of uninstalling it.
 
 ## Product
 
@@ -12,16 +12,17 @@
 | Dashboard | Daily overview, shortcuts, progress indicators, activity heatmap |
 | Tasks | Task lists, details, status, priority, subtasks, project assignment and dependencies |
 | Projects | Projects, task organisation, project details and custom banners |
-| Habits | Scheduled habits, dated check-ins, measurable inputs, streak charts and grouped activity ranges |
+| Habits | Scheduled check-ins with saved comments, measurable inputs and streak history |
 | Calendar | Events with completion and deletion actions |
 | Notes | Editable pages and typed knowledge blocks |
-| Finance | Income and expenses, transactions, categories, budgets and savings goals |
-| Trackers | Custom tracked metrics and progress |
+| Finance | Editable transactions, paginated ledger, Cash and UPI, spending breakdowns, budgets and savings goals |
+| Trackers | Custom measurements, stopwatch/countdown, and monthly tap-to-edit history |
 | Analytics | Progress visualisations and activity heatmaps |
 | Settings | Workspace, appearance, account preferences and release history |
-| Admin | Administration interface (access depends on backend authorization) |
+| Admin | Verified-owner analytics, member and feedback tools, audited record changes, and Drive readiness |
+| Media | User-owned Google Drive originals and previews; link media to Tasks and Notes |
 
-Features should be verified on the intended environment before treating them as production-ready. Some integrations (e.g. background notification submissions, native OAuth, offline mutation sync) need additional native or backend work.
+See [Google Drive setup](docs/drive-library.md) for OAuth and [Admin workspace](docs/admin-workspace.md) for owner provisioning. An app release does not configure either integration on your server.
 
 ## Architecture
 
@@ -35,7 +36,7 @@ frontend/ ─ React 19, TypeScript, Vite, React Router, TanStack Query
 backend/ ─ Python FastAPI API (Firebase token verification)
      │
      ├─ PostgreSQL (application records)
-     ├─ Local attachment storage (configured on API host)
+     ├─ User-owned Google Drive (media via OAuth; legacy files remain readable)
      └─ Optional PostgreSQL-backed reminder worker
 ```
 
@@ -80,9 +81,8 @@ DayLoop shares its React frontend between web and Capacitor Android. APK distrib
 
 ### First installation (one time)
 
-1. Review the development branch and merge approved changes into main.
-2. Open [GitHub Actions](https://github.com/vasan06/DayLoop/actions) and check the Android Internal APK workflow.
-3. After successful publishing, open [GitHub Releases](https://github.com/vasan06/DayLoop/releases) and download DayLoop.apk directly. No ZIP extraction is necessary.
+1. Open [GitHub Releases](https://github.com/vasan06/Dayloop/releases/latest) and download `DayLoop.apk`. No ZIP extraction is necessary.
+2. Follow Android’s installer prompts. If DayLoop is already installed, update it in place.
 4. Install over the existing app if its application ID and signing certificate match and the new version code is higher. Otherwise, back up or sync all local data before considering a one-time reinstall.
 
 ### Future updates
@@ -126,9 +126,9 @@ Firebase Authentication verifies users in production; FastAPI verifies Firebase 
 
 ## Render, Supabase and legacy data cutover
 
-`render.yaml` hosts only the FastAPI backend. Configure its `DATABASE_URL` with the Supabase PostgreSQL pooler connection string and `sslmode=require` (or stronger); production rejects a database URL without TLS. Set `FIREBASE_PROJECT_ID=dayloop-a5c00`, `DAYLOOP_ENV=production`, `DAYLOOP_AUTH_MODE=firebase`, a long random `DAYLOOP_ADMIN_KEY`, and `CORS_ORIGINS` containing the web origin and `https://localhost` for Android. Keep database credentials and the admin key out of `VITE_*` and APK settings. Set web `VITE_API_URL` and GitHub Actions `DAYLOOP_API_URL` to the public HTTPS Render URL ending in `/api/v1`. The actual Render URL must be supplied after service creation.
+`render.yaml` hosts only the FastAPI backend. Configure its `DATABASE_URL` with a PostgreSQL connection string and `sslmode=require` (or stronger); production rejects a database URL without TLS. Set `FIREBASE_PROJECT_ID=dayloop-a5c00`, `DAYLOOP_ENV=production`, `DAYLOOP_AUTH_MODE=firebase`, the verified owner email in `DAYLOOP_ADMIN_OWNER_EMAIL`, and `CORS_ORIGINS` containing the web origin and `https://localhost` for Android. Keep database credentials and service-account secrets out of `VITE_*` and APK settings. Set web `VITE_API_URL` and GitHub Actions `DAYLOOP_API_URL` to the public HTTPS Render URL ending in `/api/v1`. The actual Render URL must be supplied after service creation.
 
-Run `python -m app.db.migrate` from `backend` against staging first; the runner records applied migration filenames and skips them on rerun. Before any legacy import, export every device's pending edits and conflicts, make a separate SQLite backup, and preserve both originals and exports. Use `python -m app.db.import_sqlite SOURCE.sqlite BACKUP.sqlite` for backup and inventory, then use a fresh backup path with `--apply` only against staging. The importer rolls back on conflicting rows and verifies imported counts and Firebase UIDs. Compare relationships and authenticated records against the source before production cutover. Mobile SQLite and its legacy queue remain installed until this per-device reconciliation is complete; removing the dependency now risks losing unsent edits. Supabase backup and recovery should use the project's supported database backup or `pg_dump`/`pg_restore` procedures, verified with a staging restore before cutover.
+Run `python -m app.db.migrate` from `backend` against staging first; the runner records applied migration filenames and skips them on rerun. Before any legacy import, export every device's pending edits and conflicts, make a separate SQLite backup, and preserve both originals and exports. Use `python -m app.db.import_sqlite SOURCE.sqlite BACKUP.sqlite` for backup and inventory, then use a fresh backup path with `--apply` only against staging. The importer rolls back on conflicting rows and verifies imported counts and Firebase UIDs. Compare relationships and authenticated records against the source before production cutover. Mobile SQLite and its legacy queue remain installed until this per-device reconciliation is complete; removing the dependency now risks losing unsent edits. PostgreSQL backup and recovery should use the project's supported database backup or `pg_dump`/`pg_restore` procedures, verified with a staging restore before cutover.
 
 The daily `DayLoop service health` GitHub Actions workflow checks public health and admin-key-protected database readiness with bounded retries for cold starts. Set GitHub variable `DAYLOOP_API_URL` and secret `DAYLOOP_ADMIN_KEY` to match the backend. Optional `DAYLOOP_DB_WARN_BYTES` emits a database-size warning. GitHub Actions failure alerts report outages; the workflow does not keep the service awake or prevent provider quota and inactivity limits.
 
