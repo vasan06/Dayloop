@@ -32,7 +32,8 @@ test("owner can check Drive settings and use the themed Admin workspace at 320px
   });
   const expectNoOverflow = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.goto("/admin");
-  await expect(page.getByRole("heading",{name:"Overview"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Users"})).toBeVisible();
+  await page.getByRole("button",{name:"Overview",exact:true}).click();
   await expectNoOverflow();
   expect(checks).toBe(0);
   await page.getByRole("button",{name:"Google Drive setup"}).click();
