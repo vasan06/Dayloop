@@ -113,4 +113,3 @@ def test_owner_access_keeps_existing_firebase_uid_in_postgres(monkeypatch):
         assert fetch_one("SELECT id FROM users WHERE firebase_uid=%s", (unrelated_uid,)) is None
     finally:
         execute("DELETE FROM users WHERE firebase_uid IN (%s,%s)", (verified_uid, unrelated_uid))
-
