@@ -1,8 +1,9 @@
-import { useMemo, useId, useState } from "react";
+import { useMemo, useState } from "react";
 import { useCategories, useSummary, useMonthlyTransactions, useUpiAccounts } from "../hooks/data";
 import { PALETTE, spendingByCategory } from "../lib/derive";
 import { money, shortDate } from "../lib/format";
 import { FinancePager, useFinancePage } from "./FinancePager";
+import ChoiceSheet, { ChoiceTrigger } from "./ChoiceSheet";
 import { Donut } from "./charts";
 import { Card, CardHead, Empty, ErrorBox, Skeleton } from "./ui";
 import "../styles/finance-spending.css";
@@ -26,7 +27,7 @@ export default function FinanceSpending({ month, monthLabel, currency }: {
   const [view, setView] = useState<"all" | "upi">("all");
   const summary = useSummary(month, currency);
   const [category, setCategory] = useState("");
-  const filterId = useId();
+  const [chooseCategory, setChooseCategory] = useState(false);
   const categories = summary.data?.spending_by_category ?? [];
   const selection = categories.find(item => item.label === category);
   const spend = selection ? [{ label: selection.label, value: Number(selection.value) }] : spendingByCategory(summary.data, 6);
@@ -37,11 +38,11 @@ export default function FinanceSpending({ month, monthLabel, currency }: {
       <button type="button" className={view === "upi" ? "on" : ""} aria-pressed={view === "upi"} onClick={() => setView("upi")}>UPI spending</button>
     </div>
     {view === "all" && categories.length > 0 && <div className="finance-spending-filter">
-      <label htmlFor={filterId}>Category</label>
-      <select className="btn" id={filterId} value={selection?.label ?? ""} onChange={event => setCategory(event.target.value)}>
-        <option value="">All categories</option>
-        {categories.map(item => <option key={item.label} value={item.label}>{item.label}</option>)}
-      </select>
+      <ChoiceTrigger label="Category" value={selection?.label ?? "All categories"} onClick={() => setChooseCategory(true)} />
+      {chooseCategory && <ChoiceSheet title="Choose spending category" hint="Filter the spending chart for this month."
+        options={[{ key: "", label: "All categories" }, ...categories.map(item => ({ key: item.label, label: item.label, detail: money(item.value, currency) }))]}
+        value={selection?.label ?? ""} onClose={() => setChooseCategory(false)}
+        onSelect={value => { setCategory(value); setChooseCategory(false); }} />}
     </div>}
     {view === "upi" ? <UpiSpending key={month + currency} month={month} currency={currency} /> :
       summary.isError ? <ErrorBox error={summary.error} retry={() => void summary.refetch()} /> : !summary.data ? <Skeleton rows={3} /> : spend.length ?
