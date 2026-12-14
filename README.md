@@ -19,10 +19,10 @@
 | Trackers | Custom measurements, stopwatch/countdown, and monthly tap-to-edit history |
 | Analytics | Progress visualisations and activity heatmaps |
 | Settings | Workspace, appearance, account preferences and release history |
-| Admin | Verified-owner analytics, member and feedback tools, audited record changes, and Drive readiness |
-| Media | User-owned Google Drive originals and previews; link media to Tasks and Notes |
+| Admin | Verified-owner analytics, member and feedback tools, audited record changes |
+| Media | Device-local originals, task/note links and portable local media backups |
 
-See [Google Drive setup](docs/drive-library.md) for OAuth and [Admin workspace](docs/admin-workspace.md) for owner provisioning. An app release does not configure either integration on your server.
+See [Admin workspace](docs/admin-workspace.md) for owner provisioning. Choose a device folder for local media on Android and supported web browsers. Other browsers keep imports in local browser storage; export a backup before clearing site data. Existing Drive originals are untouched and listed under **Notes → Media library → Export older attachments**.
 
 ## Architecture
 
@@ -36,7 +36,7 @@ frontend/ ─ React 19, TypeScript, Vite, React Router, TanStack Query
 backend/ ─ Python FastAPI API (Firebase token verification)
      │
      ├─ PostgreSQL (application records)
-     ├─ User-owned Google Drive (media via OAuth; legacy files remain readable)
+     ├─ Device media folder or local browser storage (no cloud upload)
      └─ Optional PostgreSQL-backed reminder worker
 ```
 

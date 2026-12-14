@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Activity, BarChart3, History, LogOut, RefreshCw, Trash2, Users, UserPlus, Search, Edit3, ChevronLeft, ChevronRight, Cloud, ShieldCheck, CheckSquare, BookOpen, CalendarClock, FolderKanban, MessageSquare, Repeat } from "lucide-react";
+import { Activity, BarChart3, History, LogOut, RefreshCw, Trash2, Users, UserPlus, Search, Edit3, ChevronLeft, ChevronRight, ShieldCheck, CheckSquare, BookOpen, CalendarClock, FolderKanban, MessageSquare, Repeat } from "lucide-react";
 import { Logo } from "../components/Shell";
 import { Modal } from "../components/ui";
 import AdminMemberRecords from "../components/AdminMemberRecords";
-import AdminDriveIntegration, { type DriveReadiness } from "../components/AdminDriveIntegration";
 import { AxisBars } from "../components/InteractiveCharts";
 import { shortDate } from "../lib/format";
 import { apiRequest, ApiRequestError } from "../lib/api";
@@ -27,7 +26,6 @@ const sections = [
   ["overview", "Overview", "Workspace activity and usage at a glance.", BarChart3],
   ["feedback", "Feedback", "Review feedback received from the workspace.", Activity],
   ["audit", "Audit", "Recent actions taken from the admin workspace.", History],
-  ["integrations", "Integrations", "Manage server readiness for optional DayLoop features.", Cloud],
 ] as const;
 
 type Point={day:string;users?:number;tasks?:number;changes?:number};
@@ -103,7 +101,7 @@ export default function Admin(){
     return()=>{controller.abort();unsubscribe?.()};
   },[accessRetry]);
   useEffect(()=>{
-    if(!authorized||tab==="integrations")return;
+    if(!authorized)return;
     const controller=new AbortController();
     let inFlight=false;
     async function load(){
@@ -158,7 +156,7 @@ export default function Admin(){
     <button className="admin-logout" onClick={()=>navigate("/settings",{replace:true})}><LogOut/>Close admin</button></aside>
     <main><header className="admin-page-header">
       <div><div className="admin-eyebrow"><ShieldCheck aria-hidden="true"/> Owner workspace</div><h1 ref={detailHeading} tabIndex={-1}>{member?"Member workspace":section[1]}</h1><p>{member?"Manage workspace records and account access.":section[2]}</p></div>
-      {tab!=="integrations"&&<button className="admin-refresh" disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw aria-hidden="true"/>{loading?"Loading…":"Refresh"}</button>}
+      <button className="admin-refresh" disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw aria-hidden="true"/>{loading?"Loading…":"Refresh"}</button>
     </header>
       {error&&<p role="alert" className="err">{error}</p>}{actionError&&!editor&&!removing&&<p role="alert" className="err">{actionError}</p>}
       {tab==="overview"&&<>
@@ -176,11 +174,7 @@ export default function Admin(){
           <section><h2>User creation</h2><MiniBars points={overview.user_creations} field="users"/></section>
           <section><h2>Task creation</h2><MiniBars points={overview.task_creations} field="tasks"/></section>
         </div></>:<p className="admin-empty">No workspace snapshot yet.</p>}
-        <button type="button" className="admin-overview-link" onClick={() => selectTab("integrations")}>
-          <span className="admin-feature-icon"><Cloud aria-hidden="true"/></span><span><b>Google Drive setup</b><small>Check the API credentials and view provisioning steps.</small></span><ChevronRight aria-hidden="true"/>
-        </button>
       </>}
-      {tab==="integrations"&&<AdminDriveIntegration fetchStatus={(signal) => adminFetch<DriveReadiness>("/integrations/drive", {signal,cache:"no-store"})}/>}
       {tab==="users"&&member&&<>
         <section className="admin-account" aria-label="Member account">
           <div><button type="button" className="admin-refresh" onClick={backToDirectory}><ChevronLeft/>Back to members</button>
