@@ -1,4 +1,4 @@
-import { expect, test } from "playwright/test";
+import { expect, test, type Locator } from "playwright/test";
 
 const release = {
   version_code: 31, version_name: "1.2.0", product_build: 16,
@@ -7,6 +7,24 @@ const release = {
   notes: "Tasks: Unified task and project note editing with project-linked pages.\n- Navigation: Improved mobile navigation.",
   force_update: false, min_supported_code: 1,
 };
+
+async function expectNotesLayout(dialog: Locator, notes: Locator) {
+  // The entrance animation scales the dialog. Measure the settled layout,
+  // with both rectangles read in the same frame.
+  await dialog.evaluate(async el => {
+    const entrance = el.getAnimations().filter(animation =>
+      animation.effect && Number.isFinite(animation.effect.getComputedTiming().endTime)
+    );
+    await Promise.allSettled(entrance.map(animation => animation.finished));
+  });
+  const { inset, overflows } = await notes.evaluate(list => {
+    const outline = list.closest(".pending-update")!.getBoundingClientRect();
+    const row = list.querySelector("li")!.getBoundingClientRect();
+    return { inset: row.left - outline.left, overflows: list.scrollWidth > list.clientWidth + 1 };
+  });
+  expect(inset).toBeGreaterThanOrEqual(16);
+  expect(overflows).toBe(false);
+}
 
 for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]) {
   test(`logo update UI at ${width}px ${theme}`, async ({ page }) => {
@@ -83,9 +101,7 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
     const notes = pending.getByRole("list",{name:"New features"});
     await expect(notes.getByRole("listitem")).toHaveCount(2);
     await expect(notes.getByRole("listitem").first().locator("strong")).toHaveText("Tasks");
-    const [outline, text] = await Promise.all([pending.boundingBox(), notes.getByRole("listitem").first().boundingBox()]);
-    expect(text!.x - outline!.x).toBeGreaterThanOrEqual(16);
-    expect(await notes.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await expectNotesLayout(panel, notes);
     await expect(panel.locator(".release-timeline .pending-update-notes")).toHaveCount(0);
     await page.screenshot({path:`docs/screenshots/item-1-${width}-${theme}-popover.png`});
     await panel.getByRole("button",{name:"Close"}).click();
@@ -119,7 +135,9 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
       await page.evaluate(() => { localStorage.removeItem("test-installed"); window.dispatchEvent(new Event("dayloop:check-update")); });
       const required = page.getByRole("dialog",{name:"DayLoop update required"});
       await expect(required).toBeVisible();
-      await expect(required.getByRole("list",{name:"New features"})).toBeVisible();
+      const requiredNotes = required.getByRole("list",{name:"New features"});
+      await expect(requiredNotes).toBeVisible();
+      await expectNotesLayout(required, requiredNotes);
       await page.keyboard.press("Escape");
       await expect(required).toBeVisible();
     }
