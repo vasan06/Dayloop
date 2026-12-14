@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowRight, CircleAlert, Download, ListChecks } from "lucide-react";
+import { ArrowDownToLine, ArrowRight, CircleAlert, CircleCheck, Download, ListChecks, ShieldCheck } from "lucide-react";
 import "../styles/release-info.css";
 
 type UpdateDetails = {
@@ -18,6 +18,13 @@ export default function PendingUpdateNotes({
   notes, installed, next, required, phase, progress, error, busy, ready, onUpdate,
 }: UpdateDetails) {
   const lines = notes.split(/\r?\n/).map(line => line.trim().replace(/^[-*]\s+/, "")).filter(Boolean);
+  const activePhase = ["Downloading", "Verifying", "Installing", "Ready to install"].includes(phase);
+  const percent = progress !== null && Number.isFinite(progress) ? Math.max(0, Math.min(100, progress)) : null;
+  const phaseHint = phase === "Downloading" ? "Getting the update package. Keep DayLoop open."
+    : phase === "Verifying" ? "Checking the integrity of the downloaded package."
+    : phase === "Installing" ? "Continue in the Android installer."
+    : "The package is verified and ready for Android.";
+  const StateIcon = phase === "Verifying" ? ShieldCheck : ready && !busy ? CircleCheck : ArrowDownToLine;
   return <section className="release-entry pending-update" aria-label="DayLoop update">
     <header className="pending-update-heading">
       <div className="pending-update-icon"><ArrowDownToLine size={20} aria-hidden="true"/></div>
@@ -44,8 +51,18 @@ export default function PendingUpdateNotes({
       </ul>
     </div>
     <footer className="pending-update-footer">
-      {phase && <div className="pending-update-status" role="status"><span>{phase}</span>{phase === "Downloading" && progress !== null && <span>{progress}%</span>}</div>}
-      {phase === "Downloading" && <progress max={100} value={progress ?? undefined} aria-label="Download progress"/>}
+      {activePhase && <div className="pending-update-transfer">
+        <div className="pending-update-status" role="status">
+          <span className="pending-update-transfer-icon"><StateIcon size={18} aria-hidden="true"/></span>
+          <div><strong>{phase}</strong><p>{phaseHint}</p></div>
+        </div>
+        {phase === "Downloading" && percent !== null && <span className="pending-update-percent" aria-hidden="true">{percent}%</span>}
+        {phase === "Downloading" && <div className="pending-update-meter" role="progressbar" aria-label="Download progress"
+          aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent ?? undefined}
+          data-state={percent === null ? "indeterminate" : "determinate"}>
+          <span aria-hidden="true" style={percent === null ? undefined : {width: `${percent}%`}}/>
+        </div>}
+      </div>}
       {error && <p className="pending-update-error" role="alert"><CircleAlert size={16} aria-hidden="true"/>{error}</p>}
       <button className="btn pri logo-update-action" disabled={busy} onClick={onUpdate}>
         <Download size={16} aria-hidden="true"/>{busy ? phase + "…" : ready ? "Install" : phase === "Failed" ? "Retry" : "Update"}
