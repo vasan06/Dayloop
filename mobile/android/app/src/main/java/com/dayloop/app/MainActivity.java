@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(DayLoopGoogleSignInPlugin.class);
         registerPlugin(DayLoopUpdaterPlugin.class);
+        registerPlugin(DayLoopLocalMediaPlugin.class);
         registerPlugin(DayLoopNotificationPlugin.class);
         super.onCreate(savedInstanceState);
 
