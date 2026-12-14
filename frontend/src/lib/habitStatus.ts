@@ -20,3 +20,36 @@ export function habitBucket(habit: Pick<Habit, "today_status" | "completed_today
     default: return habit.completed_today ? 2 : 0;
   }
 }
+
+export const habitDayLabels = {
+  done: "Done",
+  missed: "Missed",
+  skipped: "Skipped",
+  progress: "In progress",
+  future: "Future",
+  off: "Not scheduled",
+  unknown: "History unavailable",
+} as const;
+
+export function habitDayStatus(
+  habit: Pick<Habit, "created_at" | "timezone" | "schedule_type" | "schedule_config" | "target_value" | "measurement_type">,
+  day: Date,
+  today: string,
+  status?: Habit["today_status"],
+  historyAvailable = true,
+): keyof typeof habitDayLabels {
+  const date = isoDate(day);
+  if (date > today) return "future";
+  if (status === "completed") return "done";
+  if (status === "skipped") return "skipped";
+  if (status === "failed" || status === "missed") return "missed";
+  const created = habit.created_at && habitToday(habit, new Date(habit.created_at));
+  if (created && date < created) return "off";
+  const schedule = habit.schedule_type ?? "daily";
+  if (schedule !== "daily" && !habit.schedule_config?.weekdays?.includes((day.getDay() + 6) % 7)) return "off";
+  if (date === today) return "progress";
+  if (!created || !historyAvailable) return "unknown";
+  if (habit.target_value != null && Number(habit.target_value) === 0 &&
+      (habit.measurement_type === "quantity" || habit.measurement_type === "duration")) return "done";
+  return "missed";
+}

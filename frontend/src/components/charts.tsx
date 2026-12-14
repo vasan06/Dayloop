@@ -163,8 +163,8 @@ export function Rings({ rings, size = 130 }: { rings: { value: number; color: st
   </div>;
 }
 
-export function Heatmap({ cells, startWeekday, tips, values, name = "Habit check-ins" }: {
-  cells: number[]; startWeekday: number; tips: string[]; values?: number[]; name?: string;
+export function Heatmap({ cells, startWeekday, tips, values, cellStates, name = "Habit check-ins" }: {
+  cells: number[]; startWeekday: number; tips: string[]; values?: number[]; cellStates?: string[]; name?: string;
 }) {
   const labels = tips.map(t => t.split("\n")[0]);
   const state = useChartSelection(labels, [name]);
@@ -175,7 +175,7 @@ export function Heatmap({ cells, startWeekday, tips, values, name = "Habit check
       <div className="hm">{Array.from({ length: lead }, (_, i) => <i key={`g${i}`} className="gh" />)}
         {cells.map((level, i) => <button key={i} type="button" className="heat-cell" aria-label={`${name}, ${tips[i].replace("\n", ", ")}`}
           title={tips[i]} aria-pressed={i === index} onClick={() => i === index ? state.clear() : state.select(i)}>
-          <i className={level ? `l${level}` : ""} /></button>)}
+          <i className={level ? `l${level}` : ""} data-heat-state={cellStates?.[i]} /></button>)}
       </div></div>
     {index !== null && <ChartDetail title={name + " · " + labels[index]} clear={state.clear}><p>{tips[index].split("\n").slice(1).join(" ")}{values && <span>{changeText(values, index, labels)}</span>}</p></ChartDetail>}
   </div>;

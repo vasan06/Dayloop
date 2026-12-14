@@ -32,6 +32,7 @@ export type Project = {
 };
 
 export type Habit = {
+  created_at?: string;
   id: string;
     timezone: string;
   name: string;

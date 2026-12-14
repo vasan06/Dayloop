@@ -15,22 +15,33 @@ import { HabitProgressChart, Heatmap } from "../components/charts";
 import { useClearHabitEntry, useCheckHabit, useCreateHabit, useDeleteHabit, useHabitEntries, useHabitInsights, useHabits, useUpdateHabit } from "../hooks/data";
 import { useCollectionCreate } from "../hooks/useCollectionCreate";
 import { addDays, isoDate } from "../lib/format";
-import { habitToday, habitBucket } from "../lib/habitStatus";
+import { habitToday, habitBucket, habitDayStatus, habitDayLabels } from "../lib/habitStatus";
 import type { Habit, HabitEntry } from "../lib/types";
 
 function HabitHistory({ habit, today, entriesOnly = false }: { habit: Habit; today: string; entriesOnly?: boolean }) {
   const entries = useHabitEntries(habit.id);
   const month = useHistoryMonth(today);
   const days = Array.from({ length: month.end.getDate() }, (_, index) => addDays(month.start, index));
-  const done = new Set((entries.data ?? []).filter((entry) => entry.status === "completed").map((entry) => entry.entry_date.slice(0, 10)));
+  const recorded = entries.data ?? [];
+  const byDate = new Map(recorded.map(entry => [entry.entry_date.slice(0, 10), entry.status]));
+  // The entries endpoint returns at most the latest 366 records.
+  const oldest = recorded.length >= 366 ? [...byDate.keys()].sort()[0] : undefined;
+  const states = days.map(day => {
+    const date = isoDate(day);
+    return habitDayStatus(habit, day, today, byDate.get(date), !oldest || date >= oldest);
+  });
   if (entries.isLoading) return <Skeleton rows={2} />;
   if (entries.isError) return <ErrorBox error={entries.error} retry={() => void entries.refetch()} />;
   const rows = (entries.data ?? []).filter(entry => entry.entry_date.slice(0, 7) === month.key).sort((a,b) => b.entry_date.localeCompare(a.entry_date));
   return <>
     <MonthNavigation month={month} context="habit" />
-    {!entriesOnly && <Heatmap name={habit.name} values={days.map((day) => Number(done.has(isoDate(day))))}
-      cells={days.map((day) => done.has(isoDate(day)) ? 4 : 0)} startWeekday={month.start.getDay()}
-      tips={days.map((day) => `${day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}\n${done.has(isoDate(day)) ? "Done" : "—"}`)} />}
+    {!entriesOnly && <>
+      <Heatmap name={habit.name} cells={states.map(() => 0)} cellStates={states} startWeekday={month.start.getDay()}
+        tips={days.map((day, index) => `${day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}\n${habitDayLabels[states[index]]}`)} />
+      <ul className="habit-heat-legend" aria-label="Heatmap legend">
+        {(["done", "missed", "skipped", "progress"] as const).map(state => <li key={state}><i data-heat-state={state} aria-hidden="true" />{habitDayLabels[state]}</li>)}
+      </ul>
+    </>}
     {entriesOnly && !rows.length && <Empty title="No recorded entries this month" hint="Use the month controls to check earlier dates." />}
     {entriesOnly && rows.map(entry => {
       const date = entry.entry_date.slice(0, 10);
@@ -196,7 +207,7 @@ export default function Habits() {
       <PageHead title="Habits" sub={list.length ? `${done} of ${list.length} done today` : "Small things, done daily"}><button className="btn pri" onClick={() => { create.reset(); showNew(); }}><Plus className="ic" />New habit</button></PageHead>
       {habits.isLoading ? <Card><Skeleton rows={4} /></Card> : habits.isError ? <ErrorBox error={habits.error} retry={() => void habits.refetch()} /> : list.length === 0 ? <Card><Empty title="No habits yet" hint="Pick one small habit and check in daily to build a streak." action={<button className="btn pri sm" onClick={() => { create.reset(); showNew(); }}>Create habit</button>} /></Card> : (
         <div className="habit-feed">{list.map((h, i) => (
-          <Card key={h.id} i={i} className={`habit-card ${highlightedHabit===h.id?"notification-highlight":""}`} data-habit-status={h.today_status ?? (h.completed_today ? "completed" : "pending")} data-habit-id={h.id}><span id={"habit-" + h.id} aria-hidden="true" />
+          <Card key={h.id} i={i} className={`habit-card ${highlightedHabit===h.id?"notification-highlight":""}`} data-habit-status={h.today_status ?? (h.completed_today ? "completed" : "pending")} data-habit-id={h.id}><span id={"habit-" + h.id} aria-hidden="true" /><span className="habit-status-rail" aria-hidden="true" />
             <div className="row sb habit-identity"><button type="button" className="habit-name" onClick={() => { update.reset(); setEditing(h); }} aria-label={`Edit ${h.name}`}><span className="matrix-habit-icon" data-icon={habitIconKey(h.id, h.frequency_config?.icon)}><ProjectIcon iconKey={habitIconKey(h.id, h.frequency_config?.icon)} /></span><h3>{h.name}</h3></button><div className="row"><span className="pill md"><Flame className="ic" style={{ width: 12, height: 12 }} />{h.current_streak}d</span><button className="iconbtn" aria-label={`Archive ${h.name}`} onClick={() => { remove.reset(); setDeleting(h); }}><Trash2 className="ic" style={{ width: 14, height: 14 }} /></button></div></div>
             <p className="mute sm" style={{ margin: "4px 0 12px" }}>{h.description || (h.schedule_type === "daily" ? "Every day" : "Scheduled days")}</p>
             <div className="habit-status-line">{isDone(h) ? (
