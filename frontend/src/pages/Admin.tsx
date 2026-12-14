@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Activity, BarChart3, History, LogOut, RefreshCw, Trash2, Users, UserPlus, Search, Edit3, ChevronLeft, ChevronRight, Cloud, ShieldCheck, CheckSquare, BookOpen, CalendarClock, FolderKanban, MessageSquare, Repeat } from "lucide-react";
+import { Activity, BarChart3, History, LogOut, RefreshCw, Trash2, Users, UserPlus, Search, Edit3, ChevronLeft, ChevronRight, ShieldCheck, CheckSquare, BookOpen, CalendarClock, FolderKanban, MessageSquare, Repeat } from "lucide-react";
 import { Logo } from "../components/Shell";
 import { Modal } from "../components/ui";
 import AdminMemberRecords from "../components/AdminMemberRecords";
-import AdminDriveIntegration, { type DriveReadiness } from "../components/AdminDriveIntegration";
 import { AxisBars } from "../components/InteractiveCharts";
 import { shortDate } from "../lib/format";
 import { apiRequest, ApiRequestError } from "../lib/api";
@@ -23,11 +22,10 @@ const metrics = [
   ["feedback", "Feedback", MessageSquare],
 ] as const;
 const sections = [
+  ["users", "Users", "Find a member and open their workspace.", Users],
   ["overview", "Overview", "Workspace activity and usage at a glance.", BarChart3],
-  ["users", "Users", "Manage member access, roles, and activity.", Users],
   ["feedback", "Feedback", "Review feedback received from the workspace.", Activity],
   ["audit", "Audit", "Recent actions taken from the admin workspace.", History],
-  ["integrations", "Integrations", "Manage server readiness for optional DayLoop features.", Cloud],
 ] as const;
 
 type Point={day:string;users?:number;tasks?:number;changes?:number};
@@ -55,8 +53,9 @@ function MiniBars({points,field}:{points:Point[];field:"users"|"tasks"|"changes"
   return <AxisBars labels={points.map(point=>shortDate(point.day))} values={points.map(point=>point[field]??0)}
     yLabel={field==="users"?"Users created":field==="tasks"?"Tasks created":"Workspace changes"} height={170}/>;
 }
-function MetricPair({created,removed,label}:{created:number;removed:number;label:string}){
-  return <div className="activity-pair"><span><b>{created}</b><small>{label}</small></span><span><b>{removed}</b><small>{label==="Habits"||label==="Projects"?"archived":"deleted"}</small></span></div>;
+function MemberStatus({user}:{user:UserRow}) {
+  const status = user.is_owner ? "Owner" : user.admin_disabled ? "Disabled" : "Active";
+  return <span className={"admin-status "+status.toLowerCase()}>{status}</span>;
 }
 export default function Admin(){
   const navigate=useNavigate();
@@ -67,7 +66,7 @@ export default function Admin(){
   const [users,setUsers]=useState<UserRow[]>([]);
   const [feedback,setFeedback]=useState<Feedback[]>([]);
   const [audit,setAudit]=useState<Audit[]>([]);
-  const [tab,setTab]=useState<(typeof sections)[number][0]>("overview");
+  const [tab,setTab]=useState<(typeof sections)[number][0]>("users");
   const [page,setPage]=useState(1),[total,setTotal]=useState(0);
   const [search,setSearch]=useState(""),[query,setQuery]=useState("");
   const [loading,setLoading]=useState(false),[working,setWorking]=useState(false);
@@ -78,7 +77,11 @@ export default function Admin(){
   const [confirm,setConfirm]=useState("");
   const [days,setDays]=useState(14),[refresh,setRefresh]=useState(0);
   const [listPage,setListPage]=useState(1),[listTotal,setListTotal]=useState(0);
-  const [member,setMember]=useState<UserRow|null>(null);
+  const [memberId,setMemberId]=useState<string|null>(null);
+  const member=users.find(user=>user.id===memberId);
+  const detailHeading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{if(memberId)detailHeading.current?.focus()},[memberId]);
+  function backToDirectory(){setMemberId(null);requestAnimationFrame(()=>document.getElementById("admin-member-"+memberId)?.focus())}
   const [checking,setChecking]=useState(true),[accessRetry,setAccessRetry]=useState(0);
   const [checkedAt,setCheckedAt]=useState<number|null>(null);
   useEffect(()=>{
@@ -92,13 +95,13 @@ export default function Admin(){
     const unsubscribe=firebaseAuth&&onAuthStateChanged(firebaseAuth,user=>{
       if(activeOwner.current&&user?.uid!==activeOwner.current){
         controller.abort();activeOwner.current=null;setChecking(false);setAuthorized(false);setOverview(null);
-        setUsers([]);setFeedback([]);setAudit([]);setEditor(null);setRemoving(null);setMember(null);
+        setUsers([]);setFeedback([]);setAudit([]);setEditor(null);setRemoving(null);setMemberId(null);
       }
     });
     return()=>{controller.abort();unsubscribe?.()};
   },[accessRetry]);
   useEffect(()=>{
-    if(!authorized||tab==="integrations")return;
+    if(!authorized)return;
     const controller=new AbortController();
     let inFlight=false;
     async function load(){
@@ -133,7 +136,7 @@ export default function Admin(){
     if(tab==="overview")document.addEventListener("visibilitychange",visibleRefresh);
     return()=>{controller.abort();if(timer!==undefined)window.clearInterval(timer);document.removeEventListener("visibilitychange",visibleRefresh)};
   },[authorized,tab,days,query,page,listPage,refresh]);
-  function selectTab(next:typeof tab){setTab(next);setError("");setActionError("");setListPage(1);setListTotal(0);setMember(null)}
+  function selectTab(next:typeof tab){setTab(next);setError("");setActionError("");setListPage(1);setListTotal(0);setMemberId(null)}
   async function execute(work:()=>Promise<unknown>,close?:()=>void){
     if(actionPending.current)return;
     actionPending.current=true;setWorking(true);setActionError("");
@@ -152,8 +155,8 @@ export default function Admin(){
     <nav aria-label="Admin navigation">{sections.map(([id,label,,Icon])=><button type="button" className={tab===id?"on":""} aria-current={tab===id?"page":undefined} key={id} onClick={()=>selectTab(id)}><Icon aria-hidden="true"/><span>{label}</span></button>)}</nav>
     <button className="admin-logout" onClick={()=>navigate("/settings",{replace:true})}><LogOut/>Close admin</button></aside>
     <main><header className="admin-page-header">
-      <div><div className="admin-eyebrow"><ShieldCheck aria-hidden="true"/> Owner workspace</div><h1>{section[1]}</h1><p>{section[2]}</p></div>
-      {tab!=="integrations"&&<button className="admin-refresh" disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw aria-hidden="true"/>{loading?"Loading…":"Refresh"}</button>}
+      <div><div className="admin-eyebrow"><ShieldCheck aria-hidden="true"/> Owner workspace</div><h1 ref={detailHeading} tabIndex={-1}>{member?"Member workspace":section[1]}</h1><p>{member?"Manage workspace records and account access.":section[2]}</p></div>
+      <button className="admin-refresh" disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw aria-hidden="true"/>{loading?"Loading…":"Refresh"}</button>
     </header>
       {error&&<p role="alert" className="err">{error}</p>}{actionError&&!editor&&!removing&&<p role="alert" className="err">{actionError}</p>}
       {tab==="overview"&&<>
@@ -171,27 +174,32 @@ export default function Admin(){
           <section><h2>User creation</h2><MiniBars points={overview.user_creations} field="users"/></section>
           <section><h2>Task creation</h2><MiniBars points={overview.task_creations} field="tasks"/></section>
         </div></>:<p className="admin-empty">No workspace snapshot yet.</p>}
-        <button type="button" className="admin-overview-link" onClick={() => selectTab("integrations")}>
-          <span className="admin-feature-icon"><Cloud aria-hidden="true"/></span><span><b>Google Drive setup</b><small>Check the API credentials and view provisioning steps.</small></span><ChevronRight aria-hidden="true"/>
-        </button>
       </>}
-      {tab==="integrations"&&<AdminDriveIntegration fetchStatus={(signal) => adminFetch<DriveReadiness>("/integrations/drive", {signal,cache:"no-store"})}/>}
-      {tab==="users"&&member&&<AdminMemberRecords key={member.id} memberId={member.id} memberName={userLabel(member)} fetchAdmin={adminFetch} onBack={()=>{setMember(null);setRefresh(n=>n+1)}}/>}
+      {tab==="users"&&member&&<>
+        <section className="admin-account" aria-label="Member account">
+          <div><button type="button" className="admin-refresh" onClick={backToDirectory}><ChevronLeft/>Back to members</button>
+          <div className="admin-account-id"><small>{member.email||"No email address"}</small><MemberStatus user={member}/></div></div>
+          {!member.is_owner&&<details>
+            <summary>Account actions</summary>
+            <div className="admin-member-actions">
+              <button className="admin-refresh" disabled={working} onClick={()=>{setActionError("");setEditor({mode:"edit",id:member.id,name:member.display_name||member.username||"",email:member.email||"",role:member.role||"other"})}}><Edit3 size={15}/>Edit account</button>
+              <button className={member.admin_disabled?"admin-enable":"admin-disable"} disabled={working} onClick={()=>void updateAccess(member)}>{member.admin_disabled?"Enable":"Disable"}</button>
+              <button className="admin-disable" disabled={working||!member.email} onClick={()=>{setRemoving(member);setConfirm("");setActionError("")}}><Trash2 size={15}/>Delete account</button>
+            </div>
+          </details>}
+        </section>
+        <AdminMemberRecords key={member.id} memberId={member.id} memberName={userLabel(member)} fetchAdmin={adminFetch}/>
+      </>}
       {tab==="users"&&!member&&<>
-        <section className="admin-user-toolbar"><div><h2>Workspace members</h2><p>{total} accounts · Names, roles and activity</p></div><button className="admin-primary" onClick={()=>{setActionError("");setEditor({...emptyEditor})}}><UserPlus size={17}/>Create user</button>
+        <section className="admin-user-toolbar"><div><h2>Workspace members</h2><p>{total} accounts · Tap a member to manage records</p></div><button className="admin-primary" onClick={()=>{setActionError("");setEditor({...emptyEditor})}}><UserPlus size={17}/>Create user</button>
         <form onSubmit={event=>{event.preventDefault();setPage(1);setQuery(search.trim())}}><label className="admin-search"><Search size={18}/><input aria-label="Search users" placeholder="Name, username or email" value={search} onChange={event=>setSearch(event.target.value)}/></label><button className="admin-refresh">Search</button></form></section>
-        <div className="user-activity-list">{users.map(user=><article key={user.id} className="user-activity-card">
-          <div className="user-activity-head"><div className="admin-member-identity"><span className="admin-avatar">{userLabel(user).slice(0,1).toUpperCase()}</span><div><b>{userLabel(user)}</b><small>{user.email||"No email address"}{user.username?" · @"+user.username:""}</small><small>{roles.find(([value])=>value===user.role)?.[1]||"Role not set"} · {user.timezone||"Timezone not set"}</small></div></div><span className={"admin-status "+(user.is_owner?"owner":user.admin_disabled?"disabled":"active")}>{user.is_owner?"Owner":user.admin_disabled?"Disabled":"Active"}</span></div>
-          <div className="admin-member-meta"><span>Joined <b>{shortDate(user.created_at)}</b></span><span>Last active <b>{user.last_seen_at?new Date(user.last_seen_at).toLocaleString():"Not yet"}</b></span>{user.age!=null&&<span>Age <b>{user.age}</b></span>}</div>
-          <div className="user-activity-metrics"><MetricPair created={user.tasks_created} removed={user.tasks_deleted} label="Tasks"/><MetricPair created={user.habits_created} removed={user.habits_archived} label="Habits"/><MetricPair created={user.projects_created} removed={user.projects_archived} label="Projects"/><MetricPair created={user.notes_created} removed={user.notes_deleted} label="Notes"/></div>
-          <div className="admin-member-meta"><span>Completed tasks <b>{user.tasks_completed??0}</b></span><span>Events <b>{user.events_created??0}</b></span><span>Feedback <b>{user.feedback_count??0}</b></span></div>
-          <div className="admin-member-actions"><button className="admin-refresh" onClick={()=>setMember(user)}>Workspace records</button>
-          {!user.is_owner&&<>
-            <button className="admin-refresh" disabled={working} onClick={()=>{setActionError("");setEditor({mode:"edit",id:user.id,name:user.display_name||user.username||"",email:user.email||"",role:user.role||"other"})}}><Edit3 size={15}/>Edit</button>
-            <button className={user.admin_disabled?"admin-enable":"admin-disable"} disabled={working} onClick={()=>void updateAccess(user)}>{user.admin_disabled?"Enable":"Disable"}</button>
-            <button className="admin-disable" disabled={working||!user.email} onClick={()=>{setRemoving(user);setConfirm("");setActionError("")}}><Trash2 size={15}/>Delete</button>
-          </>}</div>
-        </article>)}</div>
+        <ul className="admin-directory" aria-label="Workspace members">{users.map(user=><li key={user.id}>
+          <button type="button" className="admin-directory-row" aria-label={"Open workspace for "+userLabel(user)} id={"admin-member-"+user.id} onClick={()=>{setActionError("");setMemberId(user.id)}}>
+            <span aria-hidden="true" className="admin-avatar">{userLabel(user).slice(0,1).toUpperCase()}</span>
+            <span className="admin-directory-name"><b>{userLabel(user)}</b><small>{user.email||user.username||"No email address"}</small></span>
+            <MemberStatus user={user}/><ChevronRight aria-hidden="true"/>
+          </button>
+        </li>)}</ul>
         {!users.length&&!loading&&<p className="admin-empty">No matching workspace members.</p>}
         <div className="admin-pagination"><button className="admin-refresh" disabled={loading||page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft/>Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/50))}</span><button className="admin-refresh" disabled={loading||page*50>=total} onClick={()=>setPage(p=>p+1)}>Next<ChevronRight/></button></div>
       </>}
@@ -206,7 +214,7 @@ export default function Admin(){
       {editor.mode==="create"&&<p className="mute sm">The new member sets their own password through the standard password reset or signs in using their Google identity. No password is shared with the administrator.</p>}
       {actionError&&<p role="alert" className="err">{actionError}</p>}<button className="btn pri" disabled={working}>{working?"Saving…":editor.mode==="create"?"Create account":"Save changes"}</button>
     </form></Modal>}
-    {removing&&<Modal title="Permanently delete account" onClose={()=>{if(!working)setRemoving(null)}}><form className="admin-editor" onSubmit={event=>{event.preventDefault();void execute(()=>adminFetch("/users/"+removing.id,{method:"DELETE",body:JSON.stringify({confirmation:confirm,email:removing.email})}),()=>setRemoving(null))}}>
+    {removing&&<Modal title="Permanently delete account" onClose={()=>{if(!working)setRemoving(null)}}><form className="admin-editor" onSubmit={event=>{event.preventDefault();void execute(()=>adminFetch("/users/"+removing.id,{method:"DELETE",body:JSON.stringify({confirmation:confirm,email:removing.email})}),()=>{setRemoving(null);setMemberId(null)})}}>
       <p><b>{userLabel(removing)}</b> · {removing.email}</p><p className="mute">This permanently removes the selected account and its workspace. A recent sign-in is required; other members are not affected.</p>
       <label className="field">Type DELETE<input value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="off"/></label>{actionError&&<p className="err" role="alert">{actionError}</p>}
       <button className="btn bad" disabled={working||confirm!=="DELETE"}>{working?"Requesting…":"Permanently delete"}</button>

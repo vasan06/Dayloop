@@ -69,8 +69,7 @@
   .finance-table th { font-size: 10px; letter-spacing: 0; }
 }
 
-.finance-pager,
-.finance-spending-filter {
+.finance-pager {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -79,8 +78,6 @@
 }
 .finance-pager { padding: .65rem 0; flex-wrap: wrap; }
 .finance-pager .num { white-space: nowrap; font-size: .8rem; }
-.finance-pager .btn,
-.finance-spending-filter .btn { min-height: 44px; }
+.finance-pager .btn { min-height: 44px; }
 .finance-spending-filter { margin-block: .75rem; }
-.finance-spending-filter label { font-size: .85rem; font-weight: 600; }
-.finance-spending-filter select { width: min(70%, 14rem); min-width: 0; }
+.finance-spending-filter .choice-trigger { width: 100%; }

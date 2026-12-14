@@ -42,7 +42,18 @@ def list_attachments(user: dict = Depends(get_current_user)) -> dict:
 @router.post("", deprecated=True)
 def upload_attachment(user: dict = Depends(get_current_user)) -> dict:
     # Legacy files remain readable and removable. New uploads never fall back to server disk.
-    raise HTTPException(status_code=410, detail="New attachments use Google Drive. Open Notes → Media library to connect Drive.")
+    raise HTTPException(status_code=410, detail="New attachments are device-local. Open Notes → Media library.")
+
+
+@router.get("/legacy-drive", deprecated=True)
+def legacy_drive_export(response: Response, user: dict = Depends(get_current_user)) -> dict:
+    # Owner-only migration links. Do not fetch Drive, decrypt tokens or reveal previews.
+    response.headers["Cache-Control"] = "no-store"
+    return {"items": fetch_all(
+        "SELECT id,name,file_id FROM drive_media WHERE user_id=%s AND ready "
+        "ORDER BY created_at DESC,id",
+        (user["id"],),
+    )}
 
 
 @router.get("/{attachment_id}")

@@ -10,6 +10,7 @@ const release = {
 
 for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]) {
   test(`logo update UI at ${width}px ${theme}`, async ({ page }) => {
+    if (theme === "dark") await page.emulateMedia({reducedMotion:"reduce"});
     await page.setViewportSize({ width, height: 800 });
     await page.addInitScript(({ theme }) => {
       localStorage.setItem("dayloop:local-access", "true");
@@ -34,6 +35,8 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
             if(name === "LocalNotifications" && method === "checkPermissions") return {display:"denied"};
             if(name === "LocalNotifications" && method === "getPending") return {notifications:[]};
             if(name === "DayLoopUpdater" && method === "downloadAndVerify") {
+              callbacks.get("DayLoopUpdater:progress")?.({received:10,total:0});
+              await new Promise(resolve => setTimeout(resolve, 700));
               callbacks.get("DayLoopUpdater:progress")?.({received:50,total:100});
               await new Promise(resolve => setTimeout(resolve, 700));
               if(++attempts === 1) throw new Error("Synthetic network interruption");
@@ -91,9 +94,16 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
     await logo.click();
     await panel.getByRole("button",{name:"Update",exact:true}).click();
     await expect(panel.getByRole("status")).toContainText("Downloading");
+    const barProgress = panel.getByRole("progressbar", {name:"Download progress"});
+    await expect(barProgress).toHaveAttribute("data-state","indeterminate");
+    expect(await barProgress.getAttribute("aria-valuenow")).toBeNull();
+    if (theme === "dark") await expect(barProgress.locator("span")).toHaveCSS("animation-name","none");
+    await expect(barProgress).toHaveAttribute("aria-valuenow","50");
+    await expect(panel.getByText("50%", {exact:true})).toBeVisible();
     await expect(panel.getByRole("alert")).toContainText("Synthetic network interruption");
     await panel.getByRole("button",{name:"Retry"}).click();
     await expect(panel.getByRole("status")).toContainText("Verifying");
+    await expect(barProgress).toHaveCount(0);
     await expect(panel.getByRole("status")).toContainText("Ready to install");
     await panel.getByRole("button",{name:"Install",exact:true}).click();
     await expect(panel.getByRole("status")).toContainText("Ready to install");

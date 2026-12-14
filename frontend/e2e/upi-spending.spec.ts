@@ -56,3 +56,35 @@ test("UPI spending keeps month and currency in sync and filters matching expense
   await expect(list.getByText("Old USD expense",{exact:true})).toBeVisible();
   await expect(list.getByRole("listitem")).toHaveCount(1);
 });
+
+test("Spending Mix uses the DayLoop category sheet on mobile and resets the chart", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addInitScript(() => localStorage.setItem("dayloop:local-access", "true"));
+  await page.route("**/api/v1/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/profile")) return route.fulfill({ json: { item: { username: "reviewer", display_name: "Reviewer", age: 30, role: "working", tour_completed: true } } });
+    if (path.endsWith("/finance/summary")) return route.fulfill({ json: { income: 0, expenses: 75, net: -75,
+      spending_by_category: [{ label: "Travel", value: 50 }, { label: "Food", value: 25 }] } });
+    return route.fulfill({ json: { items: [] } });
+  });
+  await page.goto("/finance");
+  const spending = page.getByRole("region", { name: "Spending" });
+  const trigger = spending.getByRole("button", { name: "Category: All categories" });
+  await trigger.click();
+  const sheet = page.getByRole("dialog", { name: "Choose spending category" });
+  await expect(sheet.getByRole("button", { name: "All categories" })).toBeFocused();
+  expect(await sheet.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await sheet.getByRole("button", { name: /Travel/ }).click();
+  const selected = spending.getByRole("button", { name: "Category: Travel" });
+  await expect(selected).toBeFocused();
+  await expect(spending.getByText("₹50", { exact: true }).first()).toBeVisible();
+  await selected.click();
+  await expect(sheet.getByRole("button", { name: /Travel/ })).toHaveAttribute("aria-pressed", "true");
+  await sheet.getByRole("button", { name: "All categories" }).click();
+  await expect(trigger).toBeVisible();
+  await expect(spending.getByText("₹75", { exact: true }).first()).toBeVisible();
+});

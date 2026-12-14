@@ -1,10 +1,21 @@
 {
-  "version": "1.2.13",
-  "build": 29,
+  "version": "1.2.14",
+  "build": 30,
   "releases": [
     {
-      "version": "1.2.13",
+      "version": "1.2.14",
       "status": "In development",
+      "changes": [
+        "Finance: Spending Mix uses a DayLoop-styled category sheet.",
+        "Habits: Solid progress colours and a labelled heatmap distinguish missed and skipped check-ins.",
+        "Admin: Start with users, open a member workspace, and switch to a separate analytics tab.",
+        "Media: Choose a local folder and save or restore original media backups without cloud upload. Existing Google Drive originals are untouched.",
+        "Updates: The download, verification and install states use the DayLoop theme and accessible progress."
+      ]
+    },
+    {
+      "version": "1.2.13",
+      "status": "Released",
       "changes": [
         "Tasks: Open by default, with Project and Filters controls and themed status pickers. Completed tasks keep a high-visibility animated priority rail when motion is enabled.",
         "Finance: Edit complete transactions from the receipt. Page through the ledger and UPI entries without changing full-period totals. Manage UPI in Settings.",
@@ -212,5 +223,5 @@
       ]
     }
   ],
-  "androidVersionCode": 46
+  "androidVersionCode": 47
 }

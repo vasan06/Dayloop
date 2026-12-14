@@ -30,9 +30,14 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
     return route.fulfill({json:{items:[],tasks:[],events:[],upcoming:[],native_habits:[]}});
   });
   await page.goto("/admin");
+  await expect(page.getByRole("heading",{name:"Users",exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Open workspace for Member One"})).toBeVisible();
+  expect(calls).toEqual(["/access","/users?limit=50&page=1&search="]);
+  await expect(page.getByRole("button",{name:"Delete account"})).toHaveCount(0);
+  await page.getByRole("button",{name:"Overview",exact:true}).click();
   await expect(page.getByText("Activity by module")).toBeVisible();
   await expect(page.getByText(/Auto-refreshes every 25 seconds/)).toBeVisible();
-  expect(calls).toEqual(["/access","/overview?days=14"]);
+  expect(calls).toEqual(["/access","/users?limit=50&page=1&search=","/overview?days=14"]);
   await page.getByRole("button",{name:"30d"}).click();
   await expect.poll(()=>calls.filter(path=>path==="/overview?days=30").length).toBe(1);
   await page.clock.fastForward(26000);
@@ -43,7 +48,7 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   await page.clock.fastForward(26000);
   expect(calls.filter(path=>path==="/overview?days=30")).toHaveLength(2);
   await page.getByRole("button",{name:"Users",exact:true}).click();
-  await page.getByRole("button",{name:"Workspace records"}).click();
+  await page.getByRole("button",{name:"Open workspace for Member One"}).click();
   await expect(page.getByRole("heading",{name:"Member One"})).toBeVisible();
   await page.getByRole("button",{name:"Archive",exact:true}).click();
   await expect(page.getByRole("button",{name:"Archive record"})).toBeDisabled();
@@ -55,5 +60,7 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   await page.getByLabel("Audit reason").selectOption("member_request");
   await page.getByRole("button",{name:"Restore record"}).click();
   await expect(page.getByText("Record restored.",{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"Back to members"}).click();
+  await expect(page.getByRole("button",{name:"Open workspace for Member One"})).toBeFocused();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

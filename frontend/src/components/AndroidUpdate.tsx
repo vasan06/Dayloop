@@ -99,7 +99,7 @@ export default function AndroidUpdate({children}: {children: ReactNode}) {
     running.current=true;setBusy(true);setError("");
     try {
       const params={sha256:release.sha256,versionCode:release.version_code};
-      if(!ready){setPhase("Downloading");setProgress(0);await updater.downloadAndVerify({...params,url:release.apk_url});setReady(true);setPhase("Ready to install");return;}
+      if(!ready){setPhase("Downloading");setProgress(null);await updater.downloadAndVerify({...params,url:release.apk_url});setReady(true);setPhase("Ready to install");return;}
       if(!(await updater.canInstall()).allowed){
         setError("Allow DayLoop to install updates in Android settings, then return and tap Install.");
         await updater.openInstallSettings();return;

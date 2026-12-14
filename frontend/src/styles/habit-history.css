@@ -10,3 +10,35 @@
 .habit-record .habit-entry-comment p{padding:8px 9px;border-radius:8px;background:var(--bg);margin:8px 0 4px}
 .habit-record .habit-entry-comment button{min-height:38px}
 .habit-record .habit-entry-comment textarea{min-height:80px}
+
+.habit-feed .habit-card {
+  --habit-rail: #6198f7;
+}
+.habit-feed .habit-status-rail {
+  position: absolute;
+  inset-block: 12px;
+  inset-inline-start: 3px;
+  width: 4px;
+  border-radius: 3px;
+  background: var(--habit-rail);
+  pointer-events: none;
+}
+.habit-feed .habit-card[data-habit-status="completed"] { --habit-rail: #29c484; }
+.habit-feed .habit-card[data-habit-status="skipped"] { --habit-rail: #e8a82f; }
+.habit-feed .habit-card:is([data-habit-status="missed"], [data-habit-status="failed"]) { --habit-rail: #ef626d; }
+
+.habit-history-panel [data-heat-state="done"] { --habit-cell: #29c484; --habit-symbol: "✓"; }
+.habit-history-panel [data-heat-state="missed"] { --habit-cell: #ef626d; --habit-symbol: "×"; }
+.habit-history-panel [data-heat-state="skipped"] { --habit-cell: #e8a82f; --habit-symbol: "–"; }
+.habit-history-panel [data-heat-state="progress"] { --habit-cell: #6198f7; --habit-symbol: "•"; }
+.habit-history-panel [data-heat-state] {
+  display: grid;
+  place-items: center;
+  font: 700 13px/1 system-ui;
+  color: #10131a;
+  background: var(--habit-cell, var(--line)) !important;
+}
+.habit-history-panel [data-heat-state]::after { content: var(--habit-symbol, ""); }
+.habit-heat-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; list-style: none; padding: 0; margin: 10px 0 0; font-size: 11px; }
+.habit-heat-legend li { display: inline-flex; gap: 4px; align-items: center; }
+.habit-heat-legend i { width: 14px; height: 14px; border-radius: 3px; }
