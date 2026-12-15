@@ -66,3 +66,49 @@
 .media-folders>.btn {justify-self:start}
 .media-folders button,.media-move summary {overflow-wrap:anywhere;white-space:normal;min-height:44px;max-width:100%}
 .media-move summary {cursor:pointer;padding:.55rem 0}
+
+/* Local media occupies its own file-browser surface, not a stack of cards. */
+.ov:has(>.media-modal) { padding:0; align-items:stretch; }
+.ov>.modal.media-modal { width:min(980px,100%); max-width:100%; max-height:100dvh; height:100dvh; margin:0 auto; border-radius:0; padding:0 clamp(12px,3vw,28px) max(16px,env(safe-area-inset-bottom)); overflow:auto; scrollbar-gutter:stable; }
+.ov>.modal.media-maximized { width:min(1320px,100%); }
+.media-modal > .row:first-child { position:sticky; top:0; z-index:2; background:var(--card); padding: max(12px,env(safe-area-inset-top)) 0 10px; border-bottom:1px solid var(--line); }
+.media-device-label { margin:.65rem 0; }
+.media-toolbar { justify-content:flex-start; }
+.media-toolbar .media-actions { flex:1 1 auto; }
+.media-toolbar .media-layout-toggle { min-width:44px; padding-inline:10px; }
+.media-folder-path { display:flex; align-items:center; flex-wrap:wrap; gap:2px 5px; }
+.media-folder-path button { border-color:transparent; background:none; padding-inline:8px; }
+.media-folder-path button[aria-current] { border-color:var(--line); color:var(--acc); }
+.media-crumb-divider { color:var(--mute); margin-inline-end:.25rem; }
+.media-gallery.media-gallery-list { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
+.media-gallery-list li { display:flex; align-items:center; gap:4px; border:0; border-bottom:1px solid var(--line); border-radius:0; overflow:visible; }
+.media-gallery-list .media-tile { flex:1; min-width:0; display:grid; grid-template-columns:42px minmax(0,1fr); align-items:center; gap:8px; padding:7px 0; min-height:56px; }
+.media-gallery-list .media-tile>span:last-child { padding:0; }
+.media-gallery-list .media-tile-thumb { aspect-ratio:1; border-radius:8px; color:var(--acc); }
+.media-gallery li>.media-more { flex:none; padding:0; width:44px; height:44px; margin:0; justify-content:center; }
+.media-gallery-grid li>.media-more { margin:0 .4rem .35rem; }
+.media-file-actions h3 { overflow-wrap:anywhere; margin:1rem 0 .65rem; }
+.media-file-command-list { display:grid; grid-template-columns:minmax(0,1fr); gap:.45rem; max-width:30rem; }
+.media-file-command-list>.btn { justify-content:flex-start; min-height:44px; }
+.media-viewer .btn { justify-self:start; }
+.media-type-filters .btn { min-height:44px; }
+.media-export-formats { display:grid; gap:5px; margin:.7rem 0; border:0; padding:0; min-width:0; }
+.media-export-formats legend { font-weight:650; margin-bottom:5px; }
+.media-export-formats label { display:flex; align-items:center; gap:9px; border:1px solid var(--line); border-radius:9px; padding:6px 9px; min-height:44px; }
+.media-export-formats label:has(:checked) { border-color:var(--acc); background:var(--acc-soft); }
+.media-export-formats label :is(strong,small) { display:block; }
+.media-export-formats label small { color:var(--mute); }
+
+.media-modal .media-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;margin:12px 0 9px}
+.media-modal .media-location{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:650;color:var(--mute)}
+.media-location>span{display:inline-block;background:#43816b;border-radius:50%;width:7px;height:7px;margin-right:4px}
+.media-modal .media-toolbar .btn{gap:4px;padding-inline:8px}
+.media-setup{padding:9px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.media-modal .media-filters{margin:12px 0 8px;gap:8px}
+.media-modal .media-type-filters{flex-wrap:nowrap;overflow:auto;scrollbar-width:none;padding-block:2px}
+.media-type-filters .btn{flex:none;padding-inline:10px}
+.media-modal .media-folder-heading{display:flex;align-items:start;justify-content:space-between;gap:5px}
+.media-folder-heading>button{flex:none;font-size:12px;min-height:44px}
+.media-folder-heading .media-folder-path{flex:1;min-width:0}
+.media-modal .media-gallery-list{margin-top:8px}
+.media-modal .media-gallery-list li{background:var(--card)}

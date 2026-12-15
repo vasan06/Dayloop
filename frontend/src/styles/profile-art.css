@@ -1,0 +1,28 @@
+.identity-avatar.identity-art{overflow:hidden;border-radius:13px;isolation:isolate;background:var(--card)}
+.identity-art img,.profile-art-preview img{width:100%;height:100%;display:block;object-fit:cover}
+.mobile-profile-trigger .identity-art{border-radius:11px}
+.profile-art-entry{margin:0 0 16px}
+.profile-art-entry p{margin:6px 0 0}
+.modal.profile-art-dialog{width:min(490px,100%)}
+.profile-art-preview{display:flex;align-items:center;gap:12px;min-width:0;margin:16px 0 12px;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+.profile-art-preview img{width:70px;height:70px;border-radius:16px;flex:none}
+.profile-art-preview small{display:block;margin-top:3px;color:var(--mute)}
+.profile-art-uploads{display:flex;flex-wrap:wrap;gap:8px}.profile-art-dialog .btn{min-height:44px}
+.profile-art-dialog h3{margin:17px 0 10px;font-size:15px}
+.profile-art-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.profile-art-options button{padding:0;overflow:hidden;border:1px solid var(--line);border-radius:13px;text-align:left;color:var(--ink);background:var(--card)}
+.profile-art-options button[aria-pressed=true]{outline:2px solid var(--acc);outline-offset:1px;background:var(--acc-soft)}
+.profile-art-options img{display:block;width:100%;height:clamp(60px,18vw,92px);object-fit:cover}
+.profile-art-options span{display:block;padding:7px 9px;font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.profile-art-save{width:100%}
+.identity-avatar.identity-art[data-shape=circle],.profile-art-sample[data-shape=circle]{border-radius:50%}
+.identity-avatar.identity-art[data-shape=soft],.profile-art-sample[data-shape=soft]{border-radius:22%}
+.profile-art-preview .profile-art-sample{width:70px;height:70px;flex:none;overflow:hidden}
+.profile-art-preview .profile-art-sample img{width:100%;height:100%;border-radius:0}
+.profile-art-sample[data-tone=warm] img,.identity-art[data-tone=warm] img{filter:sepia(.28) saturate(1.12)}
+.profile-art-sample[data-tone=cool] img,.identity-art[data-tone=cool] img{filter:hue-rotate(22deg) saturate(.86)}
+.profile-art-pills{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 9px}
+.profile-art-pills strong{font-size:12px;margin-inline-end:4px}
+.profile-art-pills button{min-height:44px;border-radius:99px;padding:0 9px;color:var(--ink);background:var(--card);border:1px solid var(--line);font:inherit;font-size:12px;font-weight:650}
+.profile-art-pills button[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);color:var(--ink)}
+.profile-art-controls{margin-bottom:12px}

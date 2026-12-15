@@ -1,10 +1,20 @@
 {
-  "version": "1.2.15",
-  "build": 31,
+  "version": "1.3.0",
+  "build": 32,
   "releases": [
     {
-      "version": "1.2.15",
+      "version": "1.3.0",
       "status": "In development",
+      "changes": [
+        "Media Library: A full-height local file manager with folders, search, list and grid layouts, file details, previews, and attachment controls.",
+        "Local originals: Import files without a fixed 25 MiB limit. Rename, move, duplicate, replace or delete managed files. Apps and devices decide which originals can be viewed or opened.",
+        "Manual exports: Choose a restore-ready ZIP with folders and attachment links, an originals-only ZIP, or a CSV index. Older DayLoop backup files are still readable.",
+        "Profile: Use a device-local photo or choose original illustrated artwork. Your name remains visible beside it."
+      ]
+    },
+    {
+      "version": "1.2.15",
+      "status": "Released",
       "changes": [
         "Finance: Compact Spending Mix view buttons and a title-side category filter for All and UPI spending.",
         "Habits: Blue completed dates, striped skips, solid red misses and an outline for today. The Habit heatmap has no legend.",
@@ -235,5 +245,5 @@
       ]
     }
   ],
-  "androidVersionCode": 49
+  "androidVersionCode": 50
 }

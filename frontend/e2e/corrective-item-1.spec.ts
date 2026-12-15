@@ -34,6 +34,7 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
       localStorage.setItem("dayloop:local-access", "true");
       localStorage.setItem("dl-theme", theme);
       let attempts = 0;
+      const advance = () => new Promise<void>(resolve => window.addEventListener("dayloop:test-transfer-step",()=>resolve(),{once:true}));
       const callbacks = new Map<string, (payload: unknown) => void>();
       const methods = (names: string[]) => names.map(name => ({name, rtype: name === "addListener" ? "callback" : "promise"}));
       Object.assign(window, {
@@ -53,13 +54,15 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
             if(name === "LocalNotifications" && method === "checkPermissions") return {display:"denied"};
             if(name === "LocalNotifications" && method === "getPending") return {notifications:[]};
             if(name === "DayLoopUpdater" && method === "downloadAndVerify") {
-              callbacks.get("DayLoopUpdater:progress")?.({received:10,total:0});
-              await new Promise(resolve => setTimeout(resolve, 700));
-              callbacks.get("DayLoopUpdater:progress")?.({received:7*1024**2,total:14*1024**2});
-              await new Promise(resolve => setTimeout(resolve, 1200));
-              if(++attempts === 1) throw new Error("Synthetic network interruption");
+              if(++attempts === 1){
+                callbacks.get("DayLoopUpdater:progress")?.({received:10,total:0});
+                await advance();
+                callbacks.get("DayLoopUpdater:progress")?.({received:7*1024**2,total:14*1024**2});
+                await advance();
+                throw new Error("Synthetic network interruption");
+              }
               callbacks.get("DayLoopUpdater:progress")?.({phase:"verifying",received:100,total:100});
-              await new Promise(resolve => setTimeout(resolve, 700));
+              await advance();
             }
             if(name === "DayLoopUpdater" && method === "canInstall") return {allowed:true};
             return {};
@@ -114,6 +117,7 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
     await expect(barProgress).toHaveAttribute("data-state","indeterminate");
     expect(await barProgress.getAttribute("aria-valuenow")).toBeNull();
     if (theme === "dark") await expect(barProgress.locator("span")).toHaveCSS("animation-name","none");
+    await page.evaluate(() => window.dispatchEvent(new Event("dayloop:test-transfer-step")));
     await expect(barProgress).toHaveAttribute("aria-valuenow","50");
     const percentLabel = panel.getByText("50%", {exact:true});
     await expect(percentLabel).toBeVisible();
@@ -130,11 +134,13 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
       await panel.screenshot({path:process.env.DAYLOOP_UPDATER_PREVIEW,animations:"disabled"});
     }
 
+    await page.evaluate(() => window.dispatchEvent(new Event("dayloop:test-transfer-step")));
     await expect(panel.getByRole("alert")).toContainText("Synthetic network interruption");
     await panel.getByRole("button",{name:"Retry"}).click();
     await expect(panel.getByRole("status")).toContainText("Verifying");
     await expect(barProgress).toHaveCount(0);
     await expect(panel.getByRole("list",{name:"Update stages"}).locator("[aria-current=step]")).toHaveText("Verify");
+    await page.evaluate(() => window.dispatchEvent(new Event("dayloop:test-transfer-step")));
     await expect(panel.getByRole("status")).toContainText("Ready to install");
     await panel.getByRole("button",{name:"Install",exact:true}).click();
     await expect(panel.getByRole("status")).toContainText("Ready to install");

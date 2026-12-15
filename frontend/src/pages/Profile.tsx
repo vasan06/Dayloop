@@ -1,4 +1,4 @@
-import IdentityAvatar from "../components/IdentityAvatar";
+import IdentityAvatar, {AvatarEditor} from "../components/IdentityAvatar";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useLocation } from "react-router-dom";
 import { useContext, useEffect, useState } from "react";
@@ -51,6 +51,7 @@ export default function Profile() {
         <Card className="s7">
           <CardHead title="Personal information" />
           <div className="profile-summary"><IdentityAvatar className="profile-summary-avatar"/><span><b>{f.display_name||f.username||"DayLoop user"}</b><small>{profile.data?.email}</small></span></div>
+          <AvatarEditor/>
           <form onSubmit={(e) => { e.preventDefault(); save.mutate({ ...f, age: Number(f.age) },{onSuccess:()=>setDraft(null)}); }}>
             <div className="field"><label htmlFor="profile-name">Display name</label><input id="profile-name" required maxLength={80} value={f.display_name} onChange={e=>setF({...f,display_name:e.target.value})}/></div>
             <div className="field"><label htmlFor="profile-username">Username</label><input id="profile-username" required minLength={3} maxLength={24} pattern="[A-Za-z0-9_]{3,24}" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase() })} /></div>
