@@ -40,7 +40,7 @@ export default function FinanceSpending({ month, monthLabel, currency }: {
         data-filtered={!!selection} onClick={() => setChooseCategory(true)}>
         <ListFilter size={17} aria-hidden="true" /><span>{selection?.label ?? "Category"}</span>
       </button>} />
-    <div className="tabs finance-spending-controls" role="group" aria-label="Spending view">
+    <div className="finance-spending-controls" role="group" aria-label="Spending view">
       <button type="button" className={view === "all" ? "on" : ""} aria-pressed={view === "all"} onClick={() => setView("all")}>All spending</button>
       <button type="button" className={view === "upi" ? "on" : ""} aria-pressed={view === "upi"} onClick={() => setView("upi")}>UPI spending</button>
     </div>
@@ -100,7 +100,7 @@ function UpiSpending({ month, currency, categoryFilter, groupBy, setGroupBy }: {
     <div className="finance-upi-total"><strong>{moneyMinor(total, currency)}</strong><span>UPI expenses · {currency}</span></div>
     {transactions.data?.isPartial && <p className="mute sm">Some transactions are unavailable. This total may be incomplete.</p>}
     {entries.length === 0 ? <Empty title="No UPI expenses" hint={categoryFilter ? "Choose another category or clear the filter." : "UPI expenses in this month and currency appear here."} /> : <>
-      <div className="tabs finance-spending-controls" role="group" aria-label="Group UPI spending by">
+      <div className="finance-spending-controls" role="group" aria-label="Group UPI spending by">
         <button type="button" className={groupBy === "account" ? "on" : ""} aria-pressed={groupBy === "account"} onClick={() => { setGroupBy("account"); setSelected(null); }}>By account</button>
         <button type="button" className={groupBy === "category" ? "on" : ""} aria-pressed={groupBy === "category"} onClick={() => { setGroupBy("category"); setSelected(null); }}>By category</button>
       </div>

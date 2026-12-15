@@ -82,6 +82,13 @@ test("Spending Mix uses the DayLoop category sheet on mobile and resets the char
   const trigger = spending.getByRole("button", { name: "Category: All categories" });
   for (const width of [320, 412]) {
     await page.setViewportSize({width, height: 700});
+    const controls = spending.getByRole("group", {name: "Spending view"});
+    const dimensions = await controls.evaluate(el => ({
+      width: el.clientWidth, available: el.parentElement!.clientWidth,
+      heights: Array.from(el.querySelectorAll("button"), button => button.offsetHeight),
+    }));
+    expect(dimensions.width).toBeLessThan(dimensions.available - 36);
+    expect(dimensions.heights.every(height => height >= 44)).toBe(true);
     const heading = spending.getByRole("heading", {name: "Spending mix"});
     await expect(trigger).toBeVisible();
     const buttonBox = (await trigger.boundingBox())!;
