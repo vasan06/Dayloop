@@ -27,18 +27,12 @@
 .habit-feed .habit-card[data-habit-status="skipped"] { --habit-rail: #e8a82f; }
 .habit-feed .habit-card:is([data-habit-status="missed"], [data-habit-status="failed"]) { --habit-rail: #ef626d; }
 
-.habit-history-panel [data-heat-state="done"] { --habit-cell: #29c484; --habit-symbol: "✓"; }
-.habit-history-panel [data-heat-state="missed"] { --habit-cell: #ef626d; --habit-symbol: "×"; }
-.habit-history-panel [data-heat-state="skipped"] { --habit-cell: #e8a82f; --habit-symbol: "–"; }
-.habit-history-panel [data-heat-state="progress"] { --habit-cell: #6198f7; --habit-symbol: "•"; }
-.habit-history-panel [data-heat-state] {
-  display: grid;
-  place-items: center;
-  font: 700 13px/1 system-ui;
-  color: #10131a;
-  background: var(--habit-cell, var(--line)) !important;
+.habit-history-panel [data-heat-state="missed"] {
+  background: #ef626d;
 }
-.habit-history-panel [data-heat-state]::after { content: var(--habit-symbol, ""); }
-.habit-heat-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; list-style: none; padding: 0; margin: 10px 0 0; font-size: 11px; }
-.habit-heat-legend li { display: inline-flex; gap: 4px; align-items: center; }
-.habit-heat-legend i { width: 14px; height: 14px; border-radius: 3px; }
+.habit-history-panel [data-heat-state="skipped"] {
+  background: repeating-linear-gradient(135deg, var(--track) 0 3px, color-mix(in srgb, var(--ink) 22%, var(--track)) 3px 5px);
+}
+.habit-history-panel .heat-cell[aria-current="date"] > i {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}

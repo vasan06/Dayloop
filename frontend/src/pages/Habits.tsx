@@ -35,13 +35,9 @@ function HabitHistory({ habit, today, entriesOnly = false }: { habit: Habit; tod
   const rows = (entries.data ?? []).filter(entry => entry.entry_date.slice(0, 7) === month.key).sort((a,b) => b.entry_date.localeCompare(a.entry_date));
   return <>
     <MonthNavigation month={month} context="habit" />
-    {!entriesOnly && <>
-      <Heatmap name={habit.name} cells={states.map(() => 0)} cellStates={states} startWeekday={month.start.getDay()}
-        tips={days.map((day, index) => `${day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}\n${habitDayLabels[states[index]]}`)} />
-      <ul className="habit-heat-legend" aria-label="Heatmap legend">
-        {(["done", "missed", "skipped", "progress"] as const).map(state => <li key={state}><i data-heat-state={state} aria-hidden="true" />{habitDayLabels[state]}</li>)}
-      </ul>
-    </>}
+    {!entriesOnly && <Heatmap name={habit.name} cells={states.map(state => state === "done" ? 4 : 0)}
+      cellStates={states} currentIndex={days.findIndex(day => isoDate(day) === today)} startWeekday={month.start.getDay()}
+      tips={days.map((day, index) => `${day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}\n${habitDayLabels[states[index]]}`)} />}
     {entriesOnly && !rows.length && <Empty title="No recorded entries this month" hint="Use the month controls to check earlier dates." />}
     {entriesOnly && rows.map(entry => {
       const date = entry.entry_date.slice(0, 10);
