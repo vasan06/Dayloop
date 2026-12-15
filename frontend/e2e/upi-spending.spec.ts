@@ -9,7 +9,7 @@ test("UPI spending keeps month and currency in sync and filters matching expense
     if (path.endsWith("/profile")) return route.fulfill({json:{item:{username:"reviewer",display_name:"Reviewer",age:30,role:"working",tour_completed:true}}});
     if (path.endsWith("/streaks/overview")) return route.fulfill({json:{combined:{current:0},habits:[],events:[]}});
     if (path.endsWith("/notifications/center")) return route.fulfill({json:{items:[],tasks:[],events:[],upcoming:[],native_habits:[]}});
-    if (path.endsWith("/summary")) return route.fulfill({json:{month:"2026-12",currency:"INR",income:0,expenses:0,net:0,spending_by_category:[]}});
+    if (path.endsWith("/summary")) return route.fulfill({json:{month:"2026-12",currency:"INR",income:0,expenses:2,net:-2,spending_by_category:[{label:"Coffee",value:0.91},{label:"Grocery",value:1.09}]}});
     return route.fulfill({json:{items:[]}});
   });
   const row = (id:string, extra: Record<string,unknown>={}) => ({
@@ -44,6 +44,16 @@ test("UPI spending keeps month and currency in sync and filters matching expense
   await expect(list.getByText("Coffee A",{exact:true})).toBeVisible();
   await spending.getByRole("button",{name:"Show all",exact:true}).click();
   await spending.getByRole("button",{name:"By category",exact:true}).click();
+  await spending.getByRole("button",{name:"Category: All categories"}).click();
+  const categoryPicker = page.getByRole("dialog",{name:"Choose spending category"});
+  await categoryPicker.getByRole("button",{name:"Grocery",exact:true}).click();
+  await expect(spending.getByRole("button",{name:"By category",exact:true})).toHaveAttribute("aria-pressed","true");
+  await expect(spending.locator(".finance-upi-total strong")).toHaveText("₹1.09");
+  await expect(spending.getByRole("list",{name:"UPI spending by category"}).getByRole("listitem")).toHaveCount(1);
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await spending.getByRole("button",{name:"Category: Grocery"}).click();
+  await categoryPicker.getByRole("button",{name:"All categories",exact:true}).click();
+  await expect(list.getByRole("listitem")).toHaveCount(3);
   await spending.getByRole("button",{name:/Grocery.*₹1\.09/}).click();
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list.getByText("Groceries",{exact:true})).toBeVisible();
@@ -70,6 +80,24 @@ test("Spending Mix uses the DayLoop category sheet on mobile and resets the char
   await page.goto("/finance");
   const spending = page.getByRole("region", { name: "Spending" });
   const trigger = spending.getByRole("button", { name: "Category: All categories" });
+  for (const width of [320, 412]) {
+    await page.setViewportSize({width, height: 700});
+    const controls = spending.getByRole("group", {name: "Spending view"});
+    const dimensions = await controls.evaluate(el => ({
+      width: el.clientWidth, available: el.parentElement!.clientWidth,
+      heights: Array.from(el.querySelectorAll("button"), button => button.offsetHeight),
+    }));
+    expect(dimensions.width).toBeLessThan(dimensions.available - 36);
+    expect(dimensions.heights.every(height => height >= 44)).toBe(true);
+    const heading = spending.getByRole("heading", {name: "Spending mix"});
+    await expect(trigger).toBeVisible();
+    const buttonBox = (await trigger.boundingBox())!;
+    const headingBox = (await heading.boundingBox())!;
+    expect(await trigger.evaluate(button => (button as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44);
+    expect(buttonBox.x).toBeGreaterThanOrEqual(headingBox.x + headingBox.width);
+    expect(buttonBox.y).toBeLessThan(headingBox.y + headingBox.height);
+  }
+  await page.setViewportSize({width: 320, height: 700});
   await trigger.click();
   const sheet = page.getByRole("dialog", { name: "Choose spending category" });
   await expect(sheet.getByRole("button", { name: "All categories" })).toBeFocused();

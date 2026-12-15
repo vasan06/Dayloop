@@ -29,7 +29,8 @@ export function eligibleRelease(row:Release, current:number, origin:string): boo
   } catch {return false;}
 }
 
-type UpdateState = { release: Release | null; currentVersion: string; mandatory: boolean; busy: boolean; progress: number | null; error: string; ready: boolean; phase: string; open: boolean; setOpen: (open: boolean) => void; update: () => Promise<void> };
+export type DownloadBytes = { received: number; total: number | null };
+type UpdateState = { release: Release | null; currentVersion: string; mandatory: boolean; busy: boolean; progress: number | null; bytes: DownloadBytes | null; error: string; ready: boolean; phase: string; open: boolean; setOpen: (open: boolean) => void; update: () => Promise<void> };
 const UpdateContext = createContext<UpdateState | null>(null);
 export const useAndroidUpdate = () => useContext(UpdateContext);
 export default function AndroidUpdate({children}: {children: ReactNode}) {
@@ -37,6 +38,7 @@ export default function AndroidUpdate({children}: {children: ReactNode}) {
   const [currentCode,setCurrentCode]=useState(0);
   const [open,setOpen]=useState(false),[phase,setPhase]=useState("");
   const [busy,setBusy]=useState(false),[progress,setProgress]=useState<number|null>(null),[error,setError]=useState("");
+  const [bytes,setBytes]=useState<DownloadBytes|null>(null);
   const [ready,setReady]=useState(false);
   const lastRelease=useRef(0),checking=useRef(false),running=useRef(false),lastCheck=useRef(0);
   useEffect(()=>{
@@ -91,7 +93,7 @@ export default function AndroidUpdate({children}: {children: ReactNode}) {
     void LocalNotifications.addListener("localNotificationActionPerformed",({notification})=>{if(notification.extra?.appUpdate)manual();}).then(h=>alive?notice=h:void h.remove()).catch(()=>{});
     void check();
     void App.addListener("resume",()=>{void check(true);}).then(h=>alive?resume=h:void h.remove()).catch(()=>{});
-    void updater.addListener("progress",p=>{if(alive&&running.current){if(p.phase==="verifying")setPhase("Verifying");else setProgress(p.total>0?Math.min(100,Math.round(p.received/p.total*100)):null);}}).then(h=>alive?listener=h:void h.remove()).catch(()=>{});
+    void updater.addListener("progress",p=>{if(alive&&running.current){if(p.phase==="verifying")setPhase("Verifying");else if (Number.isFinite(p.received) && p.received >= 0) { const total = Number.isFinite(p.total) && p.total > 0 ? p.total : null; setBytes({received:p.received,total}); setProgress(total === null ? null : Math.min(100,Math.floor(p.received/total*100))); }}}).then(h=>alive?listener=h:void h.remove()).catch(()=>{});
     return()=>{alive=false;window.clearInterval(timer);window.removeEventListener("online",reconnect);window.removeEventListener("dayloop:check-update",manual);void notice?.remove();void resume?.remove();void listener?.remove();};
   },[]);
   async function update(){
@@ -99,7 +101,7 @@ export default function AndroidUpdate({children}: {children: ReactNode}) {
     running.current=true;setBusy(true);setError("");
     try {
       const params={sha256:release.sha256,versionCode:release.version_code};
-      if(!ready){setPhase("Downloading");setProgress(null);await updater.downloadAndVerify({...params,url:release.apk_url});setReady(true);setPhase("Ready to install");return;}
+      if(!ready){setPhase("Downloading");setProgress(null);setBytes(null);await updater.downloadAndVerify({...params,url:release.apk_url});setReady(true);setPhase("Ready to install");return;}
       if(!(await updater.canInstall()).allowed){
         setError("Allow DayLoop to install updates in Android settings, then return and tap Install.");
         await updater.openInstallSettings();return;
@@ -109,11 +111,11 @@ export default function AndroidUpdate({children}: {children: ReactNode}) {
     finally{running.current=false;setBusy(false);}
   }
   const mandatory=Boolean(release&&(release.force_update||currentCode<release.min_supported_code));
-  return <UpdateContext.Provider value={{release,currentVersion,mandatory,busy,progress,error,ready,phase,open,setOpen,update}}>
+  return <UpdateContext.Provider value={{release,currentVersion,mandatory,busy,progress,bytes,error,ready,phase,open,setOpen,update}}>
     {children}
     {mandatory&&release&&<Modal title="DayLoop update required" onClose={()=>{}} className="release-dialog">
       <PendingUpdateNotes notes={release.notes} installed={currentVersion} next={release.version_name} required
-        phase={phase} progress={progress} error={error} busy={busy} ready={ready} onUpdate={() => void update()}/>
+        phase={phase} progress={progress} bytes={bytes} error={error} busy={busy} ready={ready} onUpdate={() => void update()}/>
     </Modal>}
   </UpdateContext.Provider>;
 }

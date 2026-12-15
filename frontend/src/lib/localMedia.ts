@@ -5,7 +5,7 @@ export const MAX_MEDIA = 25 * 1024 * 1024;
 export type Target = {kind:"note"|"task"; id:string};
 type Purpose = "media" | "backup";
 type Where = "directory" | "browser";
-export type MediaEntry = {id:string; name:string; mime:string; size:number; where:Where; targets:string[]; addedAt:number; blob?:Blob};
+export type MediaEntry = {id:string; name:string; mime:string; size:number; where:Where; targets:string[]; addedAt:number; blob?:Blob; folder?:string};
 type FileHandle = {getFile():Promise<File>; createWritable():Promise<{write(data:Blob):Promise<void>;close():Promise<void>;abort():Promise<void>}>};
 type Directory = {name:string; getFileHandle(name:string, options?:{create:boolean}):Promise<FileHandle>; removeEntry(name:string):Promise<void>; isSameEntry(other:Directory):Promise<boolean>; queryPermission(o:{mode:"readwrite"}):Promise<PermissionState>};
 type FSWindow = Window & { showDirectoryPicker?:(o:{mode:"readwrite";id:string})=>Promise<Directory> };
@@ -132,7 +132,7 @@ export async function readMedia(scope:string,entry:MediaEntry) {
   }
   return new Blob(parts,{type:entry.mime});
 }
-export type ImportItem={name:string;mime:string;targets:string[];blob:Blob};
+export type ImportItem={name:string;mime:string;targets:string[];blob:Blob;folder?:string};
 export async function importMedia(scope:string,items:ImportItem[]) {
   if(items.some(i=>i.blob.size<=0 || i.blob.size>MAX_MEDIA)) throw new Error("Select nonempty files up to 25 MiB each.");
   const where:Where=canPickFolder()?"directory":"browser";
@@ -140,7 +140,7 @@ export async function importMedia(scope:string,items:ImportItem[]) {
   const newEntries:MediaEntry[]=[];
   try {
     for(const i of items) {
-      const entry:MediaEntry={id:crypto.randomUUID(),name:i.name.slice(0,255),mime:i.mime||"application/octet-stream",size:i.blob.size,where,targets:[...new Set(i.targets)],addedAt:Date.now()};
+      const entry:MediaEntry={id:crypto.randomUUID(),name:i.name.slice(0,255),mime:i.mime||"application/octet-stream",size:i.blob.size,where,targets:[...new Set(i.targets)],addedAt:Date.now(),folder:i.folder};
       if(where==="directory") await writeFile(scope,"media",entry.id+".media",i.blob);
       else entry.blob=i.blob;
       newEntries.push(entry);
@@ -153,4 +153,30 @@ export async function importMedia(scope:string,items:ImportItem[]) {
 }
 export function linkMedia(scope:string,id:string,target:string,linked:boolean) {
   return updateCatalog(scope,entries=>entries.map(e=>e.id!==id?e:{...e,targets:linked?[...new Set([...e.targets,target])]:e.targets.filter(t=>t!==target)}));
+}
+
+export async function listMediaFolders(scope:string):Promise<string[]> {
+  return await get<string[]>(`media-categories:${scope}`) ?? [];
+}
+export async function createMediaFolder(scope:string,parent:string,raw:string) {
+  const name=raw.trim(), path=parent?parent+"/"+name:name;
+  if(!name||name.length>60||path.split("/").length>5||/[\\/\u0000-\u001f\u007f]/.test(name)||name==="."||name==="..") throw new Error("Use a folder name of 1–60 characters, up to five levels deep.");
+  const connection=await openDB();
+  return new Promise<string>((resolve,reject)=>{
+    const transaction=connection.transaction("vault","readwrite");
+    const store=transaction.objectStore("vault"), key=`media-categories:${scope}`, req=store.get(key);
+    req.onsuccess=()=>{
+      const paths:string[]=req.result??[];
+      if(paths.length>=500||(parent&&!paths.includes(parent))||paths.some(existing=>existing.toLowerCase()===path.toLowerCase())){
+        reject(new Error("That folder already exists, is unavailable, or the 500-folder limit was reached."));transaction.abort();return;
+      }
+      store.put([...paths,path],key);
+    };
+    transaction.oncomplete=()=>resolve(path);
+    transaction.onabort=()=>reject(transaction.error??new Error("Could not create the folder."));
+  });
+}
+export async function moveMediaToFolder(scope:string,id:string,folder:string) {
+  if(folder&&!(await listMediaFolders(scope)).includes(folder))throw new Error("Choose an existing media folder.");
+  return updateCatalog(scope,entries=>entries.map(entry=>entry.id===id?{...entry,folder}:entry));
 }

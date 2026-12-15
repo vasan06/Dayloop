@@ -1,5 +1,33 @@
-.finance-spending-card .finance-spending-controls { display: flex; flex-wrap: wrap; gap: 4px; margin-block: 0 14px; }
-.finance-spending-card .finance-spending-controls button { min-height: 44px; min-width: 0; }
+.finance-spending-card .finance-spending-controls {
+  display: flex;
+  flex-wrap: wrap;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  gap: 6px;
+  margin-block: 0 14px;
+}
+.finance-spending-card .finance-spending-controls button {
+  flex: 0 1 auto;
+  min-block-size: 44px;
+  min-inline-size: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: .82rem;
+  cursor: pointer;
+}
+.finance-spending-card .finance-spending-controls button[aria-pressed="true"] {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+  font-weight: 700;
+}
+.finance-spending-card .finance-spending-controls button:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
 .finance-upi { min-width: 0; overflow-wrap: anywhere; }
 .finance-upi-total { display: grid; gap: 3px; margin-bottom: 14px; }
 .finance-upi-total > strong { font-size: clamp(1.5rem, 4vw, 2.25rem); font-variant-numeric: tabular-nums; }
@@ -20,3 +48,16 @@
 .finance-upi-list-heading h3 { margin: 0; font-size: 1rem; }
 .finance-upi-list li { padding: 9px 0; border-top: 1px solid var(--line); }
 .finance-upi-list li small { display: block; margin-top: 3px; }
+
+.finance-spending-card .finance-category-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  max-inline-size: min(41vw, 9rem);
+  padding-inline: 9px;
+}
+.finance-category-button svg { flex: none; color: var(--acc); }
+.finance-category-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finance-category-button[data-filtered="true"] { border-color: var(--acc); background: var(--acc-soft); }

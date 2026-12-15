@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from uuid import UUID
+from typing import Literal
 from datetime import datetime, timezone
 import json
 import re
@@ -79,10 +80,14 @@ def users(
     page: int = Query(1, ge=1),
     limit: int = Query(50, ge=1, le=100),
     search: str = Query("", max_length=200),
+    status: Literal["all", "active", "disabled"] = "all",
 ) -> dict:
     term = "%" + search.strip() + "%"
     where = " WHERE (COALESCE(u.display_name,'') ILIKE %s OR COALESCE(u.username,'') ILIKE %s OR COALESCE(u.email,'') ILIKE %s)"
     params = (term, term, term)
+    if status != "all":
+        where += " AND u.admin_disabled=%s"
+        params += (status == "disabled",)
     total = fetch_one("SELECT COUNT(*) AS total FROM users u" + where, params)["total"]
     items = fetch_all(
         "SELECT u.id,u.display_name,u.username,u.email,u.role,u.age,u.timezone,"
@@ -212,37 +217,74 @@ def remove_user(
     return {"status":status}
 
 
-def list_admin_page(table: str, fields: str, page: int, limit: int) -> dict:
+def list_admin_page(table: str, fields: str, page: int, limit: int, where: str = "", params: tuple = ()) -> dict:
     # Table names and columns are defined by route, never by the request.
-    total = fetch_one(f"SELECT count(*) AS total FROM {table}")["total"]
+    total = fetch_one(f"SELECT count(*) AS total FROM {table}{where}", params)["total"]
     items = fetch_all(
-        f"SELECT {fields} FROM {table} ORDER BY created_at DESC,id DESC LIMIT %s OFFSET %s",
-        (limit, (page-1)*limit),
+        f"SELECT {fields} FROM {table}{where} ORDER BY created_at DESC,id DESC LIMIT %s OFFSET %s",
+        (*params, limit, (page-1)*limit),
     )
     return {"items": items, "total": total, "page": page, "limit": limit}
 
 
 @router.get("/feedback")
-def feedback(response: Response, page: int = Query(1, ge=1, le=10000), limit: int = Query(20, ge=1, le=50)) -> dict:
+def feedback(
+    response: Response,
+    page: int = Query(1, ge=1, le=10000),
+    limit: int = Query(20, ge=1, le=50),
+    days: int | None = None,
+    source: str = Query("", max_length=120),
+) -> dict:
     response.headers["Cache-Control"] = "no-store"
-    return list_admin_page("user_feedback", "id,message,page,created_at", page, limit)
+    clauses, params = [], []
+    if days is not None:
+        if days not in {7, 30, 90}:
+            raise HTTPException(422, "Choose a 7, 30 or 90 day period.")
+        clauses.append("created_at>=now()-(%s * interval '1 day')")
+        params.append(days)
+    if source.strip():
+        clauses.append("strpos(lower(page),lower(%s))>0")
+        params.append(source.strip())
+    return list_admin_page(
+        "user_feedback", "id,message,page,created_at", page, limit,
+        " WHERE "+" AND ".join(clauses) if clauses else "", tuple(params),
+    )
 
 
 @router.delete("/feedback/{feedback_id}", status_code=204)
-def delete_feedback(feedback_id: str):
-    fetch_one("DELETE FROM user_feedback WHERE id=%s RETURNING id", (feedback_id,))
-    fetch_one(
-        "INSERT INTO admin_audit_log(action,target_type,target_id) VALUES ('delete','feedback',%s) RETURNING id",
-        (feedback_id,),
-    )
+def delete_feedback(feedback_id: UUID, operator: dict = Depends(require_owner)):
+    with get_connection() as connection:
+        removed = connection.execute("DELETE FROM user_feedback WHERE id=%s RETURNING id", (feedback_id,)).fetchone()
+        if not removed:
+            raise HTTPException(404, "Feedback not found.")
+        connection.execute(
+            "INSERT INTO admin_audit_log(action,target_type,target_id,detail) "
+            "VALUES ('delete','feedback',%s,jsonb_build_object('actor_id',%s::text))",
+            (str(feedback_id), str(operator["id"])),
+        )
     return None
 
 
 @router.get("/audit")
-def audit(response: Response, page: int = Query(1, ge=1, le=10000), limit: int = Query(20, ge=1, le=50)) -> dict:
+def audit(
+    response: Response,
+    page: int = Query(1, ge=1, le=10000),
+    limit: int = Query(20, ge=1, le=50),
+    days: int | None = None,
+    action: Literal["all", "create", "update", "delete", "archive", "restore"] = "all",
+) -> dict:
     response.headers["Cache-Control"] = "no-store"
+    clauses, params = [], []
+    if days is not None:
+        if days not in {7, 30, 90}:
+            raise HTTPException(422, "Choose a 7, 30 or 90 day period.")
+        clauses.append("created_at>=now()-(%s * interval '1 day')")
+        params.append(days)
+    if action != "all":
+        clauses.append("action=%s")
+        params.append(action)
     return list_admin_page(
         "admin_audit_log",
         "id,action,target_type,created_at,detail->>'reason_code' AS reason_code",
-        page, limit,
+        page, limit, " WHERE "+" AND ".join(clauses) if clauses else "", tuple(params),
     )

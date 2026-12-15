@@ -6,16 +6,21 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   await page.addInitScript(()=>localStorage.setItem("dayloop:local-access","true"));
   const calls: string[]=[];
   let archived=false;
-  await page.route("**/api/v1/**",route=>{
+  let releaseRange!:()=>void;
+  const rangeGate = new Promise<void>(resolve=>{releaseRange=resolve});
+  let firstRange=true;
+  await page.route("**/api/v1/**",async route=>{
     const request=route.request(),url=new URL(request.url());
     const path=url.pathname.split("/admin")[1];
     if(path)calls.push(path+url.search);
     if(path==="/access")return route.fulfill({json:{allowed:true}});
+    if(path==="/overview"&&url.searchParams.get("days")==="30"&&firstRange){firstRange=false;await rangeGate;}
     if(path==="/overview")return route.fulfill({json:{counts:{users:2},user_creations:[],task_creations:[],activity:[],recent:[{entity:"tasks",count:4}]}});
     if(path==="/users")return route.fulfill({json:{items:[{
       id:"00000000-0000-0000-0000-000000000001",display_name:"Member One",email:"member@example.test",
       is_owner:false,created_at:"2026-12-01",
     }],total:1}});
+    if(path==="/audit")return route.fulfill({json:{items:[{id:"audit-1",action:"archive",target_type:"tasks",reason_code:"member_request",created_at:"2026-12-15T09:00:00Z"}],total:1}});
     if(path==="/feedback")return route.fulfill({json:{items:[],total:25}});
     if(path?.includes("/records/tasks")){
       if(request.method()==="POST"){
@@ -41,10 +46,20 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   await page.getByRole("button",{name:"30d"}).click();
   await expect.poll(()=>calls.filter(path=>path==="/overview?days=30").length).toBe(1);
   await page.clock.fastForward(26000);
+  expect(calls.filter(path=>path==="/overview?days=30")).toHaveLength(1);
+  releaseRange();
+  await expect(page.getByRole("button",{name:"Refresh",exact:true})).toBeEnabled();
+  await page.clock.fastForward(26000);
   await expect.poll(()=>calls.filter(path=>path==="/overview?days=30").length).toBe(2);
   await page.getByRole("button",{name:"Feedback",exact:true}).click();
   await page.getByRole("button",{name:"Next",exact:true}).click();
   await expect.poll(()=>calls.includes("/feedback?limit=20&page=2")).toBeTruthy();
+  await page.getByLabel("Period").selectOption("7");
+  await page.getByLabel("Feedback source").fill("/plans_100%");
+  await page.getByRole("button",{name:"Search feedback"}).click();
+  await expect.poll(()=>calls.includes("/feedback?limit=20&page=1&days=7&source=%2Fplans_100%25")).toBeTruthy();
+  await page.getByRole("button",{name:"Clear filters"}).click();
+  await expect(page.getByLabel("Feedback source")).toHaveValue("");
   await page.clock.fastForward(26000);
   expect(calls.filter(path=>path==="/overview?days=30")).toHaveLength(2);
   await page.getByRole("button",{name:"Users",exact:true}).click();
@@ -62,5 +77,12 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   await expect(page.getByText("Record restored.",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Back to members"}).click();
   await expect(page.getByRole("button",{name:"Open workspace for Member One"})).toBeFocused();
+  await page.getByLabel("Account status").selectOption("disabled");
+  await expect.poll(()=>calls.includes("/users?limit=50&page=1&search=&status=disabled")).toBeTruthy();
+  await page.getByRole("button",{name:"Audit",exact:true}).click();
+  await expect(page.getByText("member request",{exact:true})).toBeVisible();
+  await page.getByLabel("Period").selectOption("7");
+  await page.getByLabel("Action").selectOption("archive");
+  await expect.poll(()=>calls.includes("/audit?limit=20&page=1&days=7&action=archive")).toBeTruthy();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
