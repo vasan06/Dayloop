@@ -103,7 +103,6 @@
 .pending-update-stages li[data-stage=active]{color:var(--ink);border-color:var(--acc);font-weight:720}
 .pending-update-stages li[data-stage=done]{color:var(--ink);border-color:color-mix(in srgb,var(--acc) 64%,var(--line))}
 .pending-update-transfer-icon{box-shadow:inset 0 1px color-mix(in srgb,var(--acc) 48%,transparent),0 2px 5px color-mix(in srgb,var(--ink) 10%,transparent)}
-.pending-update-percent{padding:4px 7px;border-radius:7px;background:var(--card);border:1px solid var(--line)}
 .pending-update-meter{height:12px;box-shadow:inset 0 2px 3px color-mix(in srgb,var(--ink) 19%,transparent)}
 .pending-update-meter span{background:linear-gradient(180deg,color-mix(in srgb,var(--acc) 76%,white),var(--acc) 52%,color-mix(in srgb,var(--acc) 86%,black));box-shadow:inset 0 1px color-mix(in srgb,var(--acc) 58%,white)}
 .pending-update-telemetry{grid-column:1/-1;border-top:1px solid var(--line);padding-top:6px;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}

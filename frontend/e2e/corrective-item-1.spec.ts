@@ -115,7 +115,14 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
     expect(await barProgress.getAttribute("aria-valuenow")).toBeNull();
     if (theme === "dark") await expect(barProgress.locator("span")).toHaveCSS("animation-name","none");
     await expect(barProgress).toHaveAttribute("aria-valuenow","50");
-    await expect(panel.getByText("50%", {exact:true})).toBeVisible();
+    const percentLabel = panel.getByText("50%", {exact:true});
+    await expect(percentLabel).toBeVisible();
+    await expect(percentLabel).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    for (const side of ["top", "right", "bottom", "left"]) {
+      await expect(percentLabel).toHaveCSS(`padding-${side}`, "0px");
+      await expect(percentLabel).toHaveCSS(`margin-${side}`, "0px");
+      await expect(percentLabel).toHaveCSS(`border-${side}-width`, "0px");
+    }
     await expect(panel.getByRole("list",{name:"Update stages"}).locator("[aria-current=step]")).toHaveText("Download");
     await panel.getByText("Transfer details", {exact:true}).click();
     await expect(panel.getByText("7.0 MiB / 14.0 MiB", {exact:true})).toBeVisible();
