@@ -2,6 +2,8 @@ import {expect, test} from "playwright/test";
 
 for(const picker of ["fallback","folder"] as const){
   test(`local media preserves original bytes, task/note links and backups (${picker})`,async({page})=>{
+    // Full CRUD, folder navigation, a 26 MiB import and a round-trip ZIP restore.
+    test.setTimeout(90_000);
     await page.setViewportSize({width:320,height:720});
     let legacy=0;
     const requests:string[]=[];
