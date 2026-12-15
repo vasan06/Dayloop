@@ -1,10 +1,22 @@
 {
-  "version": "1.2.14",
-  "build": 30,
+  "version": "1.2.15",
+  "build": 31,
   "releases": [
     {
-      "version": "1.2.14",
+      "version": "1.2.15",
       "status": "In development",
+      "changes": [
+        "Finance: Compact Spending Mix view buttons and a title-side category filter for All and UPI spending.",
+        "Habits: Blue completed dates, striped skips, solid red misses and an outline for today. The Habit heatmap has no legend.",
+        "Profile: A theme-aware account glyph replaces initials; the profile name stays next to it.",
+        "Media: Browse thumbnails, filter files, create nested local gallery folders, maximize previews and attach media to notes. Media backup and restore live under Settings → Storage.",
+        "Updates: Download, verify and install stages show real transfer progress with a plain percentage.",
+        "Admin: Compact navigation, icon-only refresh, scoped filters, and consistent activity polling and auditing."
+      ]
+    },
+    {
+      "version": "1.2.14",
+      "status": "Released",
       "changes": [
         "Finance: Spending Mix uses a DayLoop-styled category sheet.",
         "Habits: Solid progress colours and a labelled heatmap distinguish missed and skipped check-ins.",
@@ -223,5 +235,5 @@
       ]
     }
   ],
-  "androidVersionCode": 47
+  "androidVersionCode": 49
 }
