@@ -1,9 +1,9 @@
 import {useEffect,useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {apiRequest} from "../lib/api";
-import {activeLocalOwner,createMediaFolder,listMediaFolders,moveMediaToFolder,canPickFolder,chooseFolder,folderStatus,importMedia,isAndroidLocal,linkMedia,listMedia,localMediaScope,localTarget,readMedia,saveLocalBackup,type ImportItem,type MediaEntry,type Target} from "../lib/localMedia";
+import {activeLocalOwner,createMediaFolder,listMediaFolders,moveMediaToFolder,canPickFolder,chooseFolder,folderStatus,importMedia,isAndroidLocal,linkMedia,listMedia,localMediaScope,localTarget,type MediaEntry,type Target} from "../lib/localMedia";
 import * as localEngine from "../lib/localMedia";
-import {decodeLocalMediaBackup,encodeLocalMediaBackup} from "../lib/localMediaBackup";
+import {exportLocalMedia,restoreLocalMedia} from "../lib/localMediaTransfer";
 import {File, FileAudio, Film, Folder, Images, LayoutGrid, List, MoreHorizontal, Maximize2, Minimize2, Paperclip, Search, Upload} from "lucide-react";
 import {Modal} from "./ui";
 import "../styles/local-media.css";
@@ -18,6 +18,7 @@ const MiB=1048576;
 const engine=localEngine as typeof localEngine & {
   readMedia(scope:string,entry:MediaEntry,maxBytes:number):Promise<Blob>;
   openMediaExternally(scope:string,file:MediaEntry):Promise<void>;
+  getBrowserOriginal(scope:string,file:MediaEntry):Promise<Blob>;
   renameMedia(scope:string,id:string,name:string):Promise<unknown>;
   duplicateMedia(scope:string,id:string):Promise<unknown>;
   replaceMedia(scope:string,id:string,file:File):Promise<unknown>;
@@ -79,6 +80,7 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
   const [scope,setScope]=useState("");
   const [rows,setRows]=useState<MediaEntry[]>([]);
   const [media,setMedia]=useState<Folder>({available:false});
+  const [exportFormat,setExportFormat]=useState<"zip"|"files"|"csv">("zip");
   const [backup,setBackup]=useState<Folder>({available:false});
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -153,17 +155,20 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
         <summary>Local media backup</summary>
         <p className="mute sm">Includes original files and their task/note links. Gallery folder organization and other workspace data are not included. Keep a copy on a different device if you want protection from phone loss.</p>
         {supportsFolder&&<div className="media-actions"><button className="btn sm" type="button" disabled={disabled} onClick={()=>pick("backup")}>Choose backup folder</button><small>{backup.name}</small></div>}
-        <button className="btn" type="button" disabled={disabled||!rows.length||(isAndroidLocal&&!backup.available)} onClick={()=>act(async()=>{
-          const items:ImportItem[]=[];
-          for(const r of await listMedia(scope))items.push({name:r.name,mime:r.mime,targets:r.targets,blob:await readMedia(scope,r)});
-          const archive=await encodeLocalMediaBackup(scope,items);
-          if(backup.available){const filename=await saveLocalBackup(scope,archive);setNotice(`Local backup saved: ${filename}`);}
-          else {download(archive,`DayLoop-media-${new Date().toISOString().slice(0,10)}.dayloop`);setNotice("Backup download started.");}
-        })}>Save local backup</button>
+        <fieldset className="media-export-formats"><legend>Export format</legend>
+          {([["zip","ZIP archive","Originals and links in one restorable backup."],
+            ["files","Individual originals","Save the unchanged files in your selected folder."],
+            ["csv","CSV inventory","Names, sizes, locations, and attachment links. No file contents."]] as const).map(([format,label,description])=><label key={format}>
+              <input type="radio" name="media-export-format" checked={exportFormat===format} onChange={()=>setExportFormat(format)}/>
+              <span><strong>{label}</strong><small>{description}</small></span>
+            </label>)}
+        </fieldset>
+        <button className="btn" type="button" disabled={disabled||!rows.length||((isAndroidLocal||exportFormat==="files")&&!backup.available)}
+          onClick={()=>act(async()=>setNotice(await exportLocalMedia(scope,exportFormat)))}>Export media</button>
         <label className="field">Restore a backup (adds copies)
-          <input type="file" accept=".dayloop" disabled={!canImport} onChange={e=>{
+          <input type="file" accept=".zip,.dayloop" disabled={!canImport} onChange={e=>{
             const file=e.currentTarget.files?.[0];e.currentTarget.value="";
-            if(file)act(async()=>{const items=await decodeLocalMediaBackup(scope,file);await importMedia(scope,items);await reload();setNotice(`${items.length} original(s) restored.`);});
+            if(file)act(async()=>{const count=await restoreLocalMedia(scope,file);await reload();setNotice(`${count} original(s) restored.`);});
           }}/>
         </label>
       </details>}
@@ -209,7 +214,7 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           :preview.url&&/^audio\/(mpeg|mp4|wav|ogg|webm)$/.test(preview.mime)?<audio controls src={preview.url}/>
           :<p className="mute">{busy?"Loading preview…":"No in-app preview for this type or file size."}</p>}
         {isAndroidLocal?<button type="button" className="btn" disabled={disabled} onClick={()=>act(()=>engine.openMediaExternally(scope,preview))}>Open with…</button>
-        :<button type="button" className="btn" disabled={disabled} onClick={()=>act(async()=>download(await readMedia(scope,preview),preview.name))}>Download original</button>}
+        :<button type="button" className="btn" disabled={disabled} onClick={()=>act(async()=>download(await engine.getBrowserOriginal(scope,preview),preview.name))}>Download original</button>}
         {!target&&<details className="media-move"><summary>Move to folder</summary>
           <fieldset className="media-note-picker"><legend>Choose destination</legend>
             <div className="media-note-list">{["",...folders].map(destination=><label className="media-note-choice" key={destination}>

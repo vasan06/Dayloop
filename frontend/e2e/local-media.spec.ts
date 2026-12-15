@@ -106,7 +106,8 @@ for(const picker of ["fallback","folder"] as const){
     await storage.getByText("Local media and backups",{exact:true}).click();
     await storage.getByText("Local media backup",{exact:true}).click();
     const download=page.waitForEvent("download");
-    await storage.getByRole("button",{name:"Save local backup"}).click();
+    await storage.getByRole("radio",{name:/ZIP archive/}).check();
+    await storage.getByRole("button",{name:"Export media"}).click();
     const path=await (await download).path();
     expect(path).toBeTruthy();
     await storage.getByLabel("Restore a backup (adds copies)").setInputFiles(path!);
