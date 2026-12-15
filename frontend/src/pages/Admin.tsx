@@ -76,6 +76,7 @@ export default function Admin(){
   const [removing,setRemoving]=useState<UserRow|null>(null);
   const [confirm,setConfirm]=useState("");
   const [userStatus,setUserStatus]=useState("all"),[auditRange,setAuditRange]=useState(""),[auditAction,setAuditAction]=useState("all");
+  const [feedbackRange,setFeedbackRange]=useState(""),[feedbackSearch,setFeedbackSearch]=useState(""),[feedbackSource,setFeedbackSource]=useState("");
   const [days,setDays]=useState(14),[refresh,setRefresh]=useState(0);
   const [listPage,setListPage]=useState(1),[listTotal,setListTotal]=useState(0);
   const [memberId,setMemberId]=useState<string|null>(null);
@@ -124,7 +125,7 @@ export default function Admin(){
           const data=await adminFetch<UsersPage>("/users?limit=50&page="+page+"&search="+encodeURIComponent(query)+(userStatus==="all"?"":"&status="+userStatus),init);
           if(!controller.signal.aborted){setUsers(data.items);setTotal(data.total);if(page>1&&data.total<=(page-1)*50)setPage(Math.max(1,Math.ceil(data.total/50)))}
         }else if(tab==="feedback"||tab==="audit"){
-          const url="/"+tab+"?limit=20&page="+listPage+(tab==="audit"?((auditRange?"&days="+auditRange:"")+(auditAction==="all"?"":"&action="+auditAction)):"");
+          const url="/"+tab+"?limit=20&page="+listPage+(tab==="audit"?((auditRange?"&days="+auditRange:"")+(auditAction==="all"?"":"&action="+auditAction)):((feedbackRange?"&days="+feedbackRange:"")+(feedbackSource?"&source="+encodeURIComponent(feedbackSource):"")));
           if(tab==="feedback"){
             const data=await adminFetch<ResultPage<Feedback>>(url,init);
             if(!controller.signal.aborted){setFeedback(data.items);setListTotal(data.total);if(listPage>1&&data.total<=(listPage-1)*20)setListPage(Math.max(1,Math.ceil(data.total/20)))}
@@ -142,7 +143,7 @@ export default function Admin(){
     setError("");setLoading(false);if(tab==="overview")visibleRefresh();else void load();
     if(tab==="overview")document.addEventListener("visibilitychange",visibleRefresh);
     return()=>{controller.abort();if(timer!==undefined)window.clearTimeout(timer);document.removeEventListener("visibilitychange",visibleRefresh)};
-  },[authorized,tab,days,query,userStatus,page,listPage,auditRange,auditAction,refresh]);
+  },[authorized,tab,days,query,userStatus,page,listPage,auditRange,auditAction,feedbackRange,feedbackSource,refresh]);
   function selectTab(next:typeof tab){setTab(next);setError("");setActionError("");setListPage(1);setListTotal(0);setMemberId(null)}
   async function execute(work:()=>Promise<unknown>,close?:()=>void){
     if(actionPending.current)return;
@@ -212,7 +213,12 @@ export default function Admin(){
         {!users.length&&!loading&&<p className="admin-empty">No matching workspace members.</p>}
         <div className="admin-pagination"><button className="admin-refresh" disabled={loading||page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft/>Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/50))}</span><button className="admin-refresh" disabled={loading||page*50>=total} onClick={()=>setPage(p=>p+1)}>Next<ChevronRight/></button></div>
       </>}
-      {tab==="feedback"&&<div className="admin-feedback">{feedback.map(item=><article key={item.id}><div><b>Feedback</b><small>{new Date(item.created_at).toLocaleString()} · {item.page}</small></div><p>{item.message}</p><button disabled={working} aria-label="Delete feedback" onClick={()=>void execute(()=>adminFetch("/feedback/"+item.id,{method:"DELETE"}))}><Trash2/></button></article>)}{!feedback.length&&<p className="admin-empty">No feedback yet.</p>}</div>}
+      {tab==="feedback"&&<><form className="admin-filters admin-feedback-filters" onSubmit={event=>{event.preventDefault();setListPage(1);setFeedbackSource(feedbackSearch.trim())}}>
+        <label>Period<select value={feedbackRange} onChange={event=>{setListPage(1);setFeedbackRange(event.target.value)}}><option value="">All dates</option>{[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}</select></label>
+        <label>Feedback source<input type="search" placeholder="Page name or path" maxLength={120} value={feedbackSearch} onChange={event=>setFeedbackSearch(event.target.value)}/></label>
+        <button type="submit" className="admin-refresh">Search feedback</button>
+        {(feedbackSource||feedbackRange)&&<button type="button" className="admin-refresh" onClick={()=>{setFeedbackSource("");setFeedbackSearch("");setFeedbackRange("");setListPage(1)}}>Clear filters</button>}
+      </form><div className="admin-feedback">{feedback.map(item=><article key={item.id}><div><b>Feedback</b><small>{new Date(item.created_at).toLocaleString()} · {item.page}</small></div><p>{item.message}</p><button disabled={working} aria-label="Delete feedback" onClick={()=>void execute(()=>adminFetch("/feedback/"+item.id,{method:"DELETE"}))}><Trash2/></button></article>)}{!feedback.length&&!loading&&!error&&<p className="admin-empty">{feedbackSource||feedbackRange?"No feedback matches these filters.":"No feedback yet."}</p>}</div></>}
       {tab==="audit"&&<><div className="admin-filters">
         <label>Period<select value={auditRange} onChange={event=>{setListPage(1);setAuditRange(event.target.value)}}><option value="">All dates</option>{[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}</select></label>
         <label>Action<select value={auditAction} onChange={event=>{setListPage(1);setAuditAction(event.target.value)}}><option value="all">All actions</option>{["create","update","delete","archive","restore"].map(action=><option value={action} key={action}>{action}</option>)}</select></label>

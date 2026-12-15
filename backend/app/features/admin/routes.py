@@ -228,9 +228,27 @@ def list_admin_page(table: str, fields: str, page: int, limit: int, where: str =
 
 
 @router.get("/feedback")
-def feedback(response: Response, page: int = Query(1, ge=1, le=10000), limit: int = Query(20, ge=1, le=50)) -> dict:
+def feedback(
+    response: Response,
+    page: int = Query(1, ge=1, le=10000),
+    limit: int = Query(20, ge=1, le=50),
+    days: int | None = None,
+    source: str = Query("", max_length=120),
+) -> dict:
     response.headers["Cache-Control"] = "no-store"
-    return list_admin_page("user_feedback", "id,message,page,created_at", page, limit)
+    clauses, params = [], []
+    if days is not None:
+        if days not in {7, 30, 90}:
+            raise HTTPException(422, "Choose a 7, 30 or 90 day period.")
+        clauses.append("created_at>=now()-(%s * interval '1 day')")
+        params.append(days)
+    if source.strip():
+        clauses.append("strpos(lower(page),lower(%s))>0")
+        params.append(source.strip())
+    return list_admin_page(
+        "user_feedback", "id,message,page,created_at", page, limit,
+        " WHERE "+" AND ".join(clauses) if clauses else "", tuple(params),
+    )
 
 
 @router.delete("/feedback/{feedback_id}", status_code=204)

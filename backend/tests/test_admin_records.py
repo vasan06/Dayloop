@@ -74,7 +74,7 @@ def test_admin_overview_audit_and_filters_against_postgres(monkeypatch):
     client = TestClient(application)
     try:
         execute("INSERT INTO users(id,firebase_uid,display_name,admin_disabled) VALUES (%s,%s,%s,true)", (member,str(member),str(member)))
-        execute("INSERT INTO user_feedback(id,user_id,message) VALUES (%s,%s,%s)", (feedback_id,member,"Private feedback body"))
+        execute("INSERT INTO user_feedback(id,user_id,message,page) VALUES (%s,%s,%s,%s)", (feedback_id,member,"Private feedback body","/plans_100%"))
         assert client.get("/admin/users",params={"status":"disabled","search":str(member)}).json()["total"] == 1
         assert client.get("/admin/users",params={"status":"active","search":str(member)}).json()["total"] == 0
         before = client.get("/admin/overview?days=7").json()
@@ -89,6 +89,13 @@ def test_admin_overview_audit_and_filters_against_postgres(monkeypatch):
         assert any(item["target_type"] == "tasks" and item["reason_code"] == "member_request" for item in audit["items"])
         assert all(item["action"] == "create" for item in audit["items"])
         assert "Private task title" not in str(audit)
+        query = client.get("/admin/feedback", params={"days": 7, "source": "PLANS_100%", "limit": 1}).json()
+        assert query["total"] == 1 and query["items"][0]["id"] == str(feedback_id)
+        assert "user_id" not in query["items"][0]
+        assert client.get("/admin/feedback?source=%25%25").json()["total"] == 0
+        assert client.get("/admin/feedback?days=17").status_code == 422
+        execute("UPDATE user_feedback SET created_at=now()-interval '8 days' WHERE id=%s", (feedback_id,))
+        assert client.get("/admin/feedback",params={"source":"plans_100%","days":7}).json()["total"] == 0
         assert client.delete(f"/admin/feedback/{feedback_id}").status_code == 204
         assert client.delete(f"/admin/feedback/{feedback_id}").status_code == 404
         assert fetch_one("SELECT count(*) AS total FROM admin_audit_log WHERE target_id=%s", (str(feedback_id),))["total"] == 1

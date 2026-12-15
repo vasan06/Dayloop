@@ -54,6 +54,12 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   await page.getByRole("button",{name:"Feedback",exact:true}).click();
   await page.getByRole("button",{name:"Next",exact:true}).click();
   await expect.poll(()=>calls.includes("/feedback?limit=20&page=2")).toBeTruthy();
+  await page.getByLabel("Period").selectOption("7");
+  await page.getByLabel("Feedback source").fill("/plans_100%");
+  await page.getByRole("button",{name:"Search feedback"}).click();
+  await expect.poll(()=>calls.includes("/feedback?limit=20&page=1&days=7&source=%2Fplans_100%25")).toBeTruthy();
+  await page.getByRole("button",{name:"Clear filters"}).click();
+  await expect(page.getByLabel("Feedback source")).toHaveValue("");
   await page.clock.fastForward(26000);
   expect(calls.filter(path=>path==="/overview?days=30")).toHaveLength(2);
   await page.getByRole("button",{name:"Users",exact:true}).click();
