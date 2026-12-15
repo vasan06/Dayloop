@@ -42,8 +42,26 @@ for(const picker of ["fallback","folder"] as const){
     await library.getByRole("button",{name:"Attach to note"}).click();
     await expect(library.getByRole("status",{name:""})).toHaveText(/Attached to note/);
     await library.getByRole("button",{name:"Back to gallery"}).click();
+    for(const name of ["Design","Reference"]){
+      await library.getByRole("button",{name:"New folder"}).click();
+      await library.getByLabel("Folder name").fill(name);
+      await library.getByRole("button",{name:"Create folder",exact:true}).click();
+      await expect(library.getByRole("button",{name,exact:true})).toHaveAttribute("aria-current","location");
+    }
+    await library.getByRole("button",{name:"Media root"}).click();
+    await library.getByRole("button",{name:"Preview Pixel.png"}).click();
+    await library.getByText("Move to folder",{exact:true}).click();
+    await library.getByRole("radio",{name:"Design/Reference",exact:true}).check();
+    await library.getByRole("button",{name:"Move file",exact:true}).click();
+    await expect(library.getByRole("button",{name:"Reference",exact:true})).toHaveAttribute("aria-current","location");
+    await expect(library.getByRole("button",{name:"Preview Pixel.png"})).toBeVisible();
     await library.getByRole("button",{name:"Close",exact:true}).click();
     await page.reload();
+    await page.getByRole("button",{name:"Media library",exact:true}).click();
+    await library.getByRole("button",{name:"Design",exact:true}).click();
+    await library.getByRole("button",{name:"Reference",exact:true}).click();
+    await expect(library.getByRole("button",{name:"Preview Pixel.png"})).toBeVisible();
+    await library.getByRole("button",{name:"Close",exact:true}).click();
     await page.getByRole("button",{name:"Local attachments",exact:true}).click();
     const editor=page.getByRole("dialog",{name:"Local attachments"});
     await expect(editor.getByRole("button",{name:"Detach Pixel.png"})).toBeVisible();

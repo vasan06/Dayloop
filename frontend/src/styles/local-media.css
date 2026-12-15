@@ -62,3 +62,7 @@
 .media-note-choice span {overflow-wrap:anywhere;min-width:0}
 .media-note-choice:has(:checked) {border-color:currentColor;background:color-mix(in srgb,currentColor 9%,transparent)}
 .media-note-picker .btn {justify-self:start}
+.media-folders {display:grid;gap:.45rem;margin-top:.7rem}
+.media-folders>.btn {justify-self:start}
+.media-folders button,.media-move summary {overflow-wrap:anywhere;white-space:normal;min-height:44px;max-width:100%}
+.media-move summary {cursor:pointer;padding:.55rem 0}
