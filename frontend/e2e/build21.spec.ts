@@ -136,7 +136,7 @@ test("today's habits sort pending, unsuccessful, then completed; undo brings it 
   await expect.poll(order).toEqual(["a","b","c","d","e"]);
 });
 
-test("account glyph replaces initials without hiding the profile name", async ({ page }) => {
+test("illustrations and local photo uploads preserve the profile name", async ({ page }) => {
   await page.setViewportSize({width:320,height:720});
   await page.route("**/api/v1/profile", route=>route.fulfill({json:{item:{
     display_name:"Alex Morgan", username:"alexm", age:30, role:"working", tour_completed:true,
@@ -146,7 +146,7 @@ test("account glyph replaces initials without hiding the profile name", async ({
   const avatar=trigger.locator(".identity-avatar");
   await expect(avatar).toBeVisible();
   await expect(avatar.locator("text")).toHaveCount(0);
-  await expect(avatar.locator("path")).toHaveCount(2);
+  await expect(avatar.locator("img")).toHaveAttribute("src",/^data:image\/svg\+xml,/);
   await expect(avatar).toHaveAttribute("aria-hidden", "true");
   const box=(await trigger.boundingBox())!;
   expect(box.x+box.width).toBeLessThanOrEqual(320);
@@ -157,4 +157,24 @@ test("account glyph replaces initials without hiding the profile name", async ({
   await page.goto("/profile");
   await expect(page.locator(".profile-summary .identity-avatar")).toBeVisible();
   await expect(page.locator(".profile-summary b")).toHaveText("Alex Morgan");
+  const open=()=>page.getByRole("button",{name:"Change profile image"}).click();
+  const dlg=page.getByRole("dialog",{name:"Profile image"});
+  await open();
+  await dlg.getByRole("button",{name:"Blue tide"}).click();
+  await expect(dlg.getByRole("button",{name:"Blue tide"})).toHaveAttribute("aria-pressed","true");
+  await dlg.getByRole("button",{name:"Save profile image"}).click();
+  await page.reload();await open();
+  await expect(dlg.getByRole("button",{name:"Blue tide"})).toHaveAttribute("aria-pressed","true");
+  await dlg.getByLabel("Choose a profile photo").setInputFiles({name:"fake.png",mimeType:"image/png",buffer:Buffer.from("<svg/>")});
+  await expect(dlg.getByRole("alert")).toHaveText("This file is not a supported photo.");
+  await dlg.getByLabel("Choose a profile photo").setInputFiles({name:"photo.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jFxoAAAAASUVORK5CYII=","base64")});
+  await expect(dlg.getByText("Your photo",{exact:true})).toBeVisible();
+  await dlg.getByRole("button",{name:"Save profile image"}).click();
+  await page.reload();
+  await expect(page.locator(".profile-summary .identity-avatar img")).toHaveAttribute("src",/^blob:/);
+  await open();
+  await dlg.getByRole("button",{name:"Remove photo"}).click();
+  await dlg.getByRole("button",{name:"Save profile image"}).click();
+  await expect(page.locator(".profile-summary .identity-avatar img")).toHaveAttribute("src",/^data:image\//);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
 });
