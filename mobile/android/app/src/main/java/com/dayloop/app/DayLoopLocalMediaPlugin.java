@@ -3,6 +3,8 @@ package com.dayloop.app;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.ClipData;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.UriPermission;
@@ -30,7 +32,7 @@ import java.util.regex.Pattern;
 public class DayLoopLocalMediaPlugin extends Plugin {
     private static final String AUTHORITY = "com.android.externalstorage.documents";
     private static final int MAX = 512 * 1024;
-    private static final long MAX_OFFSET = 1L << 34;
+    private static final long MAX_OFFSET = (1L << 53) - 1;
     private static final Pattern SCOPE = Pattern.compile("[A-Za-z0-9_-]{1,128}");
     private static final Pattern NAME = Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\\.[a-z0-9]{1,10})?");
     private static final ExecutorService IO = Executors.newSingleThreadExecutor();
@@ -119,12 +121,15 @@ public class DayLoopLocalMediaPlugin extends Plugin {
         return null;
     }
 
+    private static final JSObject ASYNC_RESULT = new JSObject();
+
     @FunctionalInterface private interface Work { JSObject run() throws IOException; }
 
     private void run(PluginCall call, Work work) {
         IO.execute(() -> {
             try {
                 JSObject result = work.run();
+                if (result == ASYNC_RESULT) return;
                 if (result == null) call.resolve(); else call.resolve(result);
             } catch (IllegalArgumentException ex) {
                 call.reject("Invalid local storage request.");
@@ -255,8 +260,11 @@ public class DayLoopLocalMediaPlugin extends Plugin {
             long position = offset(call);
             Integer limit = call.getInt("limit");
             if (limit == null || limit < 1 || limit > MAX) throw new IllegalArgumentException();
-            Uri file = find(tree(call), name);
-            if (file == null) throw new IOException("Local file not found.");
+            Uri tree = tree(call);
+            Uri file = find(tree, name);
+            if (file == null || !file.toString().equals(managedFiles().getString(fileKey(call, tree, name), null))) {
+                throw new IOException("Managed DayLoop file not found.");
+            }
             ParcelFileDescriptor fd = resolver().openFileDescriptor(file, "r");
             if (fd == null) throw new IOException("Could not open the local file.");
             try (ParcelFileDescriptor.AutoCloseInputStream input = new ParcelFileDescriptor.AutoCloseInputStream(fd)) {
@@ -267,6 +275,32 @@ public class DayLoopLocalMediaPlugin extends Plugin {
                 return new JSObject().put("data", Base64.encodeToString(buffer.array(), 0, buffer.position(), Base64.NO_WRAP))
                     .put("eof", channel.position() >= channel.size());
             }
+        });
+    }
+
+    @PluginMethod public void viewFile(PluginCall call) {
+        run(call, () -> {
+            String name = name(call);
+            if (!"media".equals(call.getString("purpose", "media"))) throw new IllegalArgumentException();
+            Uri tree = tree(call);
+            Uri file = find(tree, name);
+            if (file == null || !file.toString().equals(managedFiles().getString(fileKey(call, tree, name), null))) {
+                throw new IOException("Managed DayLoop file not found.");
+            }
+            String mime = call.getString("mime", "application/octet-stream");
+            if (!mime.matches("[a-zA-Z0-9.+_-]{1,100}/[a-zA-Z0-9.+_-]{1,100}")) throw new IllegalArgumentException();
+            Intent open = new Intent(Intent.ACTION_VIEW).setDataAndType(file, mime);
+            open.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            open.setClipData(ClipData.newRawUri("DayLoop original", file));
+            getActivity().runOnUiThread(() -> {
+                try {
+                    getActivity().startActivity(Intent.createChooser(open, "Open DayLoop file"));
+                    call.resolve();
+                } catch (ActivityNotFoundException | SecurityException ex) {
+                    call.reject("No available app could open this file.");
+                }
+            });
+            return ASYNC_RESULT;
         });
     }
 
