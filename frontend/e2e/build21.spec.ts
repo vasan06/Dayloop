@@ -167,7 +167,14 @@ test("illustrations and local photo uploads preserve the profile name", async ({
   await expect(dlg.getByRole("button",{name:"Blue tide"})).toHaveAttribute("aria-pressed","true");
   await dlg.getByLabel("Choose a profile photo").setInputFiles({name:"fake.png",mimeType:"image/png",buffer:Buffer.from("<svg/>")});
   await expect(dlg.getByRole("alert")).toHaveText("This file is not a supported photo.");
-  await dlg.getByLabel("Choose a profile photo").setInputFiles({name:"photo.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jFxoAAAAASUVORK5CYII=","base64")});
+  await dlg.getByLabel("Choose a profile photo").evaluate(async (input:HTMLInputElement)=>{
+    const canvas=document.createElement("canvas");
+    canvas.width=16;canvas.height=24;
+    const ctx=canvas.getContext("2d")!;ctx.fillStyle="#568";ctx.fillRect(0,0,16,24);
+    const blob=await new Promise<Blob>(resolve=>canvas.toBlob(data=>resolve(data!),"image/png"));
+    const files=new DataTransfer();files.items.add(new File([blob],"photo.png",{type:"image/png"}));
+    input.files=files.files;input.dispatchEvent(new Event("change",{bubbles:true}));
+  });
   await expect(dlg.getByText("Your photo",{exact:true})).toBeVisible();
   await dlg.getByRole("button",{name:"Save profile image"}).click();
   await page.reload();
