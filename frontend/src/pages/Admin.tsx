@@ -104,6 +104,13 @@ export default function Admin(){
     if(!authorized)return;
     const controller=new AbortController();
     let inFlight=false;
+    let timer:number|undefined;
+    function scheduleOverview(){
+      window.clearTimeout(timer);
+      if(tab==="overview"&&!controller.signal.aborted&&!document.hidden){
+        timer=window.setTimeout(visibleRefresh,25000);
+      }
+    }
     async function load(){
       if(inFlight)return;
       inFlight=true;setLoading(true);
@@ -128,13 +135,12 @@ export default function Admin(){
         if(!controller.signal.aborted)setError("");
       }catch(reason){
         if(!controller.signal.aborted)setError(reason instanceof Error?reason.message:"Could not refresh this section.");
-      }finally{inFlight=false;if(!controller.signal.aborted)setLoading(false)}
+      }finally{inFlight=false;if(!controller.signal.aborted){setLoading(false);scheduleOverview()}}
     }
-    function visibleRefresh(){if(!document.hidden)void load()}
+    function visibleRefresh(){window.clearTimeout(timer);if(!document.hidden)void load()}
     setError("");setLoading(false);if(tab==="overview")visibleRefresh();else void load();
-    const timer=tab==="overview"?window.setInterval(visibleRefresh,25000):undefined;
     if(tab==="overview")document.addEventListener("visibilitychange",visibleRefresh);
-    return()=>{controller.abort();if(timer!==undefined)window.clearInterval(timer);document.removeEventListener("visibilitychange",visibleRefresh)};
+    return()=>{controller.abort();if(timer!==undefined)window.clearTimeout(timer);document.removeEventListener("visibilitychange",visibleRefresh)};
   },[authorized,tab,days,query,page,listPage,refresh]);
   function selectTab(next:typeof tab){setTab(next);setError("");setActionError("");setListPage(1);setListTotal(0);setMemberId(null)}
   async function execute(work:()=>Promise<unknown>,close?:()=>void){

@@ -6,11 +6,15 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   await page.addInitScript(()=>localStorage.setItem("dayloop:local-access","true"));
   const calls: string[]=[];
   let archived=false;
-  await page.route("**/api/v1/**",route=>{
+  let releaseRange!:()=>void;
+  const rangeGate = new Promise<void>(resolve=>{releaseRange=resolve});
+  let firstRange=true;
+  await page.route("**/api/v1/**",async route=>{
     const request=route.request(),url=new URL(request.url());
     const path=url.pathname.split("/admin")[1];
     if(path)calls.push(path+url.search);
     if(path==="/access")return route.fulfill({json:{allowed:true}});
+    if(path==="/overview"&&url.searchParams.get("days")==="30"&&firstRange){firstRange=false;await rangeGate;}
     if(path==="/overview")return route.fulfill({json:{counts:{users:2},user_creations:[],task_creations:[],activity:[],recent:[{entity:"tasks",count:4}]}});
     if(path==="/users")return route.fulfill({json:{items:[{
       id:"00000000-0000-0000-0000-000000000001",display_name:"Member One",email:"member@example.test",
@@ -40,6 +44,10 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   expect(calls).toEqual(["/access","/users?limit=50&page=1&search=","/overview?days=14"]);
   await page.getByRole("button",{name:"30d"}).click();
   await expect.poll(()=>calls.filter(path=>path==="/overview?days=30").length).toBe(1);
+  await page.clock.fastForward(26000);
+  expect(calls.filter(path=>path==="/overview?days=30")).toHaveLength(1);
+  releaseRange();
+  await expect(page.getByRole("button",{name:"Refresh",exact:true})).toBeEnabled();
   await page.clock.fastForward(26000);
   await expect.poll(()=>calls.filter(path=>path==="/overview?days=30").length).toBe(2);
   await page.getByRole("button",{name:"Feedback",exact:true}).click();
