@@ -1740,9 +1740,13 @@ button:disabled { cursor: not-allowed; }
 }
 
 .identity-avatar{display:block;width:100%;height:100%;max-width:48px;max-height:48px;flex:none}
-.profile-trigger:has(.identity-avatar){padding:0!important;background:transparent!important;border-radius:50%;overflow:hidden}
+.identity-avatar-tile{fill:color-mix(in srgb,var(--acc) 10%,var(--card));stroke:color-mix(in srgb,var(--acc) 24%,var(--line));stroke-width:1.25}
+.identity-avatar-head{fill:color-mix(in srgb,var(--acc) 36%,var(--card));stroke:var(--ink);stroke-width:1.9}
+.identity-avatar-shoulders{fill:none;stroke:var(--ink);stroke-width:2.3;stroke-linecap:round}
+.profile-trigger:has(.identity-avatar){padding:0!important;background:transparent!important;border-radius:13px}
+.profile-trigger:is(:hover,[aria-expanded=true]) .identity-avatar-tile{fill:color-mix(in srgb,var(--acc) 19%,var(--card));stroke:var(--acc)}
+.profile-trigger:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .mobile-profile-trigger:has(.identity-avatar){border-color:transparent;min-height:44px}
-.mobile-profile-trigger:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 .mobile-profile-trigger .identity-avatar{width:32px;height:32px;margin:auto}
 .profile-menu-heading .profile-menu-avatar{width:42px;height:42px;padding:0;background:transparent!important}
 .profile-menu-copy{flex:1}.profile-menu-name-line{display:flex;align-items:center;gap:6px;min-width:0}

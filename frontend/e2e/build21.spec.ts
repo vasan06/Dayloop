@@ -81,7 +81,8 @@ test("mobile Browse, Finance and account header", async ({page}) => {
   await page.keyboard.press("Escape");
   await page.getByRole("button",{name:"Open profile menu"}).click();
   const menu = page.getByRole("group",{name:"Account menu"});
-  await expect(menu.locator(".identity-avatar")).toHaveText("R");
+  await expect(menu.locator(".identity-avatar")).toBeVisible();
+  await expect(menu.locator(".profile-menu-name-line b")).toHaveText("Reviewer");
   await expect(menu.locator(".profile-menu-heading > button:last-child")).toBeVisible();
 });
 
@@ -135,7 +136,7 @@ test("today's habits sort pending, unsuccessful, then completed; undo brings it 
   await expect.poll(order).toEqual(["a","b","c","d","e"]);
 });
 
-test("round profile avatar uses display name initials consistently on a small phone", async ({ page }) => {
+test("account glyph replaces initials without hiding the profile name", async ({ page }) => {
   await page.setViewportSize({width:320,height:720});
   await page.route("**/api/v1/profile", route=>route.fulfill({json:{item:{
     display_name:"Alex Morgan", username:"alexm", age:30, role:"working", tour_completed:true,
@@ -143,12 +144,17 @@ test("round profile avatar uses display name initials consistently on a small ph
   await page.goto("/finance");
   const trigger=page.getByRole("button",{name:"Open profile menu"});
   const avatar=trigger.locator(".identity-avatar");
-  await expect(avatar).toHaveText("AM");
-  await expect(avatar.locator("circle")).toHaveAttribute("r","23");
+  await expect(avatar).toBeVisible();
+  await expect(avatar.locator("text")).toHaveCount(0);
+  await expect(avatar.locator("path")).toHaveCount(2);
+  await expect(avatar).toHaveAttribute("aria-hidden", "true");
   const box=(await trigger.boundingBox())!;
   expect(box.x+box.width).toBeLessThanOrEqual(320);
   await trigger.click();
-  await expect(page.getByRole("group",{name:"Account menu"}).locator(".identity-avatar")).toHaveText("AM");
+  const menu = page.getByRole("group",{name:"Account menu"});
+  await expect(menu.locator(".identity-avatar")).toBeVisible();
+  await expect(menu.locator(".profile-menu-name-line b")).toHaveText("Alex Morgan");
   await page.goto("/profile");
-  await expect(page.locator(".profile-summary .identity-avatar")).toHaveText("AM");
+  await expect(page.locator(".profile-summary .identity-avatar")).toBeVisible();
+  await expect(page.locator(".profile-summary b")).toHaveText("Alex Morgan");
 });
