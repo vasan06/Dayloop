@@ -75,6 +75,7 @@ export default function Admin(){
   const [editor,setEditor]=useState<Editor|null>(null);
   const [removing,setRemoving]=useState<UserRow|null>(null);
   const [confirm,setConfirm]=useState("");
+  const [userStatus,setUserStatus]=useState("all"),[auditRange,setAuditRange]=useState(""),[auditAction,setAuditAction]=useState("all");
   const [days,setDays]=useState(14),[refresh,setRefresh]=useState(0);
   const [listPage,setListPage]=useState(1),[listTotal,setListTotal]=useState(0);
   const [memberId,setMemberId]=useState<string|null>(null);
@@ -120,16 +121,16 @@ export default function Admin(){
           const data=await adminFetch<Overview>("/overview?days="+days,init);
           if(!controller.signal.aborted){setOverview(data);setCheckedAt(Date.now())}
         }else if(tab==="users"){
-          const data=await adminFetch<UsersPage>("/users?limit=50&page="+page+"&search="+encodeURIComponent(query),init);
+          const data=await adminFetch<UsersPage>("/users?limit=50&page="+page+"&search="+encodeURIComponent(query)+(userStatus==="all"?"":"&status="+userStatus),init);
           if(!controller.signal.aborted){setUsers(data.items);setTotal(data.total);if(page>1&&data.total<=(page-1)*50)setPage(Math.max(1,Math.ceil(data.total/50)))}
         }else if(tab==="feedback"||tab==="audit"){
-          const url="/"+tab+"?limit=20&page="+listPage;
+          const url="/"+tab+"?limit=20&page="+listPage+(tab==="audit"?((auditRange?"&days="+auditRange:"")+(auditAction==="all"?"":"&action="+auditAction)):"");
           if(tab==="feedback"){
             const data=await adminFetch<ResultPage<Feedback>>(url,init);
             if(!controller.signal.aborted){setFeedback(data.items);setListTotal(data.total);if(listPage>1&&data.total<=(listPage-1)*20)setListPage(Math.max(1,Math.ceil(data.total/20)))}
           }else{
             const data=await adminFetch<ResultPage<Audit>>(url,init);
-            if(!controller.signal.aborted){setAudit(data.items);setListTotal(data.total)}
+            if(!controller.signal.aborted){setAudit(data.items);setListTotal(data.total);if(listPage>1&&data.total<=(listPage-1)*20)setListPage(Math.max(1,Math.ceil(data.total/20)))}
           }
         }
         if(!controller.signal.aborted)setError("");
@@ -141,7 +142,7 @@ export default function Admin(){
     setError("");setLoading(false);if(tab==="overview")visibleRefresh();else void load();
     if(tab==="overview")document.addEventListener("visibilitychange",visibleRefresh);
     return()=>{controller.abort();if(timer!==undefined)window.clearTimeout(timer);document.removeEventListener("visibilitychange",visibleRefresh)};
-  },[authorized,tab,days,query,page,listPage,refresh]);
+  },[authorized,tab,days,query,userStatus,page,listPage,auditRange,auditAction,refresh]);
   function selectTab(next:typeof tab){setTab(next);setError("");setActionError("");setListPage(1);setListTotal(0);setMemberId(null)}
   async function execute(work:()=>Promise<unknown>,close?:()=>void){
     if(actionPending.current)return;
@@ -162,12 +163,12 @@ export default function Admin(){
     <button className="admin-logout" onClick={()=>navigate("/settings",{replace:true})}><LogOut/>Close admin</button></aside>
     <main><header className="admin-page-header">
       <div><div className="admin-eyebrow"><ShieldCheck aria-hidden="true"/> Owner workspace</div><h1 ref={detailHeading} tabIndex={-1}>{member?"Member workspace":section[1]}</h1><p>{member?"Manage workspace records and account access.":section[2]}</p></div>
-      <button className="admin-refresh" disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw aria-hidden="true"/>{loading?"Loading…":"Refresh"}</button>
+      <button className="admin-refresh admin-icon-refresh" aria-label="Refresh" title="Refresh" aria-busy={loading} disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw aria-hidden="true"/></button>
     </header>
       {error&&<p role="alert" className="err">{error}</p>}{actionError&&!editor&&!removing&&<p role="alert" className="err">{actionError}</p>}
       {tab==="overview"&&<>
-        <section className="admin-live"><div><span className="admin-eyebrow">WORKSPACE TELEMETRY</span><h2>Activity snapshot</h2>
-          <small role="status"><span className={error?"admin-offline-dot":"admin-live-dot"}/>{error?"Refresh failed · showing last snapshot":checkedAt?"Auto-refreshes every 25 seconds while visible":"Waiting for first refresh"}
+        <section className="admin-filters admin-overview-filters" aria-label="Overview filters"><div>
+          <small role="status"><span className={error?"admin-offline-dot":"admin-live-dot"}/>{error?"Refresh failed":checkedAt?"Auto-refreshes every 25 seconds while visible":"Waiting for first snapshot"}
           {checkedAt&&<> · <time dateTime={overview?.generated_at??new Date(checkedAt).toISOString()}>Updated {new Date(overview?.generated_at??checkedAt).toLocaleTimeString()}</time></>}</small></div>
           <div className="admin-range" role="group" aria-label="Activity range">{[7,14,30,90].map(value=><button type="button" key={value} aria-pressed={days===value} onClick={()=>setDays(value)}>{value}d</button>)}</div>
         </section>
@@ -175,7 +176,7 @@ export default function Admin(){
           <span className="admin-feature-icon" aria-hidden="true"><Icon/></span><div><span>{label}</span><b>{overview.counts[key] ?? 0}</b></div>
         </article>)}</div>
         <div className="admin-grid">
-          <section><p className="admin-eyebrow">Recent activity · UTC</p><h2>Workspace changes</h2><MiniBars points={overview.activity??[]} field="changes"/><p className="mute sm">Includes synced tasks, habits, notes and trackers. Counts may include more than one change per record.</p></section>
+          <section><p className="admin-eyebrow">Recent activity · UTC</p><h2>Workspace changes</h2><MiniBars points={overview.activity??[]} field="changes"/><p className="mute sm">Counts changes received by DayLoop from tasks, habits, notes and trackers. Offline activity appears after it syncs.</p></section>
           <section><p className="admin-eyebrow">Last 60 minutes</p><h2>Activity by module</h2><div className="admin-live-list">{overview.recent?.length?overview.recent.map(item=><div key={item.entity}><span>{activityNames[item.entity]??"Workspace updates"}</span><b>{item.count}</b></div>):<p className="mute">No synced changes in the last hour.</p>}</div></section>
           <section><h2>User creation</h2><MiniBars points={overview.user_creations} field="users"/></section>
           <section><h2>Task creation</h2><MiniBars points={overview.task_creations} field="tasks"/></section>
@@ -198,7 +199,9 @@ export default function Admin(){
       </>}
       {tab==="users"&&!member&&<>
         <section className="admin-user-toolbar"><div><h2>Workspace members</h2><p>{total} accounts · Tap a member to manage records</p></div><button className="admin-primary" onClick={()=>{setActionError("");setEditor({...emptyEditor})}}><UserPlus size={17}/>Create user</button>
-        <form onSubmit={event=>{event.preventDefault();setPage(1);setQuery(search.trim())}}><label className="admin-search"><Search size={18}/><input aria-label="Search users" placeholder="Name, username or email" value={search} onChange={event=>setSearch(event.target.value)}/></label><button className="admin-refresh">Search</button></form></section>
+        <form onSubmit={event=>{event.preventDefault();setPage(1);setQuery(search.trim())}}><label className="admin-search"><Search size={18}/><input aria-label="Search users" placeholder="Name, username or email" value={search} maxLength={200} onChange={event=>setSearch(event.target.value)}/></label><button className="admin-refresh">Search</button>
+        <select aria-label="Account status" value={userStatus} onChange={event=>{setPage(1);setUserStatus(event.target.value)}}><option value="all">All accounts</option><option value="active">Active</option><option value="disabled">Disabled</option></select>
+        </form></section>
         <ul className="admin-directory" aria-label="Workspace members">{users.map(user=><li key={user.id}>
           <button type="button" className="admin-directory-row" aria-label={"Open workspace for "+userLabel(user)} id={"admin-member-"+user.id} onClick={()=>{setActionError("");setMemberId(user.id)}}>
             <span aria-hidden="true" className="admin-avatar">{userLabel(user).slice(0,1).toUpperCase()}</span>
@@ -210,7 +213,10 @@ export default function Admin(){
         <div className="admin-pagination"><button className="admin-refresh" disabled={loading||page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft/>Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/50))}</span><button className="admin-refresh" disabled={loading||page*50>=total} onClick={()=>setPage(p=>p+1)}>Next<ChevronRight/></button></div>
       </>}
       {tab==="feedback"&&<div className="admin-feedback">{feedback.map(item=><article key={item.id}><div><b>Feedback</b><small>{new Date(item.created_at).toLocaleString()} · {item.page}</small></div><p>{item.message}</p><button disabled={working} aria-label="Delete feedback" onClick={()=>void execute(()=>adminFetch("/feedback/"+item.id,{method:"DELETE"}))}><Trash2/></button></article>)}{!feedback.length&&<p className="admin-empty">No feedback yet.</p>}</div>}
-      {tab==="audit"&&<div className="audit-list">{audit.map(item=><article key={item.id}><time>{new Date(item.created_at).toLocaleString()}</time><b>{item.action} · {item.target_type}</b><small>{item.reason_code?.replace(/_/g," ")||"Account or system action"}</small></article>)}{!audit.length&&<p className="admin-empty">No admin actions yet.</p>}</div>}
+      {tab==="audit"&&<><div className="admin-filters">
+        <label>Period<select value={auditRange} onChange={event=>{setListPage(1);setAuditRange(event.target.value)}}><option value="">All dates</option>{[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}</select></label>
+        <label>Action<select value={auditAction} onChange={event=>{setListPage(1);setAuditAction(event.target.value)}}><option value="all">All actions</option>{["create","update","delete","archive","restore"].map(action=><option value={action} key={action}>{action}</option>)}</select></label>
+      </div><div className="audit-list">{audit.map(item=><article key={item.id}><time>{new Date(item.created_at).toLocaleString()}</time><b>{item.action} · {item.target_type}</b><small>{item.reason_code?.replace(/_/g," ")||"Account or system action"}</small></article>)}{!audit.length&&!loading&&!error&&<p className="admin-empty">{auditRange||auditAction!=="all"?"No actions match these filters.":"No admin actions recorded yet."}</p>}</div></>}
       {(tab==="feedback"||tab==="audit")&&<div className="admin-pagination"><button className="admin-refresh" disabled={loading||listPage<=1} onClick={()=>setListPage(n=>n-1)}><ChevronLeft/>Previous</button><span>Page {listPage} of {Math.max(1,Math.ceil(listTotal/20))}</span><button className="admin-refresh" disabled={loading||listPage*20>=listTotal} onClick={()=>setListPage(n=>n+1)}>Next<ChevronRight/></button></div>}
     </main>
     {editor&&<Modal title={editor.mode==="create"?"Create workspace account":"Edit workspace account"} onClose={()=>{if(!working)setEditor(null)}}><form className="admin-editor" onSubmit={event=>{event.preventDefault();saveEditor()}}>

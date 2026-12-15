@@ -20,6 +20,7 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
       id:"00000000-0000-0000-0000-000000000001",display_name:"Member One",email:"member@example.test",
       is_owner:false,created_at:"2026-12-01",
     }],total:1}});
+    if(path==="/audit")return route.fulfill({json:{items:[{id:"audit-1",action:"archive",target_type:"tasks",reason_code:"member_request",created_at:"2026-12-15T09:00:00Z"}],total:1}});
     if(path==="/feedback")return route.fulfill({json:{items:[],total:25}});
     if(path?.includes("/records/tasks")){
       if(request.method()==="POST"){
@@ -70,5 +71,12 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   await expect(page.getByText("Record restored.",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Back to members"}).click();
   await expect(page.getByRole("button",{name:"Open workspace for Member One"})).toBeFocused();
+  await page.getByLabel("Account status").selectOption("disabled");
+  await expect.poll(()=>calls.includes("/users?limit=50&page=1&search=&status=disabled")).toBeTruthy();
+  await page.getByRole("button",{name:"Audit",exact:true}).click();
+  await expect(page.getByText("member request",{exact:true})).toBeVisible();
+  await page.getByLabel("Period").selectOption("7");
+  await page.getByLabel("Action").selectOption("archive");
+  await expect.poll(()=>calls.includes("/audit?limit=20&page=1&days=7&action=archive")).toBeTruthy();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
