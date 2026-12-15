@@ -2,23 +2,35 @@ import {useEffect,useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {apiRequest} from "../lib/api";
 import {activeLocalOwner,createMediaFolder,listMediaFolders,moveMediaToFolder,canPickFolder,chooseFolder,folderStatus,importMedia,isAndroidLocal,linkMedia,listMedia,localMediaScope,localTarget,readMedia,saveLocalBackup,type ImportItem,type MediaEntry,type Target} from "../lib/localMedia";
+import * as localEngine from "../lib/localMedia";
 import {decodeLocalMediaBackup,encodeLocalMediaBackup} from "../lib/localMediaBackup";
-import {File, FileAudio, Film, Folder, Images, Maximize2, Minimize2, Paperclip, Search, Upload} from "lucide-react";
+import {File, FileAudio, Film, Folder, Images, LayoutGrid, List, MoreHorizontal, Maximize2, Minimize2, Paperclip, Search, Upload} from "lucide-react";
 import {Modal} from "./ui";
 import "../styles/local-media.css";
 
 type Folder={name?:string;available:boolean};
 type Legacy={id:string;name:string;file_id:string};
-type Preview={name:string;mime:string;url:string;id:string};
+type Preview=MediaEntry & {url:string};
 type NoteOption={id:string;title:string};
 const imagePreview=/^image\/(png|jpeg|gif|webp|avif|bmp)$/i;
+const supportedPreview=/^(video\/(mp4|webm)|audio\/(mpeg|mp4|wav|ogg|webm))$/i;
+const MiB=1048576;
+const engine=localEngine as typeof localEngine & {
+  readMedia(scope:string,entry:MediaEntry,maxBytes:number):Promise<Blob>;
+  openMediaExternally(scope:string,file:MediaEntry):Promise<void>;
+  renameMedia(scope:string,id:string,name:string):Promise<unknown>;
+  duplicateMedia(scope:string,id:string):Promise<unknown>;
+  replaceMedia(scope:string,id:string,file:File):Promise<unknown>;
+  removeMedia(scope:string,id:string):Promise<unknown>;
+};
+function fileKind(item:MediaEntry){return item.mime.startsWith("image/")?"Image":item.mime.startsWith("video/")?"Video":item.mime.startsWith("audio/")?"Audio":"File";}
 function Thumbnail({scope,item}:{scope:string;item:MediaEntry}) {
   const node=useRef<HTMLSpanElement>(null);
   const [url,setUrl]=useState("");
   useEffect(()=>{
-    if(!imagePreview.test(item.mime)||!node.current)return;
+    if(!imagePreview.test(item.mime)||item.size>2*MiB||!node.current)return;
     let url="",active=true;
-    function load(){void readMedia(scope,item).then(blob=>{if(active){url=URL.createObjectURL(blob);setUrl(url);}}).catch(()=>{});}
+    function load(){void engine.readMedia(scope,item,2*MiB).then(blob=>{if(active){url=URL.createObjectURL(blob);setUrl(url);}}).catch(()=>{});}
     const observer=typeof IntersectionObserver==="undefined"?null:new IntersectionObserver(records=>{
       if(records.some(record=>record.isIntersecting)){observer?.disconnect();load();}
     },{rootMargin:"100px"});
@@ -74,6 +86,10 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
   const [search,setSearch]=useState("");
   const [attachedOnly,setAttachedOnly]=useState(false);
   const [type,setType]=useState("all");
+  const [grid,setGrid]=useState(false);
+  const [fileActions,setFileActions]=useState<MediaEntry|null>(null);
+  const [rename,setRename]=useState<string|null>(null);
+  const [deleteConfirm,setDeleteConfirm]=useState(false);
   const [maximized,setMaximized]=useState(false);
   const [selectedNote,setSelectedNote]=useState("");
   const [noteSearch,setNoteSearch]=useState("");
@@ -96,6 +112,20 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
       setError(e instanceof Error?e.message:"Local storage operation failed.");
     }).finally(()=>setBusy(false));
   }
+  function showFile(item:MediaEntry){
+    setSelectedNote("");setNoteSearch("");setMoveFolder(null);
+    setFileActions(null);
+    setPreview({...item,url:""});
+    if((imagePreview.test(item.mime)||supportedPreview.test(item.mime))&&item.size<=8*MiB)act(async()=>{
+      const blob=await engine.readMedia(scope,item,8*MiB);
+      const url=URL.createObjectURL(blob);
+      setPreview(current=>{
+        if(current?.id!==item.id){URL.revokeObjectURL(url);return current;}
+        return {...item,url};
+      });
+    });
+  }
+  function closeActions(){setFileActions(null);setRename(null);setDeleteConfirm(false);}
   async function reload(){setRows(await listMedia(scope));}
   function pick(p:"media"|"backup"){
     act(async()=>{
@@ -144,18 +174,42 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
       {target?<Paperclip aria-hidden="true"/>:<Images aria-hidden="true"/>}{target?"Local attachments":"Media library"}
     </button>
     {open&&<Modal title={target?"Local attachments":"Media library"} className={maximized?"media-modal media-maximized":"media-modal"} onClose={()=>{
-      if(preview){setPreview(null);setMaximized(false);}else setOpen(false);
+      if(preview){setPreview(null);setMaximized(false);}else if(fileActions)closeActions();else setOpen(false);
     }}>
-      {preview?<div className="media-viewer">
+      {fileActions?<section className="media-file-actions" aria-label="File actions">
+        <button className="btn" type="button" onClick={closeActions}>Back to files</button>
+        <h3>{fileActions.name}</h3>
+        {rename!==null?<form className="media-actions" onSubmit={event=>{event.preventDefault();act(async()=>{
+          await engine.renameMedia(scope,fileActions.id,rename);await reload();closeActions();setNotice("File renamed.");
+        });}}><label className="field">File name<input value={rename} onChange={event=>setRename(event.target.value)} maxLength={255} required/></label><button className="btn pri" disabled={disabled}>Save name</button></form>
+        :deleteConfirm?<div role="group" aria-label="Confirm file removal"><p>Remove this DayLoop copy and its links? Files outside DayLoop are not deleted.</p>
+          <button className="btn" type="button" onClick={()=>setDeleteConfirm(false)}>Cancel</button>
+          <button className="btn pri" type="button" disabled={disabled} onClick={()=>act(async()=>{
+            await engine.removeMedia(scope,fileActions.id);await reload();closeActions();setNotice("File removed from DayLoop.");
+          })}>Delete file</button></div>
+        :<div className="media-file-command-list">
+          <button className="btn" type="button" onClick={()=>setRename(fileActions.name)}>Rename</button>
+          {!target&&<button className="btn" type="button" onClick={()=>showFile(fileActions)}>Move or attach to note</button>}
+          <button className="btn" type="button" disabled={disabled} onClick={()=>act(async()=>{
+            await engine.duplicateMedia(scope,fileActions.id);await reload();closeActions();setNotice("Copy created.");
+          })}>Duplicate</button>
+          <label className="field">Replace original<input type="file" disabled={disabled} onChange={event=>{
+            const file=event.currentTarget.files?.[0];event.currentTarget.value="";
+            if(file)act(async()=>{await engine.replaceMedia(scope,fileActions.id,file);await reload();closeActions();setNotice("Original replaced. Links kept.");});
+          }}/></label>
+          <button className="btn" type="button" onClick={()=>setDeleteConfirm(true)}>Delete</button>
+        </div>}
+      </section>:preview?<div className="media-viewer">
         <div className="media-actions"><button className="btn sm" type="button" onClick={()=>{setPreview(null);setMaximized(false);}}>Back to gallery</button>
           <button className="btn sm" type="button" onClick={()=>setMaximized(!maximized)}>{maximized?<Minimize2 aria-hidden="true"/>:<Maximize2 aria-hidden="true"/>}{maximized?"Restore size":"Maximize preview"}</button>
         </div>
         <h3>{preview.name}</h3>
-        {imagePreview.test(preview.mime)?<img src={preview.url} alt={preview.name}/>
-          :/^video\/(mp4|webm)$/.test(preview.mime)?<video controls src={preview.url}/>
-          :/^audio\/(mpeg|mp4|wav|ogg|webm)$/.test(preview.mime)?<audio controls src={preview.url}/>
-          :<p className="mute">This format has no in-app preview. The original is unchanged.</p>}
-        {!isAndroidLocal?<a className="btn" href={preview.url} download={preview.name}>Download original</a>:<p className="mute sm">The original is in your selected device folder.</p>}
+        {preview.url&&imagePreview.test(preview.mime)?<img src={preview.url} alt={preview.name}/>
+          :preview.url&&/^video\/(mp4|webm)$/.test(preview.mime)?<video controls src={preview.url}/>
+          :preview.url&&/^audio\/(mpeg|mp4|wav|ogg|webm)$/.test(preview.mime)?<audio controls src={preview.url}/>
+          :<p className="mute">{busy?"Loading preview…":"No in-app preview for this type or file size."}</p>}
+        {isAndroidLocal?<button type="button" className="btn" disabled={disabled} onClick={()=>act(()=>engine.openMediaExternally(scope,preview))}>Open with…</button>
+        :<button type="button" className="btn" disabled={disabled} onClick={()=>act(async()=>download(await readMedia(scope,preview),preview.name))}>Download original</button>}
         {!target&&<details className="media-move"><summary>Move to folder</summary>
           <fieldset className="media-note-picker"><legend>Choose destination</legend>
             <div className="media-note-list">{["",...folders].map(destination=><label className="media-note-choice" key={destination}>
@@ -180,16 +234,17 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           </fieldset>
         </form>}
       </div>:<>
-        <p className="mute sm">Originals and links stay on this device. They don’t sync across devices.</p>
+        <p className="media-device-label mute sm">On this device · No cloud sync</p>
         <div className="media-toolbar">{folder}
           <button className="btn pri" type="button" disabled={!canImport} onClick={()=>upload.current?.click()}><Upload aria-hidden="true"/>{target?"Import and attach":"Import files"}</button>
+          <button type="button" className="btn media-layout-toggle" aria-label={grid?"List layout":"Grid layout"} onClick={()=>setGrid(!grid)}>{grid?<List aria-hidden="true"/>:<LayoutGrid aria-hidden="true"/>}</button>
           <input ref={upload} type="file" multiple hidden aria-label="Import original files" onChange={e=>{
             const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value="";
             if(files.length)act(async()=>{await importMedia(scope,files.map(file=>({name:file.name,mime:file.type,targets:target?[targetKey]:[],blob:file,folder:target?undefined:path})));await reload();setNotice(`${files.length} original(s) saved locally.`);});
           }}/>
         </div>
         {!target&&<section className="media-folders" aria-label="Gallery folders">
-          <nav className="media-actions" aria-label="Folder path">
+          <nav className="media-folder-path" aria-label="Folder path">
             <button type="button" className="btn sm" disabled={!path} onClick={()=>{setPath("");setPage(1);}}>Media root</button>
             {path&&path.split("/").map((segment,index,parts)=><button className="btn sm" type="button" key={parts.slice(0,index+1).join("/")} aria-current={index===parts.length-1?"location":undefined} onClick={()=>{setPath(parts.slice(0,index+1).join("/"));setPage(1);}}>{segment}</button>)}
           </nav>
@@ -210,12 +265,11 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           </div>
         </div>
         {target&&<label className="media-toggle"><input type="checkbox" checked={attachedOnly} onChange={e=>{setAttachedOnly(e.target.checked);setPage(1);}}/> Show attached only</label>}
-        {!visible.length&&<div className="media-empty"><Images aria-hidden="true"/><b>{rows.length?"No matching files":"No local files yet"}</b><small>{rows.length?"Try different filters.":"Import up to 25 MiB per file."}</small></div>}
-        <ul className="media-gallery">{visible.map(item=>{
+        {!visible.length&&<div className="media-empty"><Images aria-hidden="true"/><b>{rows.length?"No matching files":"No local files yet"}</b><small>{rows.length?"Try different filters.":"Import files from this device."}</small></div>}
+        <ul className={`media-gallery ${grid?"media-gallery-grid":"media-gallery-list"}`}>{visible.map(item=>{
           const attached=item.targets.includes(targetKey);
-          return <li key={item.id}><button className="media-tile" type="button" disabled={disabled} aria-label={`Preview ${item.name}`} onClick={()=>act(async()=>{
-            const blob=await readMedia(scope,item);setSelectedNote("");setNoteSearch("");setMoveFolder(null);setPreview({id:item.id,name:item.name,mime:item.mime,url:URL.createObjectURL(blob)});
-          })}><Thumbnail scope={scope} item={item}/><span><strong>{item.name}</strong><small>{(item.size/1048576).toFixed(2)} MiB{attached?" · Attached":""}</small></span></button>
+          return <li key={item.id}><button className="media-tile" type="button" disabled={disabled} aria-label={`Preview ${item.name}`} onClick={()=>showFile(item)}><Thumbnail scope={scope} item={item}/><span><strong>{item.name}</strong><small>{fileKind(item)} · {(item.size/MiB).toFixed(2)} MiB{attached?" · Attached":""}</small></span></button>
+          <button type="button" className="btn media-more" disabled={disabled} aria-label={`Actions for ${item.name}`} onClick={()=>{closeActions();setFileActions(item);}}><MoreHorizontal size={18} aria-hidden="true"/></button>
           {target&&<button type="button" className="btn sm" disabled={disabled} aria-label={`${attached?"Detach":"Attach"} ${item.name}`} onClick={()=>act(async()=>{await linkMedia(scope,item.id,targetKey,!attached);await reload();})}>{attached?"Detach":"Attach"}</button>}</li>;
         })}</ul>
         {visible.length<matching.length&&<button type="button" className="btn" onClick={()=>setPage(page+1)}>Show more files</button>}
