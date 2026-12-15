@@ -1,14 +1,33 @@
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {apiRequest} from "../lib/api";
 import {activeLocalOwner,canPickFolder,chooseFolder,folderStatus,importMedia,isAndroidLocal,linkMedia,listMedia,localMediaScope,localTarget,readMedia,saveLocalBackup,type ImportItem,type MediaEntry,type Target} from "../lib/localMedia";
 import {decodeLocalMediaBackup,encodeLocalMediaBackup} from "../lib/localMediaBackup";
+import {File, FileAudio, Film, Images, Maximize2, Minimize2, Paperclip, Search, Upload} from "lucide-react";
 import {Modal} from "./ui";
 import "../styles/local-media.css";
 
 type Folder={name?:string;available:boolean};
 type Legacy={id:string;name:string;file_id:string};
-type Preview={name:string;mime:string;url:string};
+type Preview={name:string;mime:string;url:string;id:string};
+type NoteOption={id:string;title:string};
+const imagePreview=/^image\/(png|jpeg|gif|webp|avif|bmp)$/i;
+function Thumbnail({scope,item}:{scope:string;item:MediaEntry}) {
+  const node=useRef<HTMLSpanElement>(null);
+  const [url,setUrl]=useState("");
+  useEffect(()=>{
+    if(!imagePreview.test(item.mime)||!node.current)return;
+    let url="",active=true;
+    function load(){void readMedia(scope,item).then(blob=>{if(active){url=URL.createObjectURL(blob);setUrl(url);}}).catch(()=>{});}
+    const observer=typeof IntersectionObserver==="undefined"?null:new IntersectionObserver(records=>{
+      if(records.some(record=>record.isIntersecting)){observer?.disconnect();load();}
+    },{rootMargin:"100px"});
+    if(observer)observer.observe(node.current);else load();
+    return ()=>{active=false;observer?.disconnect();if(url)URL.revokeObjectURL(url);};
+  },[item,scope]);
+  const Icon=item.mime.startsWith("video/")?Film:item.mime.startsWith("audio/")?FileAudio:item.mime.startsWith("image/")?Images:File;
+  return <span className="media-tile-thumb" ref={node}>{url?<img src={url} alt="" loading="lazy"/>:<Icon aria-hidden="true"/>}</span>;
+}
 
 function download(blob:Blob,name:string) {
   const url=URL.createObjectURL(blob);
@@ -31,10 +50,13 @@ function LegacyExport() {
     </>}
   </details>;
 }
-export default function LocalMedia({target}:{target?:Target}) {
-  return <MediaLibrary key={activeLocalOwner()} target={target}/>;
+export default function LocalMedia({target,notes=[]}:{target?:Target;notes?:NoteOption[]}) {
+  return <MediaLibrary key={activeLocalOwner()} target={target} notes={notes}/>;
 }
-function MediaLibrary({target}:{target?:Target}) {
+export function LocalMediaStorage(){
+  return <MediaLibrary key={activeLocalOwner()} storage notes={[]}/>;
+}
+function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOption[];storage?:boolean}) {
   const owner=activeLocalOwner(), targetKey=target?localTarget(target):"";
   const [open,setOpen]=useState(false);
   const [scope,setScope]=useState("");
@@ -46,15 +68,20 @@ function MediaLibrary({target}:{target?:Target}) {
   const [notice,setNotice]=useState("");
   const [search,setSearch]=useState("");
   const [attachedOnly,setAttachedOnly]=useState(false);
+  const [type,setType]=useState("all");
+  const [maximized,setMaximized]=useState(false);
+  const [selectedNote,setSelectedNote]=useState("");
+  const [page,setPage]=useState(1);
+  const upload=useRef<HTMLInputElement>(null);
   const [preview,setPreview]=useState<Preview|null>(null);
   const supportsFolder=canPickFolder();
   useEffect(()=>{if(!open)return;let active=true;
     void localMediaScope(owner).then(async key=>{
-      const [entries,mediaFolder,backupFolder]=await Promise.all([listMedia(key),folderStatus(key,"media"),folderStatus(key,"backup")]);
+      const [entries,mediaFolder,backupFolder]=await Promise.all([listMedia(key),folderStatus(key,"media"),storage?folderStatus(key,"backup"):Promise.resolve({available:false})]);
       if(active){setScope(key);setRows(entries);setMedia(mediaFolder);setBackup(backupFolder);}
     }).catch(()=>{if(active)setError("Local storage could not open.");});
     return ()=>{active=false;};
-  },[owner,open]);
+  },[owner,open,storage]);
   useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview.url);},[preview]);
   function act(fn:()=>Promise<void>) {
     setBusy(true);setError("");setNotice("");
@@ -70,40 +97,26 @@ function MediaLibrary({target}:{target?:Target}) {
       (p==="media"?setMedia:setBackup)({name:selected.name,available:true});
     });
   }
-  const visible=rows.filter(r=>r.name.toLowerCase().includes(search.trim().toLowerCase())&&(!attachedOnly||r.targets.includes(targetKey)));
+  const matching=rows.filter(r=>r.name.toLowerCase().includes(search.trim().toLowerCase())
+    &&(type==="all"|| (type==="other"?!/^(image|video|audio)\//.test(r.mime):r.mime.startsWith(type+"/")))
+    &&(!attachedOnly||r.targets.includes(targetKey)));
+  const visible=matching.slice(0,page*24);
   const disabled=busy||!scope;
   const canImport=!disabled&&(!supportsFolder||media.available);
-  return <details className="card" onToggle={e=>{setOpen(e.currentTarget.open);if(!e.currentTarget.open)setPreview(null);}}>
-    <summary>{target?"Local attachments":"Media library"}</summary>
-    {open&&<>
-      <p className="mute sm">Originals and links stay on this device. They do not sync to other devices.</p>
-      {supportsFolder?<div className="drive-file-actions">
-        <button className="btn sm" type="button" disabled={disabled} onClick={()=>pick("media")}>{media.available?"Media folder":"Choose media folder"}</button>
-        <small>{media.available?media.name:media.name?"Folder permission needed":"Pick a folder on this device"}</small>
-      </div>:<p className="mute sm">Folder access isn’t supported here. Imports stay in this browser; download a backup before clearing site data.</p>}
-      <label className="field">{target?"Import and attach":"Import originals"} (up to 25 MiB each)
-        <input type="file" multiple disabled={!canImport} onChange={e=>{
-          const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value="";
-          if(files.length)act(async()=>{await importMedia(scope,files.map(file=>({name:file.name,mime:file.type,targets:target?[targetKey]:[],blob:file})));await reload();setNotice(`${files.length} original(s) saved locally.`);});
-        }}/>
-      </label>
-      <label className="field">Search files<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-      {target&&<label className="drive-attached"><input type="checkbox" checked={attachedOnly} onChange={e=>setAttachedOnly(e.target.checked)}/> Attached only</label>}
-      {!visible.length&&<p className="mute">{rows.length?"No files match.":"No local media yet."}</p>}
-      <ul className="drive-files">{visible.map(item=>{
-        const attached=item.targets.includes(targetKey);
-        return <li key={item.id}>
-          <div className="drive-file-name"><strong>{item.name}</strong><small>{(item.size/1048576).toFixed(2)} MiB{attached?" · Attached":""}</small></div>
-          <div className="drive-file-actions">
-            <button type="button" className="btn sm" disabled={disabled} aria-label={`Preview ${item.name}`} onClick={()=>act(async()=>{const blob=await readMedia(scope,item);setPreview({name:item.name,mime:item.mime,url:URL.createObjectURL(blob)});})}>Preview</button>
-            {target&&<button type="button" className="btn sm" disabled={disabled} aria-label={`${attached?"Detach":"Attach"} ${item.name}`} onClick={()=>act(async()=>{await linkMedia(scope,item.id,targetKey,!attached);await reload();})}>{attached?"Detach":"Attach"}</button>}
-          </div>
-        </li>;
-      })}</ul>
-      {!target&&<details>
+  const status=<>{busy&&<p role="status">Working with local storage…</p>}
+    {notice&&<p role="status">{notice}</p>}
+    {error&&<p role="alert" className="err">{error}</p>}</>;
+  const folder=supportsFolder?<div className="media-actions">
+    <button className="btn sm" type="button" disabled={disabled} onClick={()=>pick("media")}>{media.available?"Media folder":"Choose media folder"}</button>
+    <small>{media.available?media.name:"Pick a folder on this device"}</small>
+  </div>:<p className="mute sm">Files stay in this browser. Back them up before clearing site data.</p>;
+  if(storage)return <details className="media-storage" onToggle={event=>setOpen(event.currentTarget.open)}>
+    <summary>Local media and backups</summary>
+    {open&&<>{folder}
+      {storage&&<details className="media-backup">
         <summary>Local media backup</summary>
         <p className="mute sm">Includes original files and their task/note links, not your entire workspace. Keep a copy on a different device if you want protection from phone loss.</p>
-        {supportsFolder&&<div className="drive-file-actions"><button className="btn sm" type="button" disabled={disabled} onClick={()=>pick("backup")}>Choose backup folder</button><small>{backup.name}</small></div>}
+        {supportsFolder&&<div className="media-actions"><button className="btn sm" type="button" disabled={disabled} onClick={()=>pick("backup")}>Choose backup folder</button><small>{backup.name}</small></div>}
         <button className="btn" type="button" disabled={disabled||!rows.length||(isAndroidLocal&&!backup.available)} onClick={()=>act(async()=>{
           const items:ImportItem[]=[];
           for(const r of await listMedia(scope))items.push({name:r.name,mime:r.mime,targets:r.targets,blob:await readMedia(scope,r)});
@@ -118,18 +131,57 @@ function MediaLibrary({target}:{target?:Target}) {
           }}/>
         </label>
       </details>}
-      {!target&&<LegacyExport/>}
-      {preview&&<Modal className="drive-preview-modal" title={`Preview: ${preview.name}`} onClose={()=>setPreview(null)}>
-        {/^(image\/(png|jpeg|gif|webp|avif|bmp))$/.test(preview.mime)?<img className="drive-preview-image" src={preview.url} alt={preview.name}/>
-        :/^(video\/(mp4|webm))$/.test(preview.mime)?<video className="drive-preview-image" controls src={preview.url}/>
-        :/^(audio\/(mpeg|mp4|wav|ogg|webm))$/.test(preview.mime)?<audio controls src={preview.url}/>
-        :<p className="mute">This file type is not previewed in-app.</p>}
-        {!isAndroidLocal&&<a className="btn" href={preview.url} download={preview.name}>Download original</a>}
-        {isAndroidLocal&&<p className="mute sm">The original is in your selected device folder.</p>}
-      </Modal>}
-      {busy&&<p role="status">Working with local storage…</p>}
-      {notice&&<p role="status">{notice}</p>}
-      {error&&<p role="alert" className="err">{error}</p>}
-    </>}
+      <LegacyExport/>{status}</>}
   </details>;
+  return <>
+    <button className="btn media-launch" type="button" onClick={()=>{setOpen(true);setAttachedOnly(Boolean(target));}}>
+      {target?<Paperclip aria-hidden="true"/>:<Images aria-hidden="true"/>}{target?"Local attachments":"Media library"}
+    </button>
+    {open&&<Modal title={target?"Local attachments":"Media library"} className={maximized?"media-modal media-maximized":"media-modal"} onClose={()=>{
+      if(preview){setPreview(null);setMaximized(false);}else setOpen(false);
+    }}>
+      {preview?<div className="media-viewer">
+        <div className="media-actions"><button className="btn sm" type="button" onClick={()=>{setPreview(null);setMaximized(false);}}>Back to gallery</button>
+          <button className="btn sm" type="button" onClick={()=>setMaximized(!maximized)}>{maximized?<Minimize2 aria-hidden="true"/>:<Maximize2 aria-hidden="true"/>}{maximized?"Restore size":"Maximize preview"}</button>
+        </div>
+        <h3>{preview.name}</h3>
+        {imagePreview.test(preview.mime)?<img src={preview.url} alt={preview.name}/>
+          :/^video\/(mp4|webm)$/.test(preview.mime)?<video controls src={preview.url}/>
+          :/^audio\/(mpeg|mp4|wav|ogg|webm)$/.test(preview.mime)?<audio controls src={preview.url}/>
+          :<p className="mute">This format has no in-app preview. The original is unchanged.</p>}
+        {!isAndroidLocal?<a className="btn" href={preview.url} download={preview.name}>Download original</a>:<p className="mute sm">The original is in your selected device folder.</p>}
+        {!target&&notes.length>0&&<form className="media-actions" onSubmit={event=>{event.preventDefault();
+          if(!notes.some(note=>note.id===selectedNote))return;
+          act(async()=>{await linkMedia(scope,preview.id,localTarget({kind:"note",id:selectedNote}),true);await reload();setNotice("Attached to note on this device.");});
+        }}>
+          <label className="field">Existing note<select value={selectedNote} onChange={e=>setSelectedNote(e.target.value)} required>
+            <option value="">Choose a note</option>{notes.map(note=><option value={note.id} key={note.id}>{note.title}</option>)}
+          </select></label><button className="btn pri" disabled={disabled||!selectedNote}>Attach to note</button>
+        </form>}
+      </div>:<>
+        <p className="mute sm">Originals and links stay on this device. They don’t sync across devices.</p>
+        <div className="media-toolbar">{folder}
+          <button className="btn pri" type="button" disabled={!canImport} onClick={()=>upload.current?.click()}><Upload aria-hidden="true"/>{target?"Import and attach":"Import files"}</button>
+          <input ref={upload} type="file" multiple hidden aria-label="Import original files" onChange={e=>{
+            const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value="";
+            if(files.length)act(async()=>{await importMedia(scope,files.map(file=>({name:file.name,mime:file.type,targets:target?[targetKey]:[],blob:file})));await reload();setNotice(`${files.length} original(s) saved locally.`);});
+          }}/>
+        </div>
+        <div className="media-filters"><label className="field">Search files<span className="media-search"><Search aria-hidden="true"/><input type="search" placeholder="File name" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></span></label>
+          <label className="field">File type<select value={type} onChange={e=>{setType(e.target.value);setPage(1);}}><option value="all">All types</option><option value="image">Images</option><option value="video">Videos</option><option value="audio">Audio</option><option value="other">Other files</option></select></label>
+        </div>
+        {target&&<label className="media-toggle"><input type="checkbox" checked={attachedOnly} onChange={e=>{setAttachedOnly(e.target.checked);setPage(1);}}/> Show attached only</label>}
+        {!visible.length&&<div className="media-empty"><Images aria-hidden="true"/><b>{rows.length?"No matching files":"No local files yet"}</b><small>{rows.length?"Try different filters.":"Import up to 25 MiB per file."}</small></div>}
+        <ul className="media-gallery">{visible.map(item=>{
+          const attached=item.targets.includes(targetKey);
+          return <li key={item.id}><button className="media-tile" type="button" disabled={disabled} aria-label={`Preview ${item.name}`} onClick={()=>act(async()=>{
+            const blob=await readMedia(scope,item);setSelectedNote("");setPreview({id:item.id,name:item.name,mime:item.mime,url:URL.createObjectURL(blob)});
+          })}><Thumbnail scope={scope} item={item}/><span><strong>{item.name}</strong><small>{(item.size/1048576).toFixed(2)} MiB{attached?" · Attached":""}</small></span></button>
+          {target&&<button type="button" className="btn sm" disabled={disabled} aria-label={`${attached?"Detach":"Attach"} ${item.name}`} onClick={()=>act(async()=>{await linkMedia(scope,item.id,targetKey,!attached);await reload();})}>{attached?"Detach":"Attach"}</button>}</li>;
+        })}</ul>
+        {visible.length<matching.length&&<button type="button" className="btn" onClick={()=>setPage(page+1)}>Show more files</button>}
+      </>}
+      {status}
+    </Modal>}
+  </>;
 }

@@ -1,3 +1,4 @@
+import { LocalMediaStorage } from "../components/LocalMedia";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, ApiRequestError } from "../lib/api";
@@ -103,6 +104,7 @@ export default function Settings(){
     <div className="settings-layout">
       <OfflineRecovery />
       <UpiAccountSettings />
+      <Card><CardHead title="Storage" /><div className="settings-section"><LocalMediaStorage /></div></Card>
       <Card><CardHead title="About DayLoop" /><div className="settings-section"><ReleaseInfo about /></div></Card>
       {showAdmin&&<Card><CardHead title="Administration" />
         {canOpenAdmin ? <>

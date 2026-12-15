@@ -395,9 +395,8 @@ export default function Notes() {
     <div className="notes-workspace">
       <header className="notes-workspace-head">
         <div><span className="mono">KNOWLEDGE SPACE</span><h1>Notes</h1><p>Capture ideas, structure plans, and keep long-form thinking in one place.</p></div>
-        <div className="notes-head-actions"><span>{notes.data?.length ?? 0} pages</span><button className="btn pri" onClick={showNew}><Plus className="ic" />New note</button></div>
+        <div className="notes-head-actions"><span>{notes.data?.length ?? 0} pages</span><LocalMedia notes={notes.data??[]}/><button className="btn pri" onClick={showNew}><Plus className="ic" />New note</button></div>
       </header>
-      <LocalMedia />
       <div className="notebook">
         <aside className="notebook-index" aria-label="Note library">
           <div className="notebook-index-head">
