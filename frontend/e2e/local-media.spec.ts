@@ -89,6 +89,18 @@ for(const picker of ["fallback","folder"] as const){
     await editor.getByRole("button",{name:"Attach Original.txt",exact:true}).click();
     await expect(editor.getByRole("button",{name:"Detach Original.txt"})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+    // The file is managed locally, but unsupported/large video must not be buffered for preview.
+    await editor.getByLabel("Import original files").setInputFiles({
+      name:"Large clip.mkv",mimeType:"video/x-matroska",buffer:Buffer.alloc(26*1024*1024),
+    });
+    await editor.getByRole("button",{name:"Preview Large clip.mkv"}).click();
+    await expect(editor.getByText("No in-app preview for this type or file size.")).toBeVisible();
+    await expect(editor.locator("video")).toHaveCount(0);
+    await editor.getByRole("button",{name:"Back to gallery"}).click();
+    await editor.getByRole("button",{name:"Actions for Large clip.mkv"}).click();
+    await editor.getByRole("button",{name:"Delete",exact:true}).click();
+    await editor.getByRole("button",{name:"Delete file",exact:true}).click();
+    await expect(editor.getByRole("button",{name:"Preview Large clip.mkv"})).toHaveCount(0);
     await page.goto("/settings");
     const storage=page.locator(".media-storage");
     await storage.getByText("Local media and backups",{exact:true}).click();

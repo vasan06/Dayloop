@@ -26,11 +26,11 @@ const engine=localEngine as typeof localEngine & {
 function fileKind(item:MediaEntry){return item.mime.startsWith("image/")?"Image":item.mime.startsWith("video/")?"Video":item.mime.startsWith("audio/")?"Audio":"File";}
 function Thumbnail({scope,item}:{scope:string;item:MediaEntry}) {
   const node=useRef<HTMLSpanElement>(null);
-  const [url,setUrl]=useState("");
+  const [thumb,setThumb]=useState<{item:MediaEntry;url:string}|null>(null);
   useEffect(()=>{
     if(!imagePreview.test(item.mime)||item.size>2*MiB||!node.current)return;
     let url="",active=true;
-    function load(){void engine.readMedia(scope,item,2*MiB).then(blob=>{if(active){url=URL.createObjectURL(blob);setUrl(url);}}).catch(()=>{});}
+    function load(){void engine.readMedia(scope,item,2*MiB).then(blob=>{if(active){url=URL.createObjectURL(blob);setThumb({item,url});}}).catch(()=>{});}
     const observer=typeof IntersectionObserver==="undefined"?null:new IntersectionObserver(records=>{
       if(records.some(record=>record.isIntersecting)){observer?.disconnect();load();}
     },{rootMargin:"100px"});
@@ -38,7 +38,7 @@ function Thumbnail({scope,item}:{scope:string;item:MediaEntry}) {
     return ()=>{active=false;observer?.disconnect();if(url)URL.revokeObjectURL(url);};
   },[item,scope]);
   const Icon=item.mime.startsWith("video/")?Film:item.mime.startsWith("audio/")?FileAudio:item.mime.startsWith("image/")?Images:File;
-  return <span className="media-tile-thumb" ref={node}>{url?<img src={url} alt="" loading="lazy"/>:<Icon aria-hidden="true"/>}</span>;
+  return <span className="media-tile-thumb" ref={node}>{thumb?.item===item?<img src={thumb.url} alt="" loading="lazy"/>:<Icon aria-hidden="true"/>}</span>;
 }
 
 function download(blob:Blob,name:string) {
