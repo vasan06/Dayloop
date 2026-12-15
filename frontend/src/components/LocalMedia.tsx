@@ -15,15 +15,7 @@ type NoteOption={id:string;title:string};
 const imagePreview=/^image\/(png|jpeg|gif|webp|avif|bmp)$/i;
 const supportedPreview=/^(video\/(mp4|webm)|audio\/(mpeg|mp4|wav|ogg|webm))$/i;
 const MiB=1048576;
-const engine=localEngine as typeof localEngine & {
-  readMedia(scope:string,entry:MediaEntry,maxBytes:number):Promise<Blob>;
-  openMediaExternally(scope:string,file:MediaEntry):Promise<void>;
-  getBrowserOriginal(scope:string,file:MediaEntry):Promise<Blob>;
-  renameMedia(scope:string,id:string,name:string):Promise<unknown>;
-  duplicateMedia(scope:string,id:string):Promise<unknown>;
-  replaceMedia(scope:string,id:string,file:File):Promise<unknown>;
-  removeMedia(scope:string,id:string):Promise<unknown>;
-};
+const engine=localEngine;
 function fileKind(item:MediaEntry){return item.mime.startsWith("image/")?"Image":item.mime.startsWith("video/")?"Video":item.mime.startsWith("audio/")?"Audio":"File";}
 function Thumbnail({scope,item}:{scope:string;item:MediaEntry}) {
   const node=useRef<HTMLSpanElement>(null);
@@ -153,20 +145,20 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
     {open&&<>{folder}
       {storage&&<details className="media-backup">
         <summary>Local media backup</summary>
-        <p className="mute sm">Includes original files and their task/note links. Gallery folder organization and other workspace data are not included. Keep a copy on a different device if you want protection from phone loss.</p>
+        <p className="mute sm">Restore-ready ZIP includes originals, gallery folders and task/note links. Other workspace data is not included.</p>
         {supportsFolder&&<div className="media-actions"><button className="btn sm" type="button" disabled={disabled} onClick={()=>pick("backup")}>Choose backup folder</button><small>{backup.name}</small></div>}
         <fieldset className="media-export-formats"><legend>Export format</legend>
-          {([["zip","ZIP archive","Originals and links in one restorable backup."],
-            ["files","Individual originals","Save the unchanged files in your selected folder."],
+          {([["zip","ZIP archive","Originals, folders and links in one restorable backup."],
+            ["files","Originals-only ZIP","Unchanged files in readable folders, without DayLoop attachment links."],
             ["csv","CSV inventory","Names, sizes, locations, and attachment links. No file contents."]] as const).map(([format,label,description])=><label key={format}>
               <input type="radio" name="media-export-format" checked={exportFormat===format} onChange={()=>setExportFormat(format)}/>
               <span><strong>{label}</strong><small>{description}</small></span>
             </label>)}
         </fieldset>
-        {(isAndroidLocal||exportFormat==="files")&&!backup.available&&<p className="mute sm">
-          {supportsFolder?"Choose a backup folder to use this format.":"This browser cannot save separate files to a folder. Choose ZIP or CSV instead."}
+        {isAndroidLocal&&!backup.available&&<p className="mute sm">
+          Choose a backup folder on this device before exporting.
         </p>}
-        <button className="btn" type="button" disabled={disabled||!rows.length||((isAndroidLocal||exportFormat==="files")&&!backup.available)}
+        <button className="btn" type="button" disabled={disabled||!rows.length||(isAndroidLocal&&!backup.available)}
           onClick={()=>act(async()=>setNotice(await exportLocalMedia(scope,exportFormat)))}>Export media</button>
         <label className="field">Restore a backup (adds copies)
           <input type="file" accept=".zip,.dayloop" disabled={!canImport} onChange={e=>{
@@ -242,21 +234,29 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           </fieldset>
         </form>}
       </div>:<>
-        <p className="media-device-label mute sm">On this device · No cloud sync</p>
-        <div className="media-toolbar">{folder}
-          <button className="btn pri" type="button" disabled={!canImport} onClick={()=>upload.current?.click()}><Upload aria-hidden="true"/>{target?"Import and attach":"Import files"}</button>
+        <div className="media-toolbar">
+          <span className="media-location"><span aria-hidden="true"/>On device{media.available&&media.name?<> · {media.name}</>:null}</span>
           <button type="button" className="btn media-layout-toggle" aria-label={grid?"List layout":"Grid layout"} onClick={()=>setGrid(!grid)}>{grid?<List aria-hidden="true"/>:<LayoutGrid aria-hidden="true"/>}</button>
+          <button className="btn pri" type="button" disabled={!canImport} onClick={()=>upload.current?.click()}><Upload aria-hidden="true"/>{target?"Import and attach":"Import files"}</button>
           <input ref={upload} type="file" multiple hidden aria-label="Import original files" onChange={e=>{
             const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value="";
             if(files.length)act(async()=>{await importMedia(scope,files.map(file=>({name:file.name,mime:file.type,targets:target?[targetKey]:[],blob:file,folder:target?undefined:path})));await reload();setNotice(`${files.length} original(s) saved locally.`);});
           }}/>
         </div>
+        {supportsFolder&&!media.available&&<div className="media-setup">{folder}</div>}
+        <div className="media-filters"><label className="field">Search files<span className="media-search"><Search aria-hidden="true"/><input type="search" placeholder="File name" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></span></label>
+          <div className="media-type-filters" role="group" aria-label="File type">
+            {([["all","All files"],["image","Images"],["video","Videos"],["audio","Audio"],["other","Other"]] as const).map(([key,label])=>
+              <button className="btn sm" type="button" key={key} aria-pressed={type===key} onClick={()=>{setType(key);setPage(1);}}>{label}</button>
+            )}
+          </div>
+        </div>
         {!target&&<section className="media-folders" aria-label="Gallery folders">
-          <nav className="media-folder-path" aria-label="Folder path">
+          <div className="media-folder-heading"><nav className="media-folder-path" aria-label="Folder path">
             <button type="button" className="btn sm" disabled={!path} onClick={()=>{setPath("");setPage(1);}}>Media root</button>
-            {path&&path.split("/").map((segment,index,parts)=><button className="btn sm" type="button" key={parts.slice(0,index+1).join("/")} aria-current={index===parts.length-1?"location":undefined} onClick={()=>{setPath(parts.slice(0,index+1).join("/"));setPage(1);}}>{segment}</button>)}
+            {path&&path.split("/").map((segment,index,parts)=><button className="btn sm" type="button" key={parts.slice(0,index+1).join("/")} aria-current={index===parts.length-1?"location":undefined} onClick={()=>{setPath(parts.slice(0,index+1).join("/"));setPage(1);}}><span aria-hidden="true" className="media-crumb-divider">/</span>{segment}</button>)}
           </nav>
-          <button type="button" className="btn sm" disabled={disabled} aria-expanded={creating} onClick={()=>setCreating(!creating)}>New folder</button>
+          <button type="button" className="btn sm" disabled={disabled} aria-expanded={creating} onClick={()=>setCreating(!creating)}>New folder</button></div>
           {creating&&<form className="media-actions" onSubmit={event=>{event.preventDefault();act(async()=>{const folder=await createMediaFolder(scope,path,folderName);setFolders(await listMediaFolders(scope));setPath(folder);setPage(1);setFolderName("");setCreating(false);});}}>
             <label className="field">Folder name<input value={folderName} maxLength={60} required onChange={event=>setFolderName(event.target.value)}/></label>
             <button className="btn pri" disabled={disabled}>Create folder</button>
@@ -265,13 +265,6 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
             <button key={folder} className="btn sm media-folder" type="button" onClick={()=>{setPath(folder);setPage(1);}}><Folder aria-hidden="true"/>{folder.slice(folder.lastIndexOf("/")+1)}</button>
           )}</div>
         </section>}
-        <div className="media-filters"><label className="field">Search files<span className="media-search"><Search aria-hidden="true"/><input type="search" placeholder="File name" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></span></label>
-          <div className="media-type-filters" role="group" aria-label="File type">
-            {([["all","All files"],["image","Images"],["video","Videos"],["audio","Audio"],["other","Other"]] as const).map(([key,label])=>
-              <button className="btn sm" type="button" key={key} aria-pressed={type===key} onClick={()=>{setType(key);setPage(1);}}>{label}</button>
-            )}
-          </div>
-        </div>
         {target&&<label className="media-toggle"><input type="checkbox" checked={attachedOnly} onChange={e=>{setAttachedOnly(e.target.checked);setPage(1);}}/> Show attached only</label>}
         {!visible.length&&<div className="media-empty"><Images aria-hidden="true"/><b>{rows.length?"No matching files":"No local files yet"}</b><small>{rows.length?"Try different filters.":"Import files from this device."}</small></div>}
         <ul className={`media-gallery ${grid?"media-gallery-grid":"media-gallery-list"}`}>{visible.map(item=>{

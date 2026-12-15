@@ -56,12 +56,34 @@ export async function localMediaScope(owner:string) {
 }
 export function localTarget(t:Target) {return t.kind+":"+t.id;}
 export async function listMedia(scope:string) {return (await get<MediaEntry[]>(catalog(scope)) ?? []).slice().sort((a,b)=>b.addedAt-a.addedAt);}
-async function updateCatalog(scope:string, edit:(entries:MediaEntry[])=>MediaEntry[]) {
+async function updateCatalog(scope:string, edit:(entries:MediaEntry[])=>MediaEntry[], folders:string[] = []) {
   const connection=await openDB();
   return new Promise<void>((resolve,reject)=>{
     const t=connection.transaction("vault","readwrite");
     const store=t.objectStore("vault"), key=catalog(scope), req=store.get(key);
-    req.onsuccess=()=>{try {store.put(edit(req.result??[]),key);} catch(e) {reject(e);t.abort();}};
+    req.onsuccess=()=>{
+      try{
+        const next=edit(req.result??[]);
+        if(!folders.length){store.put(next,key);return;}
+        const folderRequest=store.get(`media-categories:${scope}`);
+        folderRequest.onsuccess=()=>{
+          try{
+            const existing:string[]=folderRequest.result??[], combined=new Map(existing.map(f=>[f.normalize("NFC").toLowerCase(),f]));
+            for(const f of folders.slice().sort((a,b)=>a.split("/").length-b.split("/").length)){
+              const parts=f.split("/"), label=parts.pop()!;
+              const parent=parts.join("/");
+              const storedParent=parent?combined.get(parent.normalize("NFC").toLowerCase()):"";
+              if(storedParent===undefined)throw new Error("Backup folder parent is missing.");
+              const path=storedParent?storedParent+"/"+label:label;
+              if(!combined.has(path.normalize("NFC").toLowerCase()))combined.set(path.normalize("NFC").toLowerCase(),path);
+            }
+            if(combined.size>500)throw new Error("The restored library would exceed 500 folders.");
+            store.put([...combined.values()],`media-categories:${scope}`);
+            store.put(next.map(e=>e.folder?{...e,folder:combined.get(e.folder.normalize("NFC").toLowerCase())??e.folder}:e),key);
+          }catch(error){reject(error);t.abort();}
+        };
+      }catch(error){reject(error);t.abort();}
+    };
     t.oncomplete=()=>resolve();
     t.onabort=()=>reject(t.error??new Error("Local media catalog could not be updated."));
   });
@@ -179,6 +201,10 @@ export function streamMedia(scope:string,entry:MediaEntry):ReadableStream<Bytes>
     }
   });
 }
+export function getBrowserOriginal(scope:string,entry:MediaEntry) {
+  if(native&&entry.where==="directory")return Promise.reject(new Error("Open the original with an Android app."));
+  return localBlob(scope,entry);
+}
 export async function readMedia(scope:string,entry:MediaEntry,maxBytes=32*1024*1024) {
   if(entry.size>maxBytes)throw new Error("This file is too large for an inline preview. Open the original instead.");
   if(!native||entry.where==="browser"){const b=await localBlob(scope,entry);return b.slice(0,b.size,entry.mime);}
@@ -213,7 +239,7 @@ export async function importMedia(scope:string,items:ImportItem[]) {
     await updateCatalog(scope,old=>[...old,...stored]);
   }catch(error){await Promise.allSettled(stored.map(e=>cleanOriginal(scope,e)));throw failSpace(error);}
 }
-export async function importMediaStreams(scope:string,items:(Omit<ImportItem,"blob">&{size:number;open:()=>Promise<ReadableStream<Bytes>>})[]) {
+export async function importMediaStreams(scope:string,items:(Omit<ImportItem,"blob">&{size:number;open:()=>Promise<ReadableStream<Bytes>>})[], folders:string[] = []) {
   const where:Where=canPickFolder()?"directory":"browser";
   if(where==="directory"&&!(await folderStatus(scope,"media")).available)throw new Error("Choose or reconnect your media folder first.");
   const stored:MediaEntry[]=[];
@@ -224,7 +250,7 @@ export async function importMediaStreams(scope:string,items:(Omit<ImportItem,"bl
       const entry:MediaEntry={id:crypto.randomUUID(),name,mime:mediaFormat(name,item.mime),size:item.size,where,targets:[...new Set(item.targets)],addedAt:Date.now(),folder:item.folder};
       await storeOriginal(scope,entry,await item.open());stored.push(entry);
     }
-    await updateCatalog(scope,old=>[...old,...stored]);
+    await updateCatalog(scope,old=>[...old,...stored],folders);
   }catch(error){await Promise.allSettled(stored.map(e=>cleanOriginal(scope,e)));throw failSpace(error);}
 }
 function requireEntry(items:MediaEntry[],id:string){const old=items.find(e=>e.id===id);if(!old)throw new Error("File is not in this library.");return old;}

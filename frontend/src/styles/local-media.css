@@ -79,7 +79,7 @@
 .media-folder-path { display:flex; align-items:center; flex-wrap:wrap; gap:2px 5px; }
 .media-folder-path button { border-color:transparent; background:none; padding-inline:8px; }
 .media-folder-path button[aria-current] { border-color:var(--line); color:var(--acc); }
-.media-folder-path button + button::before { content:"/"; color:var(--mute); margin-inline-end:.35rem; }
+.media-crumb-divider { color:var(--mute); margin-inline-end:.25rem; }
 .media-gallery.media-gallery-list { display:grid; grid-template-columns:minmax(0,1fr); gap:0; }
 .media-gallery-list li { display:flex; align-items:center; gap:4px; border:0; border-bottom:1px solid var(--line); border-radius:0; overflow:visible; }
 .media-gallery-list .media-tile { flex:1; min-width:0; display:grid; grid-template-columns:42px minmax(0,1fr); align-items:center; gap:8px; padding:7px 0; min-height:56px; }
@@ -98,3 +98,17 @@
 .media-export-formats label:has(:checked) { border-color:var(--acc); background:var(--acc-soft); }
 .media-export-formats label :is(strong,small) { display:block; }
 .media-export-formats label small { color:var(--mute); }
+
+.media-modal .media-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;margin:12px 0 9px}
+.media-modal .media-location{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;font-weight:650;color:var(--mute)}
+.media-location>span{display:inline-block;background:#43816b;border-radius:50%;width:7px;height:7px;margin-right:4px}
+.media-modal .media-toolbar .btn{gap:4px;padding-inline:8px}
+.media-setup{padding:9px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.media-modal .media-filters{margin:12px 0 8px;gap:8px}
+.media-modal .media-type-filters{flex-wrap:nowrap;overflow:auto;scrollbar-width:none;padding-block:2px}
+.media-type-filters .btn{flex:none;padding-inline:10px}
+.media-modal .media-folder-heading{display:flex;align-items:start;justify-content:space-between;gap:5px}
+.media-folder-heading>button{flex:none;font-size:12px;min-height:44px}
+.media-folder-heading .media-folder-path{flex:1;min-width:0}
+.media-modal .media-gallery-list{margin-top:8px}
+.media-modal .media-gallery-list li{background:var(--card)}

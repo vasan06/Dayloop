@@ -17,10 +17,11 @@ const safeFolder = (name: unknown): name is string => typeof name === "string" &
   name.split("/").length <= 5 && name.split("/").every(p => safePart(p, 60));
 const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
 const identity = (path: string) => path.normalize("NFC").toLowerCase();
-const inArchive = (item: ArchiveMediaEntry) => ["media", item.folder, item.id, item.name].filter(Boolean).join("/");
+const inArchive = (item: ArchiveMediaEntry) => `media/${item.id}.bin`;
+const localFileName = (name:unknown):name is string => typeof name==="string"&&name.length>0&&name.length<=255&&name.trim()===name&&name!=="."&&name!==".."&&!/[\\/\u0000-\u001f\u007f]/.test(name);
 const knownTargets = (values: unknown): values is string[] => Array.isArray(values) && values.length <= 100 &&
   new Set(values).size === values.length && values.every(value => typeof value === "string" && /^(note|task):[a-z0-9_-]{1,128}$/i.test(value));
-const safeSize = (size: unknown): size is number => typeof size === "number" && Number.isSafeInteger(size) && size > 0;
+const safeSize = (size: unknown): size is number => typeof size === "number" && Number.isSafeInteger(size) && size >= 0;
 function validated(input: LocalMediaBackupManifest, expectedScope = input?.scope): LocalMediaBackupManifest {
   if (!input || typeof input.scope !== "string" || !/^[a-f0-9]{64}$/.test(input.scope)) return fail();
   if (input.scope !== expectedScope) return fail("This media backup belongs to a different DayLoop account.");
@@ -33,7 +34,7 @@ function validated(input: LocalMediaBackupManifest, expectedScope = input?.scope
   let total = 0;
   const entries = input.entries.map(item => {
     if (!item || typeof item.id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(item.id) ||
-        ids.has(identity(item.id)) || !safePart(item.name, 255) || typeof item.mime !== "string" ||
+        ids.has(identity(item.id)) || !localFileName(item.name) || typeof item.mime !== "string" ||
         item.mime.length > 127 || (item.mime !== "" && !/^[a-z0-9!#$%&'*+.^_`|~-]+\/[a-z0-9!#$%&'*+.^_`|~-]+$/i.test(item.mime)) ||
         !safeSize(item.size) || !Number.isSafeInteger(item.addedAt) || item.addedAt < 0 || item.addedAt > 8640000000000000 ||
         !knownTargets(item.targets) || (item.folder !== undefined && !folders.has(item.folder))) return fail();
@@ -124,6 +125,7 @@ export async function writeMediaFolder(manifest: LocalMediaBackupManifest, open:
   const data = validated(manifest);
   const paths = new Set(data.folders.map(identity));
   const plan = data.entries.map(entry => {
+    if(!safePart(entry.name,255))return fail("A file name is not portable to a folder destination. Use a restore-ready ZIP.");
     const path = entry.folder ? [...entry.folder.split("/"), entry.name] : [entry.name];
     const key = identity(path.join("/"));
     if (paths.has(key)) return fail("Two items have the same folder export name. Use ZIP to preserve both originals.");
