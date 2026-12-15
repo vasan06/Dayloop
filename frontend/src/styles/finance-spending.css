@@ -20,3 +20,16 @@
 .finance-upi-list-heading h3 { margin: 0; font-size: 1rem; }
 .finance-upi-list li { padding: 9px 0; border-top: 1px solid var(--line); }
 .finance-upi-list li small { display: block; margin-top: 3px; }
+
+.finance-spending-card .finance-category-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  max-inline-size: min(41vw, 9rem);
+  padding-inline: 9px;
+}
+.finance-category-button svg { flex: none; color: var(--acc); }
+.finance-category-button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finance-category-button[data-filtered="true"] { border-color: var(--acc); background: var(--acc-soft); }

@@ -3,7 +3,8 @@ import { useCategories, useSummary, useMonthlyTransactions, useUpiAccounts } fro
 import { PALETTE, spendingByCategory } from "../lib/derive";
 import { money, shortDate } from "../lib/format";
 import { FinancePager, useFinancePage } from "./FinancePager";
-import ChoiceSheet, { ChoiceTrigger } from "./ChoiceSheet";
+import { ListFilter } from "lucide-react";
+import ChoiceSheet from "./ChoiceSheet";
 import { Donut } from "./charts";
 import { Card, CardHead, Empty, ErrorBox, Skeleton } from "./ui";
 import "../styles/finance-spending.css";
@@ -26,36 +27,43 @@ export default function FinanceSpending({ month, monthLabel, currency }: {
 }) {
   const [view, setView] = useState<"all" | "upi">("all");
   const summary = useSummary(month, currency);
+  const [groupBy, setGroupBy] = useState<"account" | "category">("account");
   const [category, setCategory] = useState("");
   const [chooseCategory, setChooseCategory] = useState(false);
   const categories = summary.data?.spending_by_category ?? [];
   const selection = categories.find(item => item.label === category);
   const spend = selection ? [{ label: selection.label, value: Number(selection.value) }] : spendingByCategory(summary.data, 6);
   return <Card className="s5 finance-spending-card">
-    <CardHead mono={monthLabel} title="Spending mix" />
+    <CardHead mono={monthLabel} title="Spending mix" right={categories.length > 0 &&
+      <button className="btn finance-category-button" type="button" aria-haspopup="dialog"
+        aria-label={selection ? `Category: ${selection.label}` : "Category: All categories"}
+        data-filtered={!!selection} onClick={() => setChooseCategory(true)}>
+        <ListFilter size={17} aria-hidden="true" /><span>{selection?.label ?? "Category"}</span>
+      </button>} />
     <div className="tabs finance-spending-controls" role="group" aria-label="Spending view">
       <button type="button" className={view === "all" ? "on" : ""} aria-pressed={view === "all"} onClick={() => setView("all")}>All spending</button>
       <button type="button" className={view === "upi" ? "on" : ""} aria-pressed={view === "upi"} onClick={() => setView("upi")}>UPI spending</button>
     </div>
-    {view === "all" && categories.length > 0 && <div className="finance-spending-filter">
-      <ChoiceTrigger label="Category" value={selection?.label ?? "All categories"} onClick={() => setChooseCategory(true)} />
-      {chooseCategory && <ChoiceSheet title="Choose spending category" hint="Filter the spending chart for this month."
-        options={[{ key: "", label: "All categories" }, ...categories.map(item => ({ key: item.label, label: item.label, detail: money(item.value, currency) }))]}
-        value={selection?.label ?? ""} onClose={() => setChooseCategory(false)}
-        onSelect={value => { setCategory(value); setChooseCategory(false); }} />}
-    </div>}
-    {view === "upi" ? <UpiSpending key={month + currency} month={month} currency={currency} /> :
+    {chooseCategory && categories.length > 0 && <ChoiceSheet title="Choose spending category"
+      hint="Applies to All spending and UPI spending for this month."
+      options={[{ key: "", label: "All categories" }, ...categories.map(item => ({ key: item.label, label: item.label }))]}
+      value={selection?.label ?? ""} onClose={() => setChooseCategory(false)}
+      onSelect={value => { setCategory(value); setChooseCategory(false); }} />}
+    {view === "upi" ? <UpiSpending key={month + currency} month={month} currency={currency}
+      categoryFilter={selection?.label} groupBy={groupBy} setGroupBy={setGroupBy} /> :
       summary.isError ? <ErrorBox error={summary.error} retry={() => void summary.refetch()} /> : !summary.data ? <Skeleton rows={3} /> : spend.length ?
         <Donut size={150} slices={spend.map((s, i) => ({ ...s, color: PALETTE[i % PALETTE.length] }))} center={money(spend.reduce((a, s) => a + s.value, 0), currency)} sub="spent" /> :
         <Empty title="No spending yet" hint="Expenses appear here." />}
   </Card>;
 }
 
-function UpiSpending({ month, currency }: { month: string; currency: string }) {
+function UpiSpending({ month, currency, categoryFilter, groupBy, setGroupBy }: {
+  month: string; currency: string; categoryFilter?: string; groupBy: "account" | "category";
+  setGroupBy: (mode: "account" | "category") => void;
+}) {
   const transactions = useMonthlyTransactions(month);
   const categories = useCategories();
   const accounts = useUpiAccounts();
-  const [groupBy, setGroupBy] = useState<"account" | "category">("account");
   const [selected, setSelected] = useState<string | null>(null);
   const { entries, groups, total } = useMemo(() => {
     const names = new Map(accounts.data?.map(account => [account.id, account.name]));
@@ -69,6 +77,7 @@ function UpiSpending({ month, currency }: { month: string; currency: string }) {
       if (amount === null || amount <= 0n) return [];
       const account = names.get(transaction.upi_account_id ?? "") || transaction.upi_account_name?.trim() || "Unknown account";
       const category = categoryNames.get(transaction.category_id ?? "") || "Uncategorised";
+      if (categoryFilter && category !== categoryFilter) return [];
       const key = groupBy === "account"
         ? transaction.upi_account_id ? "id:" + transaction.upi_account_id : "name:" + account
         : transaction.category_id ? "id:" + transaction.category_id : "uncategorised";
@@ -80,17 +89,17 @@ function UpiSpending({ month, currency }: { month: string; currency: string }) {
       return [{ transaction, account, category, key, amount }];
     }).sort((a, b) => b.transaction.transaction_date.localeCompare(a.transaction.transaction_date));
     return { entries, groups: [...groups.values()].sort((a, b) => a.amount === b.amount ? a.label.localeCompare(b.label) : a.amount > b.amount ? -1 : 1), total };
-  }, [accounts.data, categories.data, currency, groupBy, month, transactions.data]);
+  }, [accounts.data, categories.data, categoryFilter, currency, groupBy, month, transactions.data]);
 
   const active = groups.find(group => group.key === selected);
   const visible = active ? entries.filter(entry => entry.key === active.key) : entries;
-  const page = useFinancePage(visible, JSON.stringify([month, currency, groupBy, active?.key]));
+  const page = useFinancePage(visible, JSON.stringify([month, currency, categoryFilter, groupBy, active?.key]));
   if (transactions.isError) return <ErrorBox error={transactions.error} retry={() => void transactions.refetch()} />;
   if (transactions.isPending) return <Skeleton rows={3} />;
   return <div className="finance-upi">
     <div className="finance-upi-total"><strong>{moneyMinor(total, currency)}</strong><span>UPI expenses · {currency}</span></div>
     {transactions.data?.isPartial && <p className="mute sm">Some transactions are unavailable. This total may be incomplete.</p>}
-    {entries.length === 0 ? <Empty title="No UPI expenses" hint="UPI expenses in this month and currency appear here." /> : <>
+    {entries.length === 0 ? <Empty title="No UPI expenses" hint={categoryFilter ? "Choose another category or clear the filter." : "UPI expenses in this month and currency appear here."} /> : <>
       <div className="tabs finance-spending-controls" role="group" aria-label="Group UPI spending by">
         <button type="button" className={groupBy === "account" ? "on" : ""} aria-pressed={groupBy === "account"} onClick={() => { setGroupBy("account"); setSelected(null); }}>By account</button>
         <button type="button" className={groupBy === "category" ? "on" : ""} aria-pressed={groupBy === "category"} onClick={() => { setGroupBy("category"); setSelected(null); }}>By category</button>

@@ -79,5 +79,3 @@
 .finance-pager { padding: .65rem 0; flex-wrap: wrap; }
 .finance-pager .num { white-space: nowrap; font-size: .8rem; }
 .finance-pager .btn { min-height: 44px; }
-.finance-spending-filter { margin-block: .75rem; }
-.finance-spending-filter .choice-trigger { width: 100%; }
