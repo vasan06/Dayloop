@@ -29,14 +29,16 @@ for(const picker of ["fallback","folder"] as const){
     await expect(library.getByRole("button",{name:"Import files"})).toBeEnabled();
     await library.getByLabel("Import original files").setInputFiles([fixture,png]);
     await expect(library.getByText("Original.txt",{exact:true})).toBeVisible();
-    await library.getByLabel("File type").selectOption("image");
+    await library.getByRole("button",{name:"Images",exact:true}).click();
+    await expect(library.getByRole("button",{name:"Images",exact:true})).toHaveAttribute("aria-pressed","true");
     await expect(library.getByText("Original.txt",{exact:true})).toHaveCount(0);
     await expect(library.locator(".media-tile-thumb img")).toBeVisible();
     await library.getByRole("button",{name:"Preview Pixel.png"}).click();
     await expect(library.getByRole("img",{name:"Pixel.png"})).toBeVisible();
     await library.getByRole("button",{name:"Maximize preview"}).click();
     await expect(library).toHaveClass(/media-maximized/);
-    await library.getByLabel("Existing note").selectOption("sample");
+    await library.getByRole("searchbox",{name:"Find a note"}).fill("Mee");
+    await library.getByRole("radio",{name:"Meeting",exact:true}).check();
     await library.getByRole("button",{name:"Attach to note"}).click();
     await expect(library.getByRole("status",{name:""})).toHaveText(/Attached to note/);
     await library.getByRole("button",{name:"Back to gallery"}).click();

@@ -71,6 +71,7 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
   const [type,setType]=useState("all");
   const [maximized,setMaximized]=useState(false);
   const [selectedNote,setSelectedNote]=useState("");
+  const [noteSearch,setNoteSearch]=useState("");
   const [page,setPage]=useState(1);
   const upload=useRef<HTMLInputElement>(null);
   const [preview,setPreview]=useState<Preview|null>(null);
@@ -154,9 +155,14 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           if(!notes.some(note=>note.id===selectedNote))return;
           act(async()=>{await linkMedia(scope,preview.id,localTarget({kind:"note",id:selectedNote}),true);await reload();setNotice("Attached to note on this device.");});
         }}>
-          <label className="field">Existing note<select value={selectedNote} onChange={e=>setSelectedNote(e.target.value)} required>
-            <option value="">Choose a note</option>{notes.map(note=><option value={note.id} key={note.id}>{note.title}</option>)}
-          </select></label><button className="btn pri" disabled={disabled||!selectedNote}>Attach to note</button>
+          <fieldset className="media-note-picker"><legend>Attach to an existing note</legend>
+            <label className="field">Find a note<input type="search" value={noteSearch} onChange={e=>setNoteSearch(e.target.value)} placeholder="Search note titles"/></label>
+            <div className="media-note-list">{notes.filter(note=>note.title.toLowerCase().includes(noteSearch.trim().toLowerCase())).map(note=>
+              <label className="media-note-choice" key={note.id}><input type="radio" name="media-linked-note" checked={selectedNote===note.id} onChange={()=>setSelectedNote(note.id)}/><span>{note.title}</span></label>
+            )}</div>
+            {!notes.some(note=>note.title.toLowerCase().includes(noteSearch.trim().toLowerCase()))&&<p className="mute">No matching notes.</p>}
+            <button className="btn pri" disabled={disabled||!selectedNote}>Attach to note</button>
+          </fieldset>
         </form>}
       </div>:<>
         <p className="mute sm">Originals and links stay on this device. They don’t sync across devices.</p>
@@ -168,14 +174,18 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           }}/>
         </div>
         <div className="media-filters"><label className="field">Search files<span className="media-search"><Search aria-hidden="true"/><input type="search" placeholder="File name" value={search} onChange={e=>{setSearch(e.target.value);setPage(1);}}/></span></label>
-          <label className="field">File type<select value={type} onChange={e=>{setType(e.target.value);setPage(1);}}><option value="all">All types</option><option value="image">Images</option><option value="video">Videos</option><option value="audio">Audio</option><option value="other">Other files</option></select></label>
+          <div className="media-type-filters" role="group" aria-label="File type">
+            {([["all","All files"],["image","Images"],["video","Videos"],["audio","Audio"],["other","Other"]] as const).map(([key,label])=>
+              <button className="btn sm" type="button" key={key} aria-pressed={type===key} onClick={()=>{setType(key);setPage(1);}}>{label}</button>
+            )}
+          </div>
         </div>
         {target&&<label className="media-toggle"><input type="checkbox" checked={attachedOnly} onChange={e=>{setAttachedOnly(e.target.checked);setPage(1);}}/> Show attached only</label>}
         {!visible.length&&<div className="media-empty"><Images aria-hidden="true"/><b>{rows.length?"No matching files":"No local files yet"}</b><small>{rows.length?"Try different filters.":"Import up to 25 MiB per file."}</small></div>}
         <ul className="media-gallery">{visible.map(item=>{
           const attached=item.targets.includes(targetKey);
           return <li key={item.id}><button className="media-tile" type="button" disabled={disabled} aria-label={`Preview ${item.name}`} onClick={()=>act(async()=>{
-            const blob=await readMedia(scope,item);setSelectedNote("");setPreview({id:item.id,name:item.name,mime:item.mime,url:URL.createObjectURL(blob)});
+            const blob=await readMedia(scope,item);setSelectedNote("");setNoteSearch("");setPreview({id:item.id,name:item.name,mime:item.mime,url:URL.createObjectURL(blob)});
           })}><Thumbnail scope={scope} item={item}/><span><strong>{item.name}</strong><small>{(item.size/1048576).toFixed(2)} MiB{attached?" · Attached":""}</small></span></button>
           {target&&<button type="button" className="btn sm" disabled={disabled} aria-label={`${attached?"Detach":"Attach"} ${item.name}`} onClick={()=>act(async()=>{await linkMedia(scope,item.id,targetKey,!attached);await reload();})}>{attached?"Detach":"Attach"}</button>}</li>;
         })}</ul>

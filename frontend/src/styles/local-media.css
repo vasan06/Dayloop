@@ -50,3 +50,15 @@
 .media-viewer .btn,.media-toolbar .btn {min-height:44px}
 .media-backup {margin:.75rem 0}
 @media (max-width:440px) {.media-gallery {grid-template-columns:repeat(2,minmax(0,1fr))}.media-filters {grid-template-columns:minmax(0,1fr)}}
+
+.media-filters {grid-template-columns:minmax(0,1fr)}
+.media-type-filters {display:flex;flex-wrap:wrap;gap:.45rem}
+.media-type-filters .btn {border-radius:999px;min-height:42px}
+.media-type-filters .btn[aria-pressed=true] {border-color:currentColor;background:color-mix(in srgb,currentColor 12%,transparent);font-weight:700}
+.media-note-picker {border:1px solid var(--line);border-radius:12px;padding:.7rem;width:100%;min-width:0;display:grid;gap:.65rem}
+.media-note-picker legend {font-weight:650;padding:0 .35rem}
+.media-note-list {max-height:180px;overflow:auto;display:grid;gap:.35rem}
+.media-note-choice {display:flex;align-items:center;gap:.55rem;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:.45rem}
+.media-note-choice span {overflow-wrap:anywhere;min-width:0}
+.media-note-choice:has(:checked) {border-color:currentColor;background:color-mix(in srgb,currentColor 9%,transparent)}
+.media-note-picker .btn {justify-self:start}
