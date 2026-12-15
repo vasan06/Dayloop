@@ -30,7 +30,7 @@ test("habit calendar distinguishes scheduled outcomes at the habit timezone's mi
   await expect(day(14, "In progress")).toHaveAttribute("aria-current", "date");
   await expect(day(14, "In progress").locator("i")).toHaveCSS("box-shadow", /2px inset/);
   await expect(day(7, "Done").locator("i")).toHaveClass("l4");
-  await expect(day(8, "Skipped").locator("i")).toHaveCSS("background-image", /repeating-linear-gradient/);
+  await expect(day(8, "Skipped").locator("i")).toHaveCSS("background-image", /repeating-linear-gradient\(0deg/);
   await expect(day(10, "Missed").locator("i")).toHaveCSS("background-color", "rgb(239, 98, 109)");
   await expect(day(13, "Not scheduled").locator("i")).toHaveCSS("background-image", "none");
   await expect(day(15, "Future").locator("i")).toHaveCSS("background-color", await day(13, "Not scheduled").locator("i").evaluate(el => getComputedStyle(el).backgroundColor));
