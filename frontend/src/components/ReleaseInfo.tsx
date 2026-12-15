@@ -25,7 +25,7 @@ export default function ReleaseInfo({ about = false, compact = false, iconOnly =
       <div className="release-history">
     {updateAvailable && updater?.release && <PendingUpdateNotes
       notes={updater.release.notes} installed={updater.currentVersion} next={updater.release.version_name}
-      phase={updater.phase} progress={updater.progress} error={updater.error}
+      phase={updater.phase} progress={updater.progress} bytes={updater.bytes} error={updater.error}
       busy={updater.busy} ready={updater.ready} onUpdate={() => void updater.update()} /> }
         {!updateAvailable && <section className="release-hero">
           <div className="release-brand"><DayLoopMark className="release-logo-mark" size={32} /><span>DAYLOOP / RELEASE NOTES</span></div>

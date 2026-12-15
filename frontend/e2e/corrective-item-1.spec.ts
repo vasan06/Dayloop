@@ -55,8 +55,8 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
             if(name === "DayLoopUpdater" && method === "downloadAndVerify") {
               callbacks.get("DayLoopUpdater:progress")?.({received:10,total:0});
               await new Promise(resolve => setTimeout(resolve, 700));
-              callbacks.get("DayLoopUpdater:progress")?.({received:50,total:100});
-              await new Promise(resolve => setTimeout(resolve, 700));
+              callbacks.get("DayLoopUpdater:progress")?.({received:7*1024**2,total:14*1024**2});
+              await new Promise(resolve => setTimeout(resolve, 1200));
               if(++attempts === 1) throw new Error("Synthetic network interruption");
               callbacks.get("DayLoopUpdater:progress")?.({phase:"verifying",received:100,total:100});
               await new Promise(resolve => setTimeout(resolve, 700));
@@ -116,10 +116,18 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
     if (theme === "dark") await expect(barProgress.locator("span")).toHaveCSS("animation-name","none");
     await expect(barProgress).toHaveAttribute("aria-valuenow","50");
     await expect(panel.getByText("50%", {exact:true})).toBeVisible();
+    await expect(panel.getByRole("list",{name:"Update stages"}).locator("[aria-current=step]")).toHaveText("Download");
+    await panel.getByText("Transfer details", {exact:true}).click();
+    await expect(panel.getByText("7.0 MiB / 14.0 MiB", {exact:true})).toBeVisible();
+    if (width === 412 && theme === "dark" && process.env.DAYLOOP_UPDATER_PREVIEW) {
+      await panel.screenshot({path:process.env.DAYLOOP_UPDATER_PREVIEW,animations:"disabled"});
+    }
+
     await expect(panel.getByRole("alert")).toContainText("Synthetic network interruption");
     await panel.getByRole("button",{name:"Retry"}).click();
     await expect(panel.getByRole("status")).toContainText("Verifying");
     await expect(barProgress).toHaveCount(0);
+    await expect(panel.getByRole("list",{name:"Update stages"}).locator("[aria-current=step]")).toHaveText("Verify");
     await expect(panel.getByRole("status")).toContainText("Ready to install");
     await panel.getByRole("button",{name:"Install",exact:true}).click();
     await expect(panel.getByRole("status")).toContainText("Ready to install");
