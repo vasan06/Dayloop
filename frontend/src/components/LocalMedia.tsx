@@ -163,6 +163,9 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
               <span><strong>{label}</strong><small>{description}</small></span>
             </label>)}
         </fieldset>
+        {(isAndroidLocal||exportFormat==="files")&&!backup.available&&<p className="mute sm">
+          {supportsFolder?"Choose a backup folder to use this format.":"This browser cannot save separate files to a folder. Choose ZIP or CSV instead."}
+        </p>}
         <button className="btn" type="button" disabled={disabled||!rows.length||((isAndroidLocal||exportFormat==="files")&&!backup.available)}
           onClick={()=>act(async()=>setNotice(await exportLocalMedia(scope,exportFormat)))}>Export media</button>
         <label className="field">Restore a backup (adds copies)
