@@ -30,7 +30,7 @@ const key=(owner:string)=>["identity-appearance",owner] as const;
 function useAppearance(){
   const owner=activeLocalOwner();
   const data=useQuery({queryKey:key(owner),queryFn:()=>access(owner),enabled:!!owner,staleTime:Infinity});
-  return {owner,appearance:data.data??defaultChoice};
+  return {owner,appearance:data.data??defaultChoice,loaded:data.isSuccess,loadError:data.isError,retry:()=>{void data.refetch();}};
 }
 function Artwork({index}:{index:number}){
   const selected=artwork[index]??artwork[0];
@@ -71,8 +71,11 @@ async function makePhoto(file:File):Promise<Blob>{
     return await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("The photo could not be saved.")),"image/jpeg",.88));
   }finally{img.close();}
 }
-export function AvatarEditor(){const {owner,appearance}=useAppearance();return <Editor key={owner} owner={owner} appearance={appearance}/>;}
-function Editor({owner,appearance}:{owner:string;appearance:Appearance}){
+export function AvatarEditor(){
+  const appearance=useAppearance();
+  return <Editor key={appearance.owner} {...appearance}/>;
+}
+function Editor({owner,appearance,loaded,loadError,retry}:{owner:string;appearance:Appearance;loaded:boolean;loadError:boolean;retry:()=>void}){
   const client=useQueryClient(), input=useRef<HTMLInputElement>(null);
   const [draft,setDraft]=useState<Appearance|null>(null);
   const [category,setCategory]=useState("Animals");
@@ -86,7 +89,11 @@ function Editor({owner,appearance}:{owner:string;appearance:Appearance}){
     }catch{setError("Could not save the profile image. Please try again.");}
     finally{setBusy(false);}
   }
-  return <div className="profile-art-entry"><button type="button" className="btn" disabled={!owner} onClick={()=>{setError("");setNotice("");setCategory(artwork[appearance.art]?.category??"Animals");setDraft(appearance);}}>Change profile image</button>
+  return <div className="profile-art-entry"><button type="button" className="btn" disabled={!owner||!loaded} onClick={()=>{setError("");setNotice("");setCategory(artwork[appearance.art]?.category??"Animals");setDraft(appearance);}}>Change profile image</button>
+    {owner&&loadError&&<div className="profile-art-uploads">
+      <p className="mute sm" role="alert">Could not load your saved profile image.</p>
+      <button type="button" className="btn sm" onClick={retry}>Retry loading profile image</button>
+    </div>}
     {notice&&<p role="status" className="mute sm">{notice}</p>}
     {draft&&<Modal title="Profile image" className="profile-art-dialog" onClose={()=>{if(!busy)setDraft(null);}}>
       <p className="mute">Pick an illustration or use your own photo. Your selection stays on this device.</p>
