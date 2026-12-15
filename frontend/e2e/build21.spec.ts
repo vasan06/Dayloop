@@ -160,6 +160,18 @@ test("illustrations and local photo uploads preserve the profile name", async ({
   const open=()=>page.getByRole("button",{name:"Change profile image"}).click();
   const dlg=page.getByRole("dialog",{name:"Profile image"});
   await open();
+  await expect(dlg.getByRole("button",{name:"Amber fox"})).toBeVisible();
+  await dlg.getByRole("button",{name:"Moonlit owl"}).click();
+  await dlg.getByRole("button",{name:"Circle",exact:true}).click();
+  await dlg.getByRole("button",{name:"Cool",exact:true}).click();
+  await dlg.getByRole("button",{name:"Save profile image"}).click();
+  await page.reload();
+  const applied=page.locator(".profile-summary .identity-avatar");
+  await expect(applied).toHaveAttribute("data-shape","circle");
+  await expect(applied).toHaveAttribute("data-tone","cool");
+  await open();
+  await expect(dlg.getByRole("button",{name:"Moonlit owl"})).toHaveAttribute("aria-pressed","true");
+  await dlg.getByRole("button",{name:"Nature",exact:true}).click();
   await dlg.getByRole("button",{name:"Blue tide"}).click();
   await expect(dlg.getByRole("button",{name:"Blue tide"})).toHaveAttribute("aria-pressed","true");
   await dlg.getByRole("button",{name:"Save profile image"}).click();
