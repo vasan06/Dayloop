@@ -97,13 +97,13 @@ export default function Tasks() {
         ); })}</div>}
       </Card>
 
-      {chooser === "project" && <ChoiceSheet title="Choose project" hint="Show tasks from a project or from the whole workspace."
+      {chooser === "project" && <ChoiceSheet presentation="popup" title="Choose project" hint="Show tasks from a project or from the whole workspace."
         options={[{key:"",label:"All projects"}, ...(projects.data ?? []).map(p => ({key:p.id,label:p.name}))]} value={project}
         onClose={() => setChooser(null)} onSelect={v => {setProject(v);setChooser(null);}} />}
-      {chooser === "filter" && <ChoiceSheet title="Filter tasks" hint="Choose which tasks to show."
+      {chooser === "filter" && <ChoiceSheet presentation="popup" title="Filter tasks" hint="Choose which tasks to show."
         options={(Object.keys(tabs) as Tab[]).map(key => ({key,label:tabs[key],detail:counts[key]}))} value={tab}
         onClose={() => setChooser(null)} onSelect={v => {setTab(v);setChooser(null);}} />}
-      {chooser && typeof chooser !== "string" && <ChoiceSheet title="Change status" hint={chooser.title}
+      {chooser && typeof chooser !== "string" && <ChoiceSheet presentation="popup" title="Change status" hint={chooser.title}
         options={(Object.keys(statusLabel) as TaskStatus[]).map(key => ({key,label:statusLabel[key]}))} value={chooser.status}
         onClose={() => setChooser(null)} onSelect={v => {changeStatus(chooser,v);setChooser(null);}} />}
       {isNew && <FormModal title="New task" fields={fields()} initial={{ priority: "normal", status: "not_started", project_id: project }} busy={create.isPending} error={create.error} onClose={closeNew} onSubmit={(v) => submit(() => create.mutateAsync(payload(v)), () => { if (v.status === "completed") confetti(); })} />}

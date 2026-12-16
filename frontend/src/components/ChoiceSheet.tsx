@@ -11,11 +11,11 @@ export function ChoiceTrigger({ label, value, compact, disabled, onClick }: {
   </button>;
 }
 
-export default function ChoiceSheet<T extends string>({ title, hint, options, value, onSelect, onClose }: {
+export default function ChoiceSheet<T extends string>({ title, hint, options, value, onSelect, onClose, presentation = "sheet" }: {
   title: string; hint?: string; options: ReadonlyArray<{ key: T; label: string; detail?: number | string }>;
-  value: T; onSelect: (value: T) => void; onClose: () => void;
+  presentation?: "sheet" | "popup"; value: T; onSelect: (value: T) => void; onClose: () => void;
 }) {
-  return <Modal title={title} className="choice-sheet" onClose={onClose}>
+  return <Modal title={title} className={presentation === "popup" ? "choice-sheet choice-popup" : "choice-sheet"} onClose={onClose}>
     {hint && <p className="choice-sheet-hint">{hint}</p>}
     <div className="choice-sheet-options" role="group" aria-label={title}>
       {options.map(option => <button type="button" key={option.key} aria-pressed={value === option.key}
