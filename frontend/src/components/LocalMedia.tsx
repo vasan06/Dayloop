@@ -5,6 +5,7 @@ import {activeLocalOwner,createMediaFolder,listMediaFolders,moveMediaToFolder,ca
 import * as localEngine from "../lib/localMedia";
 import {exportLocalMedia,restoreLocalMedia} from "../lib/localMediaTransfer";
 import {File, FileAudio, Film, Folder, Images, LayoutGrid, List, MoreHorizontal, Maximize2, Minimize2, Paperclip, Search, Upload} from "lucide-react";
+import DriveMedia from "./DriveMedia";
 import {Modal} from "./ui";
 import "../styles/local-media.css";
 
@@ -47,7 +48,7 @@ function LegacyExport() {
   return <details onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>Export older attachments</summary>
     {open&&<>
-      <p className="mute sm">Already stored in Drive? Download the original from your own Drive account, then import it into DayLoop. DayLoop no longer connects to Drive or uploads there.</p>
+      <p className="mute sm">Already stored in Drive? Download the original from your own Drive account, then import it into DayLoop. Old attachment links are separate from new optional Drive copies.</p>
       {data.isLoading&&<p role="status">Loading older attachment links…</p>}
       {data.isError&&<p role="alert">Could not load your older attachment links. You can still open your own Drive directly.</p>}
       <ul>{data.data?.items.map(item=><li key={item.id}><a href={`https://drive.google.com/file/d/${encodeURIComponent(item.file_id)}/view`} target="_blank" rel="noreferrer">{item.name}</a></li>)}</ul>
@@ -82,7 +83,8 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
   const [type,setType]=useState("all");
   const [grid,setGrid]=useState(false);
   const [fileActions,setFileActions]=useState<MediaEntry|null>(null);
-  const [fileCommand,setFileCommand]=useState<"move"|"attach"|null>(null);
+  const [fileCommand,setFileCommand]=useState<"move"|"attach"|"drive"|null>(null);
+  const [driveOpen,setDriveOpen]=useState(false);
   const [rename,setRename]=useState<string|null>(null);
   const [deleteConfirm,setDeleteConfirm]=useState(false);
   const [maximized,setMaximized]=useState(false);
@@ -181,7 +183,7 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
       {target?<Paperclip aria-hidden="true"/>:<Images aria-hidden="true"/>}{target?"Local attachments":"Media library"}
     </button>
     {open&&<Modal title={target?"Local attachments":"Media library"} className={maximized?"media-modal media-maximized":"media-modal"} onClose={()=>{
-      if(preview){setPreview(null);setMaximized(false);}else if(fileActions)closeActions();else setOpen(false);
+      if(preview){setPreview(null);setMaximized(false);}else if(fileActions)closeActions();else if(driveOpen)setDriveOpen(false);else setOpen(false);
     }}>
       {fileActions?<section className="media-file-actions" aria-label="File actions">
         <button className="btn" type="button" onClick={closeActions}>Back to files</button>
@@ -195,6 +197,7 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           <button className="btn pri" type="button" disabled={disabled} onClick={()=>act(async()=>{
             await engine.removeMedia(scope,fileActions.id);await reload();closeActions();setNotice("File removed from DayLoop.");
           })}>Delete file</button></div>
+        :fileCommand==="drive"?<DriveMedia owner={owner} scope={scope} entry={fileActions} targets={[]} canImport={canImport} onImported={reload}/>
         :fileCommand==="move"?<div className="media-actions file-command-pane"><fieldset className="media-note-picker"><legend>Choose destination</legend>
             <div className="media-note-list">{["",...folders].filter(destination=>destination!==(fileActions.folder??"")).map(destination=><label className="media-note-choice" key={destination}>
               <input type="radio" name="media-move-destination" checked={moveFolder===destination} onChange={()=>setMoveFolder(destination)}/><span>{destination||"Media library root"}</span>
@@ -221,6 +224,7 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           {!target&&folders.some(folder=>folder!==(fileActions.folder??""))||!target&&!!fileActions.folder
             ?<button className="btn" type="button" disabled={disabled} onClick={()=>{setMoveFolder(null);setFileCommand("move");}}>Move to folder</button>:null}
           {!target&&notes.length>0&&<button className="btn" type="button" disabled={disabled} onClick={()=>{setSelectedNote("");setNoteSearch("");setFileCommand("attach");}}>Attach to note</button>}
+          {!target&&fileActions.size>0&&<button className="btn" type="button" disabled={disabled} onClick={()=>setFileCommand("drive")}>Copy to Drive</button>}
           <button className="btn" type="button" disabled={disabled} onClick={()=>act(async()=>{
             await engine.duplicateMedia(scope,fileActions.id);await reload();closeActions();setNotice("Copy created.");
           })}>Duplicate</button>
@@ -230,6 +234,9 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           }}/></label>
           <button className="btn" type="button" onClick={()=>setDeleteConfirm(true)}>Delete</button>
         </div>}
+      </section>:driveOpen?<section className="media-file-actions">
+        <button className="btn" type="button" onClick={()=>setDriveOpen(false)}>Back to files</button>
+        <DriveMedia owner={owner} scope={scope} folder={path} targets={[]} canImport={canImport} onImported={reload}/>
       </section>:preview?<div className="media-viewer">
         <div className="media-actions"><button className="btn sm" type="button" onClick={()=>{setPreview(null);setMaximized(false);}}>Back to gallery</button>
           <button className="btn sm" type="button" onClick={()=>setMaximized(!maximized)}>{maximized?<Minimize2 aria-hidden="true"/>:<Maximize2 aria-hidden="true"/>}{maximized?"Restore size":"Maximize preview"}</button>
@@ -245,6 +252,7 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
       </div>:<>
         <div className="media-toolbar">
           <span className="media-location"><span aria-hidden="true"/>On device{media.available&&media.name?<> · {media.name}</>:null}</span>
+          {!target&&<button type="button" className="btn" disabled={disabled} onClick={()=>setDriveOpen(true)}>Google Drive</button>}
           <button type="button" className="btn media-layout-toggle" aria-label={grid?"List layout":"Grid layout"} onClick={()=>setGrid(!grid)}>{grid?<List aria-hidden="true"/>:<LayoutGrid aria-hidden="true"/>}</button>
           <button className="btn pri" type="button" disabled={!canImport} onClick={()=>upload.current?.click()}><Upload aria-hidden="true"/>{target?"Import and attach":"Import files"}</button>
           <input ref={upload} type="file" multiple hidden aria-label="Import original files" onChange={e=>{

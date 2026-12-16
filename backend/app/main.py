@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException
 from app.api.health import router as health_router
 from app.core.config import get_settings
 from app.features.admin.routes import router as admin_router
+from app.features.attachments.drive_transfer import router as drive_transfer_router
 from app.features.attachments.routes import router as attachments_router
 from app.features.calendar.routes import router as calendar_router
 from app.features.feedback.routes import router as feedback_router
@@ -21,8 +22,8 @@ from app.features.goals.routes import router as goals_router
 from app.features.habits.routes import router as habits_router
 from app.features.insights.routes import router as insights_router
 from app.features.notes.routes import router as notes_router
-from app.features.notifications.routes import router as notifications_router
 from app.features.notifications.native_actions import router as native_actions_router
+from app.features.notifications.routes import router as notifications_router
 from app.features.profile.routes import router as profile_router
 from app.features.projects.routes import router as projects_router
 from app.features.search.routes import router as search_router
@@ -66,7 +67,7 @@ def create_app() -> FastAPI:
         allow_origins=origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "X-DayLoop-Dev-User", "X-DayLoop-Dev-Email", "X-DayLoop-Dev-Name", "X-DayLoop-Admin-Key"],
+        allow_headers=["Authorization", "Content-Type", "X-DayLoop-Dev-User", "X-DayLoop-Dev-Email", "X-DayLoop-Dev-Name", "X-DayLoop-Admin-Key", "X-DayLoop-Drive-Transfer"],
         expose_headers=["Content-Type"],
     )
     application.add_middleware(GZipMiddleware, minimum_size=1024)
@@ -149,6 +150,7 @@ def create_app() -> FastAPI:
         native_actions_router,
         search_router,
         attachments_router,
+        drive_transfer_router,
     ]
     for router in routers:
         application.include_router(router, prefix="/api/v1")

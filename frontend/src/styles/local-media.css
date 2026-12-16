@@ -112,3 +112,11 @@
 .media-folder-heading .media-folder-path{flex:1;min-width:0}
 .media-modal .media-gallery-list{margin-top:8px}
 .media-modal .media-gallery-list li{background:var(--card)}
+.media-drive-pane { display:grid; gap:.65rem; min-width:0; }
+.media-drive-pane form { display:grid; gap:.65rem; }
+.media-drive-list { list-style:none; margin:0; padding:0; }
+.media-drive-list li { display:flex; align-items:center; gap:12px; justify-content:space-between; padding:8px 0; border-bottom:1px solid var(--line); }
+.media-drive-list span { overflow-wrap:anywhere; min-width:0; }
+.media-drive-pane .btn { min-height:44px; }
+.media-drive-progress { display:grid; gap:6px; }
+.media-drive-progress progress { width:100%; accent-color:var(--acc); }
