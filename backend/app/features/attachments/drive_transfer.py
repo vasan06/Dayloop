@@ -11,7 +11,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from app.core.auth import get_current_user
@@ -21,7 +21,6 @@ router = APIRouter(prefix="/drive", tags=["media"])
 SCOPE = "https://www.googleapis.com/auth/drive.file"
 DRIVE = "https://www.googleapis.com/drive/v3"
 CHUNK = 1024 * 1024
-DOWNLOAD_CHUNK = 512 * 1024
 MAX_SIZE = 5 * 1024**4
 COPY_TAG = "dayloop-local-copy-v1"
 UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
@@ -228,6 +227,10 @@ def status(response: Response, user: dict = Depends(get_current_user)):
     return {"available": configured, "connected": configured and bool(connection(user["id"]))}
 
 
+def workspace_tag(owner):
+    return digest(COPY_TAG + ":" + str(owner))
+
+
 def upload_url(value):
     try:
         url = urlsplit(value)
@@ -245,7 +248,7 @@ def upload_url(value):
 def upload_range(offset, length, size):
     if size == 0 and offset == 0 and length == 0:
         return "bytes */0"
-    if not 0 <= offset < size or offset % (256 * 1024) or length != min(CHUNK, size - offset):
+    if not 0 <= offset < size or length != min(CHUNK, size - offset):
         raise HTTPException(400, "Invalid Drive transfer offset or chunk size.")
     return f"bytes {offset}-{offset+length-1}/{size}"
 
@@ -298,7 +301,7 @@ def new_session(payload, owner, record):
     headers = drive_headers(record) | {"X-Upload-Content-Type": mime, "X-Upload-Content-Length": str(size)}
     with transfer_request(
         "POST", UPLOAD, params={"uploadType": "resumable", "fields": "id,size"}, headers=headers,
-        json={"name": name, "mimeType": mime, "appProperties": {"dayloopTransfer": COPY_TAG}},
+        json={"name": name, "mimeType": mime, "appProperties": {"dayloopTransfer": workspace_tag(owner)}},
     ) as upload:
         if upload.status_code not in (200, 201):
             raise HTTPException(409, "Drive could not start the copy. Check consent and available space.")
@@ -353,39 +356,59 @@ async def copy_chunk(
 
 @router.get("/copies")
 def list_copies(response: Response, cursor: str = "", user: dict = Depends(get_current_user)):
+    owner = user["id"]
     response.headers["Cache-Control"] = "no-store"
     if len(cursor) > 2048:
         raise HTTPException(400, "Invalid page cursor.")
-    params = {"q": f"trashed = false and appProperties has {{ key='dayloopTransfer' and value='{COPY_TAG}' }}",
+    params = {"q": f"trashed = false and appProperties has {{ key='dayloopTransfer' and value='{workspace_tag(owner)}' }}",
               "fields": "nextPageToken,files(id,name,mimeType,size,md5Checksum)", "pageSize": "40", "orderBy": "modifiedTime desc"}
     if cursor:
         params["pageToken"] = cursor
     result = google("GET", DRIVE + "/files",
-                    params=params, headers=drive_headers(require_connection(user["id"])))
+                    params=params, headers=drive_headers(require_connection(owner)))
     return {"items": result.get("files", []), "cursor": result.get("nextPageToken")}
 
 
-@router.get("/copies/{file_id}/chunk")
-def get_copy_chunk(file_id: str, offset: int, length: int, response: Response, checksum: str = "",
-                   user: dict = Depends(get_current_user)):
-    response.headers["Cache-Control"] = "no-store"
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,180}", file_id) or not 0 <= offset <= MAX_SIZE or not 0 < length <= DOWNLOAD_CHUNK or not re.fullmatch(r"[a-f0-9]{32}", checksum):
-        raise HTTPException(400, "Invalid Drive import range.")
+def verified_original(remote, size, checksum):
+    sent = 0
+    tail = b""
+    fingerprint = hashlib.md5(usedforsecurity=False)
+    try:
+        for chunk in remote.iter_content(chunk_size=256 * 1024):
+            sent += len(chunk)
+            if sent > size:
+                raise OSError("Drive original changed during download.")
+            fingerprint.update(chunk)
+            if tail:
+                yield tail
+            tail = chunk
+        if sent != size or fingerprint.hexdigest() != checksum:
+            raise OSError("Drive original did not match the requested copy.")
+        if tail:
+            yield tail
+    finally:
+        remote.close()
+
+
+@router.get("/copies/{file_id}/original")
+def get_copy_original(file_id: str, checksum: str, user: dict = Depends(get_current_user)):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,180}", file_id) or not re.fullmatch(r"[a-f0-9]{32}", checksum):
+        raise HTTPException(400, "Invalid Drive copy selection.")
     head = drive_headers(require_connection(user["id"]))
     file_url = DRIVE + "/files/" + file_id
     metadata = google("GET", file_url, params={"fields": "appProperties,size,md5Checksum"}, headers=head)
     size = int(metadata.get("size", -1))
-    if metadata.get("appProperties", {}).get("dayloopTransfer") != COPY_TAG or offset + length > size:
+    if metadata.get("appProperties", {}).get("dayloopTransfer") != workspace_tag(user["id"]) or not 0 <= size <= MAX_SIZE:
         raise HTTPException(404, "This DayLoop Drive copy is not available.")
     if metadata.get("md5Checksum") != checksum:
         raise HTTPException(409, "This copy changed in Drive. Refresh the list and import it again.")
-    end = offset + length - 1
-    with transfer_request("GET", file_url, params={"alt": "media"},
-                          headers=head | {"Range": f"bytes={offset}-{end}", "Accept-Encoding": "identity"}, stream=True) as remote:
-        expected_range = f"bytes {offset}-{end}/{size}"
-        if remote.status_code != 206 or remote.headers.get("Content-Range") != expected_range:
-            raise HTTPException(409, "Drive did not return the requested bytes. Retry the import.")
-        data = remote.raw.read(length + 1)
-        if len(data) != length:
-            raise HTTPException(502, "Drive ended the response early.")
-    return {"data": base64.b64encode(data).decode("ascii")}
+    remote = transfer_request("GET", file_url, params={"alt": "media"},
+                              headers=head | {"Accept-Encoding": "identity"}, stream=True)
+    if remote.status_code != 200:
+        remote.close()
+        raise HTTPException(409, "Drive could not open this original.")
+
+    # Hold back the final bytes until the original matches the selected Drive copy.
+    # A mismatch ends the HTTP body early, so local storage aborts the import.
+    return StreamingResponse(verified_original(remote, size, checksum), media_type="application/octet-stream",
+                             headers={"Cache-Control": "no-store", "Content-Length": str(size)})

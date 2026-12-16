@@ -59,7 +59,7 @@ async function directApiRequest<T>(path: string, options: RequestInit, user: Use
     }
   };
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort("timeout"), options.body instanceof FormData ? 180_000 : 20_000);
+  const timeout = window.setTimeout(() => controller.abort("timeout"), options.body instanceof FormData ? 180_000 : path.startsWith("/drive/") ? 55_000 : 20_000);
   const cancel = () => controller.abort("cancelled");
   if (options.signal?.aborted) cancel();
   else options.signal?.addEventListener("abort", cancel, { once: true });
@@ -130,4 +130,43 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
   const user = firebaseAuth?.currentUser ?? null;
   if (!isNativeMobile || path === "/attachments/legacy-drive" || (path === "/profile/account-deletion" || path === "/profile/shortcut-guide-open") || path.startsWith("/drive/") || path.startsWith("/admin/") || path.startsWith("/notifications/native-")) return directApiRequest<T>(path, options, user);
   return mobileRequest<T>(path, options, (url, init = {}) => directApiRequest(url, init, user));
+}
+
+// Streaming Drive downloads reuse the same Firebase session without materializing the body.
+export async function openDriveOriginal(path:string, signal:AbortSignal) {
+  if(!/^\/drive\/copies\/[A-Za-z0-9_-]{1,180}\/original\?checksum=[a-f0-9]{32}$/.test(path))
+    throw new ApiRequestError("Invalid Drive download path.",400);
+  const user=firebaseAuth?.currentUser??null;
+  const headers=new Headers();
+  if(import.meta.env.DEV&&!firebaseConfigured)headers.set("X-DayLoop-Dev-User","primary");
+  const checkSession=()=>{
+    signal.throwIfAborted();
+    if((firebaseAuth?.currentUser??null)!==user)
+      throw new ApiRequestError("Your DayLoop session changed. Please try again.",401);
+  };
+  const request=async(force=false)=>{
+    checkSession();
+    if(user)headers.set("Authorization","Bearer "+await getSessionToken(user,force));
+    checkSession();
+    return fetch(requestUrl(path),{headers,signal,redirect:"error",cache:"no-store"});
+  };
+  let response=await request();
+  if(response.status===401&&user){await response.body?.cancel();response=await request(true);}
+  if(!response.ok||!response.body) {
+    const data=await response.json().catch(()=>({})) as ApiErrorBody;
+    throw new ApiRequestError(typeof data.detail==="string"?data.detail:"Drive could not open this original.",response.status);
+  }
+  const reader=response.body.getReader();
+  return new ReadableStream<Uint8Array<ArrayBuffer>>({
+    async pull(controller) {
+      try{
+        checkSession();
+        const chunk=await reader.read();
+        checkSession();
+        if(chunk.done){reader.releaseLock();controller.close();return;}
+        controller.enqueue(new Uint8Array(chunk.value));
+      }catch(error){await reader.cancel().catch(()=>{});reader.releaseLock();controller.error(error);}
+    },
+    async cancel(){try{await reader.cancel();}finally{reader.releaseLock();}},
+  });
 }

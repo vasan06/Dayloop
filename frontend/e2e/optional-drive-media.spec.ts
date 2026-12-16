@@ -23,9 +23,9 @@ test("Drive copies run only on request and an import preserves the local origina
       return route.fulfill({json:{complete:true,offset:original.length}});
     }
     if(path.endsWith("/drive/copies"))return route.fulfill({json:{items:[{id:"drive-copy",name:"From Drive.txt",mimeType:"text/plain",size:String(original.length),md5Checksum:"0123456789abcdef0123456789abcdef"}]}});
-    if(path.endsWith("/drive/copies/drive-copy/chunk")){
+    if(path.endsWith("/drive/copies/drive-copy/original")){
       imported++;
-      return route.fulfill({json:{data:original.toString("base64")}});
+      return route.fulfill({body:original,contentType:"application/octet-stream"});
     }
     return route.fulfill({json:{items:[]}});
   });
@@ -93,4 +93,47 @@ test("a lost upload response resumes with the original bytes and no duplicated c
   expect(probes).toBe(1);
   expect(receipts).toEqual([1024*1024,1024*1024,3]);
   expect(offsets).toEqual([1024*1024,2*1024*1024,size]);
+});
+
+test("a partial Drive acknowledgment resends just unconfirmed bytes",async({page})=>{
+  const size=2*1024*1024+3;
+  const receipts:number[]=[];
+  let submitted=0, probes=0;
+  await page.addInitScript(()=>{
+    localStorage.setItem("dayloop:local-access","true");
+    Object.defineProperty(window,"showDirectoryPicker",{configurable:true,value:undefined});
+  });
+  await page.route("**/api/v1/drive/**",async route=>{
+    const request=route.request(), url=new URL(request.url());
+    if(url.pathname.endsWith("/drive/copy"))return route.fulfill({json:{session:"session"}});
+    if(url.searchParams.get("probe")==="true"){
+      probes++;
+      return route.fulfill({json:{offset:submitted,complete:submitted===size}});
+    }
+    const bytes=request.postDataBuffer()!;
+    expect(Number(url.searchParams.get("offset"))).toBe(submitted);
+    expect(bytes.length).toBeLessThanOrEqual(1024*1024);
+    const expected=Buffer.alloc(bytes.length);
+    for(let index=0;index<expected.length;index++)
+      expected[index]=Math.floor((submitted+index)/(1024*1024))+1;
+    expect(bytes.equals(expected)).toBe(true);
+    receipts.push(bytes.length);
+    submitted+=receipts.length===1?300_000:bytes.length;
+    return route.fulfill({json:{offset:submitted,complete:submitted===size}});
+  });
+  await page.goto("/");
+  const offsets=await page.evaluate(async()=>{
+    const localPath="/src/lib/localMedia.ts", drivePath="/src/lib/driveMedia.ts";
+    const local=await import(localPath), drive=await import(drivePath);
+    const scope=await local.localMediaScope("local-device");
+    const file=new Blob([new Uint8Array(1024*1024).fill(1),new Uint8Array(1024*1024).fill(2),new Uint8Array(3).fill(3)]);
+    await local.importMedia(scope,[{name:"Three parts.bin",mime:"application/octet-stream",targets:[],blob:file}]);
+    const [entry]=await local.listMedia(scope);
+    const result:number[]=[];
+    await drive.copyMediaToDrive(scope,entry,new AbortController().signal,(offset:number)=>result.push(offset));
+    return result;
+  });
+  expect(probes).toBe(0);
+  expect(receipts).toEqual([1024*1024,1024*1024,size-(300_000+1024*1024)]);
+  expect(offsets).toEqual([300_000,300_000+1024*1024,size]);
 });
