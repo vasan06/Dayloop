@@ -15,7 +15,7 @@ import { HabitProgressChart, Heatmap } from "../components/charts";
 import { useClearHabitEntry, useCheckHabit, useCreateHabit, useDeleteHabit, useHabitEntries, useHabitInsights, useHabits, useUpdateHabit } from "../hooks/data";
 import { useCollectionCreate } from "../hooks/useCollectionCreate";
 import { addDays, isoDate } from "../lib/format";
-import { habitToday, habitBucket, habitDayStatus, habitDayLabels } from "../lib/habitStatus";
+import { habitToday, habitBucket, habitDayStatus, habitDayLabels, habitHeatLevel } from "../lib/habitStatus";
 import type { Habit, HabitEntry } from "../lib/types";
 
 function HabitHistory({ habit, today, entriesOnly = false }: { habit: Habit; today: string; entriesOnly?: boolean }) {
@@ -23,19 +23,19 @@ function HabitHistory({ habit, today, entriesOnly = false }: { habit: Habit; tod
   const month = useHistoryMonth(today);
   const days = Array.from({ length: month.end.getDate() }, (_, index) => addDays(month.start, index));
   const recorded = entries.data ?? [];
-  const byDate = new Map(recorded.map(entry => [entry.entry_date.slice(0, 10), entry.status]));
+  const byDate = new Map(recorded.map(entry => [entry.entry_date.slice(0, 10), entry]));
   // The entries endpoint returns at most the latest 366 records.
   const oldest = recorded.length >= 366 ? [...byDate.keys()].sort()[0] : undefined;
   const states = days.map(day => {
     const date = isoDate(day);
-    return habitDayStatus(habit, day, today, byDate.get(date), !oldest || date >= oldest);
+    return habitDayStatus(habit, day, today, byDate.get(date)?.status, !oldest || date >= oldest);
   });
   if (entries.isLoading) return <Skeleton rows={2} />;
   if (entries.isError) return <ErrorBox error={entries.error} retry={() => void entries.refetch()} />;
   const rows = (entries.data ?? []).filter(entry => entry.entry_date.slice(0, 7) === month.key).sort((a,b) => b.entry_date.localeCompare(a.entry_date));
   return <>
     <MonthNavigation month={month} context="habit" />
-    {!entriesOnly && <Heatmap name={habit.name} cells={states.map(state => state === "done" ? 4 : 0)}
+    {!entriesOnly && <Heatmap name={habit.name} cells={states.map((state, index) => habitHeatLevel(habit, state, byDate.get(isoDate(days[index]))?.value))}
       cellStates={states} currentIndex={days.findIndex(day => isoDate(day) === today)} startWeekday={month.start.getDay()}
       tips={days.map((day, index) => `${day.toLocaleDateString(undefined, { day: "numeric", month: "short" })}\n${habitDayLabels[states[index]]}`)} />}
     {entriesOnly && !rows.length && <Empty title="No recorded entries this month" hint="Use the month controls to check earlier dates." />}
