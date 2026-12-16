@@ -210,6 +210,17 @@ test("illustrations and local photo uploads preserve the profile name", async ({
   });
   await open();
   await expect(dlg.getByRole("button",{name:"Blue tide"})).toHaveAttribute("aria-pressed","true");
+  await dlg.getByRole("button",{name:"Abstract",exact:true}).click();
+  await expect(dlg.getByRole("button",{name:"Glass singularity"})).toBeVisible({timeout:2000});
+  await dlg.getByRole("button",{name:"Gadgets",exact:true}).click();
+  const gadget=dlg.getByRole("button",{name:"Orbital receiver"});
+  await gadget.click();
+  const art=await gadget.locator("img").getAttribute("src");
+  await save();
+  await page.reload();
+  await expect(applied.locator("img")).toHaveAttribute("src",art!);
+  await open();
+  await expect(gadget).toHaveAttribute("aria-pressed","true");
   await dlg.getByLabel("Choose a profile photo").setInputFiles({name:"fake.png",mimeType:"image/png",buffer:Buffer.from("<svg/>")});
   await expect(dlg.getByRole("alert")).toHaveText("This file is not a supported photo.");
   await dlg.getByLabel("Choose a profile photo").evaluate(async (input:HTMLInputElement)=>{
