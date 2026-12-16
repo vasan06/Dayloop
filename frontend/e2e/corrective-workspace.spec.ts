@@ -9,7 +9,7 @@ test.beforeEach(async ({page})=>{
 });
 test("original themes persist and preserve independent color mode",async({page})=>{
   await page.setViewportSize({width:360,height:800});
-  await page.goto("/settings");
+  await page.goto("/settings#appearance");
   await page.getByRole("button",{name:"Dark",exact:true}).click();
   const colors = new Set<string>();
   for(const [id,name] of [["forest","Forest"],["lavender","Lavender"],["paper","Paper"],["calm","Calm"],["mono","Mono"],["ocean","Ocean"],["sunset","Sunset"],["terracotta","Terracotta"],["slate","Slate"],["rosewood","Rosewood"],["sandstone","Sandstone"]]){

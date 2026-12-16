@@ -12,7 +12,7 @@ test.beforeEach(async({page})=>{
 });
 test("mobile theme matrix and phone preview preserve the 12 themes",async({page})=>{
  await page.setViewportSize({width:360,height:800});
- await page.goto("/settings");
+ await page.goto("/settings#appearance");
  const matrix=page.getByRole("group",{name:"Theme presets"});
  await expect(matrix.getByRole("button")).toHaveCount(12);
  expect(await matrix.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(3);

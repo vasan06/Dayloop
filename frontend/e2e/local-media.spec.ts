@@ -110,7 +110,7 @@ for(const picker of ["fallback","folder"] as const){
     await editor.getByRole("button",{name:"Delete",exact:true}).click();
     await editor.getByRole("button",{name:"Delete file",exact:true}).click();
     await expect(editor.getByRole("button",{name:"Preview Large clip.mkv"})).toHaveCount(0);
-    await page.goto("/settings");
+    await page.goto("/settings#storage");
     const storage=page.locator(".media-storage");
     await storage.getByText("Local media and backups",{exact:true}).click();
     await storage.getByText("Local media backup",{exact:true}).click();
