@@ -18,6 +18,7 @@ const plugin = registerPlugin<{
   writeChunk(x:Scope & {name:string;data:string;offset:number}):Promise<void>;
   readChunk(x:Scope & {name:string;offset:number;limit:number}):Promise<{data:string;eof:boolean}>;
   removeFile(x:Scope & {name:string}):Promise<void>;
+  openDriveConsent(x:{url:string}):Promise<void>;
   viewFile(x:Scope & {name:string;mime:string}):Promise<void>;
 }>("DayLoopLocalMedia");
 
@@ -210,6 +211,7 @@ export async function readMedia(scope:string,entry:MediaEntry,maxBytes=32*1024*1
   if(!native||entry.where==="browser"){const b=await localBlob(scope,entry);return b.slice(0,b.size,entry.mime);}
   return new Response(streamMedia(scope,entry),{headers:{"Content-Type":entry.mime}}).blob();
 }
+export function openDriveConsentInBrowser(url:string) {return plugin.openDriveConsent({url});}
 export async function openMediaExternally(scope:string,entry:MediaEntry) {
   if(!native||entry.where!=="directory")throw new Error("Use Download original on this browser.");
   await plugin.viewFile({scope,purpose:"media",name:diskName(entry),mime:entry.mime});

@@ -87,7 +87,7 @@ test("mobile Browse, Finance and account header", async ({page}) => {
 });
 
 test("dark mode uses near-black surfaces and legible text in every preset",async ({page})=>{
-  await page.goto("/settings");
+  await page.goto("/settings#appearance");
   const presets=page.getByRole("group",{name:"Theme presets"}).getByRole("button");
   const light=await page.locator("html").evaluate(el=>getComputedStyle(el).getPropertyValue("--card"));
   await page.getByRole("button",{name:"Dark",exact:true}).click();
@@ -173,7 +173,7 @@ test("illustrations and local photo uploads preserve the profile name", async ({
   const menu = page.getByRole("group",{name:"Account menu"});
   await expect(menu.locator(".identity-avatar")).toBeVisible();
   await expect(menu.locator(".profile-menu-name-line b")).toHaveText("Alex Morgan");
-  await page.goto("/profile");
+  await page.goto("/profile#details");
   await expect(page.locator(".profile-summary .identity-avatar")).toBeVisible();
   await expect(page.locator(".profile-summary b")).toHaveText("Alex Morgan");
   const edit=page.getByRole("button",{name:"Change profile image"});
@@ -210,6 +210,17 @@ test("illustrations and local photo uploads preserve the profile name", async ({
   });
   await open();
   await expect(dlg.getByRole("button",{name:"Blue tide"})).toHaveAttribute("aria-pressed","true");
+  await dlg.getByRole("button",{name:"Abstract",exact:true}).click();
+  await expect(dlg.getByRole("button",{name:"Glass singularity"})).toBeVisible({timeout:2000});
+  await dlg.getByRole("button",{name:"Gadgets",exact:true}).click();
+  const gadget=dlg.getByRole("button",{name:"Orbital receiver"});
+  await gadget.click();
+  const art=await gadget.locator("img").getAttribute("src");
+  await save();
+  await page.reload();
+  await expect(applied.locator("img")).toHaveAttribute("src",art!);
+  await open();
+  await expect(gadget).toHaveAttribute("aria-pressed","true");
   await dlg.getByLabel("Choose a profile photo").setInputFiles({name:"fake.png",mimeType:"image/png",buffer:Buffer.from("<svg/>")});
   await expect(dlg.getByRole("alert")).toHaveText("This file is not a supported photo.");
   await dlg.getByLabel("Choose a profile photo").evaluate(async (input:HTMLInputElement)=>{

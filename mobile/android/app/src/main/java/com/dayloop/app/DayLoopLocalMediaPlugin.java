@@ -278,6 +278,23 @@ public class DayLoopLocalMediaPlugin extends Plugin {
         });
     }
 
+    @PluginMethod public void openDriveConsent(PluginCall call) {
+        Uri url = Uri.parse(call.getString("url", ""));
+        if (!"https".equals(url.getScheme()) || !"accounts.google.com".equals(url.getAuthority())
+                || !"/o/oauth2/v2/auth".equals(url.getPath()) || url.getFragment() != null) {
+            call.reject("Invalid Google consent link.");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                getActivity().startActivity(new Intent(Intent.ACTION_VIEW, url).addCategory(Intent.CATEGORY_BROWSABLE));
+                call.resolve();
+            } catch (ActivityNotFoundException | SecurityException ex) {
+                call.reject("Could not open the browser for Google consent.");
+            }
+        });
+    }
+
     @PluginMethod public void viewFile(PluginCall call) {
         run(call, () -> {
             String name = name(call);

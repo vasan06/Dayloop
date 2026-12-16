@@ -14,6 +14,7 @@ test("an owner can recheck access after server configuration and open administra
     return route.fulfill({json:{items:[],tasks:[],events:[],upcoming:[],native_habits:[]}});
   });
   await page.goto("/settings");
+  await page.getByRole("link",{name:/^Administration/}).click();
   await expect(page.getByText("Owner access is not configured on this DayLoop API server.")).toBeVisible();
   await expect(page.getByRole("link",{name:"Open admin workspace"})).toHaveCount(0);
   ownerAllowed = true;

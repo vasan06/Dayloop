@@ -19,6 +19,7 @@ test("startup shares profile query and nonowners cannot see or open admin", asyn
   await page.goto("/settings");
   await expect(page.getByRole("heading",{name:"Settings",exact:true})).toBeVisible();
   await expect(page.getByRole("link",{name:"Open admin workspace"})).toHaveCount(0);
+  await expect(page.getByRole("link",{name:/^Administration/})).toHaveCount(0);
   expect(profileRequests).toBe(1);
   await page.goto("/admin");
   await expect(page.getByText("Admin access denied")).toBeVisible();

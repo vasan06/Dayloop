@@ -22,7 +22,9 @@
 | Admin | Verified-owner analytics, member and feedback tools, audited record changes |
 | Media | Device-local originals, task/note links and portable local media backups |
 
-See [Admin workspace](docs/admin-workspace.md) for owner provisioning. Choose a device folder for local media on Android and supported web browsers. Other browsers keep imports in local browser storage; export a backup before clearing site data. Existing Drive originals are untouched and listed under **Notes → Media library → Export older attachments**.
+See [Admin workspace](docs/admin-workspace.md) for owner provisioning. Choose a device folder for local media on Android and supported web browsers. Other browsers keep imports in local browser storage; export a backup before clearing site data. Existing Drive originals are untouched and listed under **Settings → Storage → Export older attachments**.
+
+**Optional Google Drive copies.** Local stays the default. To enable manual transfers, configure the Drive API and a Google OAuth web client on the backend. Register the exact HTTPS `/api/v1/drive/callback` URL, set `DAYLOOP_DRIVE_CLIENT_ID`, `DAYLOOP_DRIVE_CLIENT_SECRET`, `DAYLOOP_DRIVE_REDIRECT_URI`, and a Fernet `DAYLOOP_DRIVE_ENCRYPTION_KEY`, then apply migrations. Do not log query strings for the OAuth callback. In Media Library, users connect their own Drive and manually choose what to copy or re-import. DayLoop uses the narrow `drive.file` scope and lists only copies created by this feature. It does not scan the rest of Drive, sync files, or delete remote copies. Disconnecting does not remove any files. Large imports need a device folder (Android or a compatible browser).
 
 ## Architecture
 

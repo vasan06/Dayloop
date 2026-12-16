@@ -4,7 +4,7 @@ import { ArrowUpRight, CalendarDays, Flame, Sparkles } from "lucide-react";
 import { Card, CardHead, Check22, Empty, Seg, Skeleton, confetti, useCountUp } from "../components/ui";
 import { Bars, Donut, Gauge, Heatmap, LineChart, Progress, Rings, Spark } from "../components/charts";
 import { includesRecord, largestTransaction, PALETTE, isOpen, isOverdue, isToday, projectProgress, spendingByCategory } from "../lib/derive";
-import { useEvents, useHabits, useInsights, useProfile, useProjects, useSummary, useTasks, useTransactions, useUpdateTask } from "../hooks/data";
+import { useEvents, useHabits, useInsights, useProfile, useProjects, useStreakOverview, useSummary, useTasks, useTransactions, useUpdateTask } from "../hooks/data";
 import { addDays, compact, greeting, isoDate, money, num, shortDate, timeOf } from "../lib/format";
 import { useShortcutGuide } from "../hooks/shortcutGuide";
 import { toast } from "../lib/toast";
@@ -27,6 +27,7 @@ export default function Dashboard() {
   const tasks = useTasks();
   const projects = useProjects();
   const habits = useHabits();
+  const streakOverview = useStreakOverview();
   const summary = useSummary();
   const txs = useTransactions();
   const events = useEvents();
@@ -168,13 +169,13 @@ export default function Dashboard() {
 
       {([
         { label: "Open tasks", seriesName: "Tasks created", v: open.length, tone: "butter", spark: week.map((d) => d.tasks_created), to: "/tasks" },
-        { label: "Habit streak", seriesName: "Habit check-ins", v: Math.max(0, ...h.map((x) => x.current_streak)), tone: "mint", spark: week.map((d) => d.habits_done), to: "/habits", suffix: " d" },
+        { label: "All-habits streak", seriesName: "Habit check-ins", v: streakOverview.data?.combined?.current ?? 0, tone: "mint", spark: week.map((d) => d.habits_done), to: "/habits", suffix: " d" },
         { label: "Net this month", seriesName: "Daily net cash", v: net, tone: "sky", money: true, spark: week.map((d) => num(d.income) - num(d.expenses)), to: "/finance" },
         { label: "Overdue", v: overdue.length, tone: "blush", to: "/tasks" },
       ] as const).map((s, i) => (
         <Card key={s.label} tone={s.tone} className="s3 stat" i={i + 2}>
           <Link to={s.to} className="lbl"><span className="mono">{s.label}</span><ArrowUpRight className="ic" style={{ width: 14, height: 14 }} /></Link>
-          <div className="big" style={{ margin: "10px 0 6px", fontSize: "money" in s ? 22 : 30 }}>{loading ? "—" : <Count value={s.v} money={"money" in s} />}{"suffix" in s ? s.suffix : ""}</div>
+          <div className="big" style={{ margin: "10px 0 6px", fontSize: "money" in s ? 22 : 30 }}>{loading || (s.label === "All-habits streak" && !streakOverview.data?.combined) ? "—" : <Count value={s.v} money={"money" in s} />}{"suffix" in s ? s.suffix : ""}</div>
           {"spark" in s && s.spark.length > 0 && <><span className="sm mute">{s.seriesName} · last 7 days</span><Spark name={s.seriesName} labels={week.map(d => shortDate(d.day))} values={s.spark}
             format={"money" in s ? money : undefined}
             details={"money" in s ? week.map(d => `${money(d.income)} income less ${money(d.expenses)} expenses.`) : undefined} /></>}

@@ -14,7 +14,7 @@ test.beforeEach(async({page})=>{
 for(const width of [360,412,1280]) test("fixed collection geometry and priority cards "+width, async({page})=>{
   await page.setViewportSize({width,height:850});
   await page.addInitScript(()=>{localStorage.setItem("dayloop:task-view","matrix");localStorage.setItem("dayloop:habit-view","grid");});
-  await page.goto("/settings");
+  await page.goto("/settings#interface");
   for (const name of ["Task view","Habit view"]) await expect(page.getByRole("group",{name,exact:true})).toHaveCount(0);
   for(const [route,item] of [["/tasks","[data-task-id]"],["/habits","[data-habit-id]"]]){
     await page.goto(route);

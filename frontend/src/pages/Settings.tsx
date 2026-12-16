@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest, ApiRequestError } from "../lib/api";
 import { firebaseAuth } from "../lib/firebase";
 import { Link, useLocation } from "react-router-dom";
-import { LayoutTemplate, Palette, Play, Type, LayoutDashboard, CheckSquare, Repeat, Wallet, Bell, Search } from "lucide-react";
+import { LayoutTemplate, Palette, Play, Type, LayoutDashboard, CheckSquare, Repeat, Wallet, Bell, Search, Archive, Info, ShieldCheck, SlidersHorizontal, HardDrive } from "lucide-react";
 import { Card, CardHead, PageHead } from "../components/ui";
 import UpiAccountSettings from "../components/UpiAccountSettings";
 import OfflineRecovery from "../components/OfflineRecovery";
@@ -13,6 +13,7 @@ import { toast } from "../lib/toast";
 import { setTheme, useTheme } from "../hooks/useTheme";
 
 import ReleaseInfo from "../components/ReleaseInfo";
+import { PreferenceHeading, PreferencesMenu, type PreferenceItem } from "../components/PreferencesMenu";
 
 type Preset = "default" | "paper" | "calm" | "mono" | "ocean" | "sunset" | "forest" | "lavender" | "terracotta" | "slate" | "rosewood" | "sandstone";
 type Density = "compact" | "comfortable" | "spacious";
@@ -35,14 +36,23 @@ const PRESETS: Array<{ id: Preset; name: string; hint: string }> = [
 ];
 const stored = <T extends string>(k:string,f:T):T=>{try{return(localStorage.getItem(k) as T)||f}catch{return f}};
 
+const SETTINGS_GROUPS: { title:string; items:PreferenceItem[] }[] = [
+  {title:"Workspace",items:[
+    {key:"appearance",label:"Appearance",description:"Color mode, theme presets, and live preview",icon:Palette,tone:"violet"},
+    {key:"interface",label:"Interface behavior",description:"Notifications, reminders, density, and motion",icon:SlidersHorizontal,tone:"blue"},
+    {key:"upi-accounts",label:"UPI accounts",description:"Payment accounts used in Finance",icon:Wallet,tone:"mint"},
+  ]},
+  {title:"Device and app",items:[
+    {key:"storage",label:"Storage",description:"Media folders, backups, and restore",icon:HardDrive,tone:"amber"},
+    {key:"offline",label:"Offline recovery",description:"Recover and export offline workspace data",icon:Archive,tone:"blue"},
+    {key:"about",label:"About DayLoop",description:"Version and release information",icon:Info,tone:"violet"},
+  ]},
+];
+const ADMIN_ITEM:PreferenceItem={key:"administration",label:"Administration",description:"Owner access and workspace controls",icon:ShieldCheck,tone:"rose"};
+
 export default function Settings(){
   const theme=useTheme();
   const {hash}=useLocation();
-  useEffect(() => {
-    if (hash !== "#upi-accounts") return;
-    const frame = requestAnimationFrame(() => document.getElementById("upi-accounts")?.scrollIntoView({block:"start"}));
-    return () => cancelAnimationFrame(frame);
-  }, [hash]);
   const adminAccess=useQuery({
     queryKey:["admin-access"],
     queryFn: async()=> {
@@ -59,6 +69,8 @@ export default function Settings(){
   const adminIdentityConflict=adminError?.status===409 && adminError.details==="Owner access does not match the existing Firebase identity.";
   const canOpenAdmin=adminAccess.data?.allowed===true && !adminAccess.isError;
   const showAdmin=adminAccess.data?.allowed===true || adminSetupRequired || adminVerificationRequired || adminIdentityConflict;
+  const groups=showAdmin?[...SETTINGS_GROUPS,{title:"Owner tools",items:[ADMIN_ITEM]}]:SETTINGS_GROUPS;
+  const panel=groups.flatMap(group=>group.items).find(item=>hash===("#"+item.key));
   async function refreshAdminAccess() {
     if (checkingAdmin) return;
     setCheckingAdmin(true);
@@ -100,13 +112,15 @@ export default function Settings(){
   useEffect(()=>{document.documentElement.dataset.motion=motion;try{localStorage.setItem("dayloop:motion",motion)}catch{};setPreviewKey((v)=>v+1)},[motion]);
 
   return <>
-    <PageHead title="Settings" sub="Shape the workspace around how you like to work" />
-    <div className="settings-layout">
-      <OfflineRecovery />
-      <UpiAccountSettings />
-      <Card><CardHead title="Storage" /><div className="settings-section"><LocalMediaStorage /></div></Card>
-      <Card><CardHead title="About DayLoop" /><div className="settings-section"><ReleaseInfo about /></div></Card>
-      {showAdmin&&<Card><CardHead title="Administration" />
+    {panel?<PreferenceHeading title={panel.label} description={panel.description} path="/settings" back="Settings"/>:
+      <><PageHead title="Settings" sub="Shape the workspace around how you like to work" />
+      <PreferencesMenu label="Settings menu" path="/settings" groups={groups}/></>}
+    {panel&&<div className="settings-layout preferences-panel" data-preference-panel={panel.key}>
+      {panel.key==="offline"&&<OfflineRecovery />}
+      {panel.key==="upi-accounts"&&<UpiAccountSettings />}
+      {panel.key==="storage"&&<Card><div className="settings-section"><LocalMediaStorage /></div></Card>}
+      {panel.key==="about"&&<Card><div className="settings-section"><ReleaseInfo about /></div></Card>}
+      {panel.key==="administration"&&<Card><CardHead title="Administration" />
         {canOpenAdmin ? <>
           <p className="mute sm">Manage DayLoop using your verified owner account.</p>
           <Link className="btn sm" to="/admin">Open admin workspace</Link>
@@ -122,8 +136,7 @@ export default function Settings(){
           {adminRefreshNote && <p role="status" className="mute sm">{adminRefreshNote}</p>}
         </>}
       </Card>}
-      <Card className="settings-main">
-        <CardHead title="Appearance" />
+      {panel.key==="appearance"&&<Card className="settings-main">
         <div className="settings-section">
           <div className="settings-label"><Palette className="ic"/><span><b>Color mode</b><small>Choose the surface mode. Every preset has a matching light and dark palette.</small></span></div>
           <div className="choice-grid three">{(["system","light","dark"] as const).map((item)=><button key={item} className={theme===item?"choice-card active":"choice-card"} onClick={()=>setTheme(item)}><i className={"theme-preview "+item}/><b>{item[0].toUpperCase()+item.slice(1)}</b></button>)}</div>
@@ -132,10 +145,9 @@ export default function Settings(){
           <div className="settings-label"><Type className="ic"/><span><b>Workspace presets</b><small>Preset changes apply immediately and preserve the selected light/dark mode.</small></span></div>
           <div className="preset-grid preset-matrix" role="group" aria-label="Theme presets">{PRESETS.map((item)=><button key={item.id} className={preset===item.id?"preset active":"preset"} aria-pressed={preset===item.id} onClick={()=>setPreset(item.id)}><i className={"preset-swatch "+item.id}/><span><b>{item.name}</b><small>{item.hint}</small></span><span className="preset-mini"><i/><i/><i/></span></button>)}</div>
         </div>
-      </Card>
+      </Card>}
 
-      <Card className="settings-side">
-        <CardHead title="Interface behavior" />
+      {panel.key==="interface"&&<Card className="settings-side">
         <div className="settings-section"><div className="settings-label"><span><b>Notification sound</b><small>Android notification channels may retain their sound choice until changed in system settings.</small></span></div><div className="row wrap" style={{ gap: 8 }}>{(["dayloop","system","silent"] as const).map((choice) => <button key={choice} className={sound === choice ? "btn pri sm" : "btn sm"} onClick={() => { setSound(choice); setNotificationSound(choice); }}>{choice === "dayloop" ? "DayLoop chime" : choice === "system" ? "System sound" : "Silent"}</button>)}</div>
           <button className="btn sm" type="button" onClick={() => void testNotification()} disabled={notificationTesting} style={{ marginTop: 12 }}>
             {notificationTesting ? "Testing…" : "Send test notification"}
@@ -155,16 +167,16 @@ export default function Settings(){
           <button className="btn sm motion-replay" onClick={()=>setPreviewKey((v)=>v+1)}><Play className="ic"/>Replay motion</button>
           <div key={previewKey} className="motion-preview"><span/><span/><span/></div>
         </div>
-      </Card>
+      </Card>}
 
-      <Card className="settings-preview-card">
+      {panel.key==="appearance"&&<Card className="settings-preview-card">
         <CardHead mono="LIVE PREVIEW" title="Workspace sample" />
         <div className="settings-live-preview phone-preview" aria-label="Mobile workspace preview">
           <div className="preview-phone-header"><strong>dayloop</strong><span><Search size={15}/><Bell size={15}/></span></div>
           <section className="preview-phone-content"><small>YOUR WORKSPACE</small><h3>Good morning</h3><div className="preview-phone-metrics"><div><small>Tasks</small><b>04</b></div><div><small>Habits</small><b>03</b></div></div><div className="preview-phone-task"><CheckSquare size={17}/><span><b>Plan your day</b><small>Today</small></span><i/></div><div className="preview-phone-task"><Repeat size={17}/><span><b>Daily routine</b><small>2 of 3 done</small></span><i/></div></section>
           <nav className="preview-phone-dock" aria-label="Preview navigation">{[LayoutDashboard,CheckSquare,Repeat,Wallet].map((Icon,i)=><span key={i}><Icon size={19}/></span>)}</nav>
         </div>
-      </Card>
-    </div>
+      </Card>}
+    </div>}
   </>;
 }

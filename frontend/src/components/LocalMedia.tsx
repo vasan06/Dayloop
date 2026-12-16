@@ -5,6 +5,7 @@ import {activeLocalOwner,createMediaFolder,listMediaFolders,moveMediaToFolder,ca
 import * as localEngine from "../lib/localMedia";
 import {exportLocalMedia,restoreLocalMedia} from "../lib/localMediaTransfer";
 import {File, FileAudio, Film, Folder, Images, LayoutGrid, List, MoreHorizontal, Maximize2, Minimize2, Paperclip, Search, Upload} from "lucide-react";
+import DriveMedia from "./DriveMedia";
 import {Modal} from "./ui";
 import "../styles/local-media.css";
 
@@ -47,7 +48,7 @@ function LegacyExport() {
   return <details onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary>Export older attachments</summary>
     {open&&<>
-      <p className="mute sm">Already stored in Drive? Download the original from your own Drive account, then import it into DayLoop. DayLoop no longer connects to Drive or uploads there.</p>
+      <p className="mute sm">Already stored in Drive? Download the original from your own Drive account, then import it into DayLoop. Old attachment links are separate from new optional Drive copies.</p>
       {data.isLoading&&<p role="status">Loading older attachment links…</p>}
       {data.isError&&<p role="alert">Could not load your older attachment links. You can still open your own Drive directly.</p>}
       <ul>{data.data?.items.map(item=><li key={item.id}><a href={`https://drive.google.com/file/d/${encodeURIComponent(item.file_id)}/view`} target="_blank" rel="noreferrer">{item.name}</a></li>)}</ul>
@@ -82,6 +83,8 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
   const [type,setType]=useState("all");
   const [grid,setGrid]=useState(false);
   const [fileActions,setFileActions]=useState<MediaEntry|null>(null);
+  const [fileCommand,setFileCommand]=useState<"move"|"attach"|"drive"|null>(null);
+  const [driveOpen,setDriveOpen]=useState(false);
   const [rename,setRename]=useState<string|null>(null);
   const [deleteConfirm,setDeleteConfirm]=useState(false);
   const [maximized,setMaximized]=useState(false);
@@ -119,7 +122,13 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
       });
     });
   }
-  function closeActions(){setFileActions(null);setRename(null);setDeleteConfirm(false);}
+  function closeActions(){
+    setFileActions(null);setFileCommand(null);setRename(null);setDeleteConfirm(false);
+    setMoveFolder(null);setSelectedNote("");setNoteSearch("");
+  }
+  function openActions(item:MediaEntry){
+    closeActions();setPreview(null);setMaximized(false);setFileActions(item);
+  }
   async function reload(){setRows(await listMedia(scope));}
   function pick(p:"media"|"backup"){
     act(async()=>{
@@ -174,11 +183,12 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
       {target?<Paperclip aria-hidden="true"/>:<Images aria-hidden="true"/>}{target?"Local attachments":"Media library"}
     </button>
     {open&&<Modal title={target?"Local attachments":"Media library"} className={maximized?"media-modal media-maximized":"media-modal"} onClose={()=>{
-      if(preview){setPreview(null);setMaximized(false);}else if(fileActions)closeActions();else setOpen(false);
+      if(preview){setPreview(null);setMaximized(false);}else if(fileActions)closeActions();else if(driveOpen)setDriveOpen(false);else setOpen(false);
     }}>
       {fileActions?<section className="media-file-actions" aria-label="File actions">
         <button className="btn" type="button" onClick={closeActions}>Back to files</button>
         <h3>{fileActions.name}</h3>
+        {fileCommand&&<button className="btn ghost" type="button" onClick={()=>setFileCommand(null)}>Back to actions</button>}
         {rename!==null?<form className="media-actions" onSubmit={event=>{event.preventDefault();act(async()=>{
           await engine.renameMedia(scope,fileActions.id,rename);await reload();closeActions();setNotice("File renamed.");
         });}}><label className="field">File name<input value={rename} onChange={event=>setRename(event.target.value)} maxLength={255} required/></label><button className="btn pri" disabled={disabled}>Save name</button></form>
@@ -187,9 +197,34 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           <button className="btn pri" type="button" disabled={disabled} onClick={()=>act(async()=>{
             await engine.removeMedia(scope,fileActions.id);await reload();closeActions();setNotice("File removed from DayLoop.");
           })}>Delete file</button></div>
+        :fileCommand==="drive"?<DriveMedia owner={owner} scope={scope} entry={fileActions} targets={[]} canImport={canImport} onImported={reload}/>
+        :fileCommand==="move"?<div className="media-actions file-command-pane"><fieldset className="media-note-picker"><legend>Choose destination</legend>
+            <div className="media-note-list">{["",...folders].filter(destination=>destination!==(fileActions.folder??"")).map(destination=><label className="media-note-choice" key={destination}>
+              <input type="radio" name="media-move-destination" checked={moveFolder===destination} onChange={()=>setMoveFolder(destination)}/><span>{destination||"Media library root"}</span>
+            </label>)}</div>
+            <button type="button" className="btn pri" disabled={disabled||moveFolder===null} onClick={()=>{if(moveFolder!==null)act(async()=>{
+              await moveMediaToFolder(scope,fileActions.id,moveFolder);await reload();setPath(moveFolder);closeActions();setNotice("File moved in the gallery. Original kept in place.");
+            });}}>Move file</button>
+          </fieldset></div>
+        :fileCommand==="attach"?<form className="media-actions" onSubmit={event=>{event.preventDefault();
+          if(!notes.some(note=>note.id===selectedNote))return;
+          act(async()=>{await linkMedia(scope,fileActions.id,localTarget({kind:"note",id:selectedNote}),true);await reload();setFileCommand(null);setNotice("Attached to note on this device.");});
+        }}>
+          <fieldset className="media-note-picker"><legend>Attach to an existing note</legend>
+            <label className="field">Find a note<input type="search" value={noteSearch} onChange={e=>setNoteSearch(e.target.value)} placeholder="Search note titles"/></label>
+            <div className="media-note-list">{notes.filter(note=>note.title.toLowerCase().includes(noteSearch.trim().toLowerCase())).map(note=>
+              <label className="media-note-choice" key={note.id}><input type="radio" name="media-linked-note" checked={selectedNote===note.id} onChange={()=>setSelectedNote(note.id)}/><span>{note.title}</span></label>
+            )}</div>
+            {!notes.some(note=>note.title.toLowerCase().includes(noteSearch.trim().toLowerCase()))&&<p className="mute">No matching notes.</p>}
+            <button className="btn pri" disabled={disabled||!selectedNote}>Attach to note</button>
+          </fieldset>
+        </form>
         :<div className="media-file-command-list">
           <button className="btn" type="button" onClick={()=>setRename(fileActions.name)}>Rename</button>
-          {!target&&<button className="btn" type="button" onClick={()=>showFile(fileActions)}>Move or attach to note</button>}
+          {!target&&folders.some(folder=>folder!==(fileActions.folder??""))||!target&&!!fileActions.folder
+            ?<button className="btn" type="button" disabled={disabled} onClick={()=>{setMoveFolder(null);setFileCommand("move");}}>Move to folder</button>:null}
+          {!target&&notes.length>0&&<button className="btn" type="button" disabled={disabled} onClick={()=>{setSelectedNote("");setNoteSearch("");setFileCommand("attach");}}>Attach to note</button>}
+          {!target&&fileActions.size>0&&<button className="btn" type="button" disabled={disabled} onClick={()=>setFileCommand("drive")}>Copy to Drive</button>}
           <button className="btn" type="button" disabled={disabled} onClick={()=>act(async()=>{
             await engine.duplicateMedia(scope,fileActions.id);await reload();closeActions();setNotice("Copy created.");
           })}>Duplicate</button>
@@ -199,6 +234,9 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           }}/></label>
           <button className="btn" type="button" onClick={()=>setDeleteConfirm(true)}>Delete</button>
         </div>}
+      </section>:driveOpen?<section className="media-file-actions">
+        <button className="btn" type="button" onClick={()=>setDriveOpen(false)}>Back to files</button>
+        <DriveMedia owner={owner} scope={scope} folder={path} targets={[]} canImport={canImport} onImported={reload}/>
       </section>:preview?<div className="media-viewer">
         <div className="media-actions"><button className="btn sm" type="button" onClick={()=>{setPreview(null);setMaximized(false);}}>Back to gallery</button>
           <button className="btn sm" type="button" onClick={()=>setMaximized(!maximized)}>{maximized?<Minimize2 aria-hidden="true"/>:<Maximize2 aria-hidden="true"/>}{maximized?"Restore size":"Maximize preview"}</button>
@@ -210,32 +248,11 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           :<p className="mute">{busy?"Loading preview…":"No in-app preview for this type or file size."}</p>}
         {isAndroidLocal?<button type="button" className="btn" disabled={disabled} onClick={()=>act(()=>engine.openMediaExternally(scope,preview))}>Open with…</button>
         :<button type="button" className="btn" disabled={disabled} onClick={()=>act(async()=>download(await engine.getBrowserOriginal(scope,preview),preview.name))}>Download original</button>}
-        {!target&&<details className="media-move"><summary>Move to folder</summary>
-          <fieldset className="media-note-picker"><legend>Choose destination</legend>
-            <div className="media-note-list">{["",...folders].map(destination=><label className="media-note-choice" key={destination}>
-              <input type="radio" name="media-move-destination" checked={moveFolder===destination} onChange={()=>setMoveFolder(destination)}/><span>{destination||"Media library root"}</span>
-            </label>)}</div>
-            <button type="button" className="btn pri" disabled={disabled||moveFolder===null} onClick={()=>{if(moveFolder!==null)act(async()=>{
-              await moveMediaToFolder(scope,preview.id,moveFolder);await reload();setPath(moveFolder);setPreview(null);setMaximized(false);setNotice("File moved in the gallery. Original kept in place.");
-            });}}>Move file</button>
-          </fieldset>
-        </details>}
-        {!target&&notes.length>0&&<form className="media-actions" onSubmit={event=>{event.preventDefault();
-          if(!notes.some(note=>note.id===selectedNote))return;
-          act(async()=>{await linkMedia(scope,preview.id,localTarget({kind:"note",id:selectedNote}),true);await reload();setNotice("Attached to note on this device.");});
-        }}>
-          <fieldset className="media-note-picker"><legend>Attach to an existing note</legend>
-            <label className="field">Find a note<input type="search" value={noteSearch} onChange={e=>setNoteSearch(e.target.value)} placeholder="Search note titles"/></label>
-            <div className="media-note-list">{notes.filter(note=>note.title.toLowerCase().includes(noteSearch.trim().toLowerCase())).map(note=>
-              <label className="media-note-choice" key={note.id}><input type="radio" name="media-linked-note" checked={selectedNote===note.id} onChange={()=>setSelectedNote(note.id)}/><span>{note.title}</span></label>
-            )}</div>
-            {!notes.some(note=>note.title.toLowerCase().includes(noteSearch.trim().toLowerCase()))&&<p className="mute">No matching notes.</p>}
-            <button className="btn pri" disabled={disabled||!selectedNote}>Attach to note</button>
-          </fieldset>
-        </form>}
+        <button className="btn" type="button" disabled={disabled} onClick={()=>openActions(preview)}>File actions</button>
       </div>:<>
         <div className="media-toolbar">
           <span className="media-location"><span aria-hidden="true"/>On device{media.available&&media.name?<> · {media.name}</>:null}</span>
+          {!target&&<button type="button" className="btn" disabled={disabled} onClick={()=>setDriveOpen(true)}>Google Drive</button>}
           <button type="button" className="btn media-layout-toggle" aria-label={grid?"List layout":"Grid layout"} onClick={()=>setGrid(!grid)}>{grid?<List aria-hidden="true"/>:<LayoutGrid aria-hidden="true"/>}</button>
           <button className="btn pri" type="button" disabled={!canImport} onClick={()=>upload.current?.click()}><Upload aria-hidden="true"/>{target?"Import and attach":"Import files"}</button>
           <input ref={upload} type="file" multiple hidden aria-label="Import original files" onChange={e=>{
@@ -270,7 +287,7 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
         <ul className={`media-gallery ${grid?"media-gallery-grid":"media-gallery-list"}`}>{visible.map(item=>{
           const attached=item.targets.includes(targetKey);
           return <li key={item.id}><button className="media-tile" type="button" disabled={disabled} aria-label={`Preview ${item.name}`} onClick={()=>showFile(item)}><Thumbnail scope={scope} item={item}/><span><strong>{item.name}</strong><small>{fileKind(item)} · {(item.size/MiB).toFixed(2)} MiB{attached?" · Attached":""}</small></span></button>
-          <button type="button" className="btn media-more" disabled={disabled} aria-label={`Actions for ${item.name}`} onClick={()=>{closeActions();setFileActions(item);}}><MoreHorizontal size={18} aria-hidden="true"/></button>
+          <button type="button" className="btn media-more" disabled={disabled} aria-label={`Actions for ${item.name}`} onClick={()=>openActions(item)}><MoreHorizontal size={18} aria-hidden="true"/></button>
           {target&&<button type="button" className="btn sm" disabled={disabled} aria-label={`${attached?"Detach":"Attach"} ${item.name}`} onClick={()=>act(async()=>{await linkMedia(scope,item.id,targetKey,!attached);await reload();})}>{attached?"Detach":"Attach"}</button>}</li>;
         })}</ul>
         {visible.length<matching.length&&<button type="button" className="btn" onClick={()=>setPage(page+1)}>Show more files</button>}

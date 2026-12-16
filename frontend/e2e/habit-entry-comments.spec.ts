@@ -64,3 +64,49 @@ test("edit saved habit comments without changing the check-in, from progress and
   await expect(history.getByText("Updated from Streak History.", { exact: true })).toBeVisible();
   expect(writes).toBe(3);
 });
+
+test("remove an optional comment without deleting the saved habit entry", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date(day + "T12:00:00Z"));
+  await page.addInitScript(() => localStorage.setItem("dayloop:local-access", "true"));
+  let entry = { entry_date: day, value: 4, note: "Morning walk.", status: "completed" };
+  let writes = 0;
+  await page.route("**/api/v1/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith("/profile")) return route.fulfill({ json: { item: { username: "reviewer", age: 30, role: "working", tour_completed: true } } });
+    if (path.endsWith("/habits")) return route.fulfill({ json: { items: [{ ...habit, today_status: "completed", completed_today: true }] } });
+    if (path.endsWith("/walk/entries")) return route.fulfill({ json: { items: [entry] } });
+    if (path.includes("/walk/entries/")) {
+      expect(request.method()).toBe("PATCH");
+      expect(path).toContain("/" + day + "/note");
+      expect(request.postDataJSON()).toEqual({ note: "" });
+      writes++;
+      if (writes === 1) return route.fulfill({ status: 409, json: { detail: "Couldn't remove the comment" } });
+      entry = { ...entry, note: "" };
+      return route.fulfill({ json: { item: entry } });
+    }
+    return route.fulfill({ json: { items: [] } });
+  });
+  await page.goto("/habits");
+  await page.getByRole("button", { name: "Entries & comments" }).click();
+  const records = page.getByRole("dialog", { name: "Entries & comments" });
+  const comment = records.getByText("Morning walk.", { exact: true });
+  await expect(comment).toBeVisible();
+  const remove = records.getByRole("button", { name: "Remove comment for " + day });
+  await remove.click();
+  const confirmation = page.getByRole("dialog", { name: "Remove this comment?" });
+  await confirmation.getByRole("button", { name: "Cancel" }).click();
+  await expect(comment).toBeVisible();
+  expect(writes).toBe(0);
+  await remove.click();
+  await confirmation.getByRole("button", { name: "Remove comment" }).click();
+  await expect(confirmation.getByRole("alert")).toHaveText("Couldn't remove the comment");
+  await confirmation.getByRole("button", { name: "Remove comment" }).click();
+  await expect(confirmation).toBeHidden();
+  await expect(comment).toHaveCount(0);
+  await expect(records.getByText("Completed", { exact: true })).toBeVisible();
+  await expect(records.getByText("4", { exact: true })).toBeVisible();
+  await expect(records.getByRole("button", { name: "Add comment for " + day })).toBeVisible();
+  expect(writes).toBe(2);
+});

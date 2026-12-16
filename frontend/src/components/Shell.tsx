@@ -1,3 +1,4 @@
+import "../styles/chrome-actions.css";
 import DayLoopMark from "./DayLoopMark";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from "react";
@@ -428,6 +429,15 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           <div className="workspace-release desktop-release"><ReleaseInfo compact /></div>
           <div className="sp2" />
           <button className="kbar" onClick={() => setPaletteOpen(true)} aria-label="Open command palette"><Search className="ic" /><span>Search or jump to…</span><span className="kbd" style={{ flex: "none" }}>⌘K</span></button>
+          {location.pathname === "/" && (
+            <button type="button" className="iconbtn header-streak-action" data-active={streak > 0}
+              aria-haspopup="dialog" aria-expanded={streakOpen}
+              aria-label={streakOverview.data ? `All-habits streak: ${streak} ${streak === 1 ? "day" : "days"}. Open streak history` : "Open all-habits streak history"}
+              onClick={() => setStreakOpen(true)}>
+              <Flame className="ic" aria-hidden="true" />
+              <b aria-hidden="true">{streakOverview.data ? (streak > 99 ? "99+" : streak) : "–"}</b>
+            </button>
+          )}
           <button className="iconbtn" aria-label="Open calendar" onClick={() => navigate("/calendar")}><CalendarDays className="ic" /></button>
           <button className="iconbtn mobile-profile-trigger profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><IdentityAvatar/></button>
           <div ref={notificationRef} style={{ position: "relative" }}>

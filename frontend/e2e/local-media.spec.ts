@@ -59,11 +59,14 @@ for(const picker of ["fallback","folder"] as const){
     await expect(library.getByRole("img",{name:"Pixel.png"})).toBeVisible();
     await library.getByRole("button",{name:"Maximize preview"}).click();
     await expect(library).toHaveClass(/media-maximized/);
+    await expect(library.getByRole("searchbox",{name:"Find a note"})).toHaveCount(0);
+    await library.getByRole("button",{name:"File actions",exact:true}).click();
+    await library.getByRole("button",{name:"Attach to note",exact:true}).click();
     await library.getByRole("searchbox",{name:"Find a note"}).fill("Mee");
     await library.getByRole("radio",{name:"Meeting",exact:true}).check();
     await library.getByRole("button",{name:"Attach to note"}).click();
     await expect(library.getByRole("status",{name:""})).toHaveText(/Attached to note/);
-    await library.getByRole("button",{name:"Back to gallery"}).click();
+    await library.getByRole("button",{name:"Back to files"}).click();
     for(const name of ["Design","Reference"]){
       await library.getByRole("button",{name:"New folder"}).click();
       await library.getByLabel("Folder name").fill(name);
@@ -71,8 +74,8 @@ for(const picker of ["fallback","folder"] as const){
       await expect(library.getByRole("button",{name,exact:true})).toHaveAttribute("aria-current","location");
     }
     await library.getByRole("button",{name:"Media root"}).click();
-    await library.getByRole("button",{name:"Preview Pixel.png"}).click();
-    await library.getByText("Move to folder",{exact:true}).click();
+    await library.getByRole("button",{name:"Actions for Pixel.png"}).click();
+    await library.getByRole("button",{name:"Move to folder",exact:true}).click();
     await library.getByRole("radio",{name:"Design/Reference",exact:true}).check();
     await library.getByRole("button",{name:"Move file",exact:true}).click();
     await expect(library.getByRole("button",{name:"Reference",exact:true})).toHaveAttribute("aria-current","location");
@@ -107,7 +110,7 @@ for(const picker of ["fallback","folder"] as const){
     await editor.getByRole("button",{name:"Delete",exact:true}).click();
     await editor.getByRole("button",{name:"Delete file",exact:true}).click();
     await expect(editor.getByRole("button",{name:"Preview Large clip.mkv"})).toHaveCount(0);
-    await page.goto("/settings");
+    await page.goto("/settings#storage");
     const storage=page.locator(".media-storage");
     await storage.getByText("Local media and backups",{exact:true}).click();
     await storage.getByText("Local media backup",{exact:true}).click();

@@ -53,3 +53,21 @@ export function habitDayStatus(
       (habit.measurement_type === "quantity" || habit.measurement_type === "duration")) return "done";
   return "missed";
 }
+
+// Boolean/text completions and zero targets have no meaningful overshoot ratio.
+export function habitHeatLevel(
+  habit: Pick<Habit, "measurement_type" | "target_type" | "target_value">,
+  state: keyof typeof habitDayLabels,
+  value?: number | null,
+): number {
+  if (state !== "done") return 0;
+  const target = Number(habit.target_value);
+  const actual = Number(value);
+  if ((habit.measurement_type !== "quantity" && habit.measurement_type !== "duration") ||
+      !Number.isFinite(target) || target <= 0 || value == null ||
+      !Number.isFinite(actual) || actual < 0) return 1;
+
+  // "At most" goals reward going under the limit, never going over it.
+  const margin = (habit.target_type === "at_most" ? target - actual : actual - target) / target;
+  return margin >= 1 ? 4 : margin >= .5 ? 3 : margin > 0 ? 2 : 1;
+}
