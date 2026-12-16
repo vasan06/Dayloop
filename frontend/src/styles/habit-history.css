@@ -11,21 +11,26 @@
 .habit-record .habit-entry-comment button{min-height:38px}
 .habit-record .habit-entry-comment textarea{min-height:80px}
 
-.habit-feed .habit-card {
-  --habit-rail: #6198f7;
+.habit-feed > .habit-card.habit-card { padding: 10px 12px; gap: 4px; margin: 0; }
+.habit-feed > .habit-card .habit-status-line { height: auto; min-height: 22px; }
+.habit-feed > .habit-card .habit-detail-progress .row { margin-block: 3px 0 !important; }
+.habit-feed > .habit-card .habit-actions { gap: 6px; }
+.habit-feed > .habit-card .habit-actions > button { min-height: 40px; }
+.habit-feed > .habit-card .habit-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  border-top: 1px solid var(--line);
 }
-.habit-feed .habit-status-rail {
-  position: absolute;
-  inset-block: 12px;
-  inset-inline-start: 3px;
-  width: 4px;
-  border-radius: 3px;
-  background: var(--habit-rail);
-  pointer-events: none;
+.habit-feed .habit-detail-actions > button {
+  min-height: 40px;
+  margin: 0;
+  padding-inline: 6px;
 }
-.habit-feed .habit-card[data-habit-status="completed"] { --habit-rail: #29c484; }
-.habit-feed .habit-card[data-habit-status="skipped"] { --habit-rail: #e8a82f; }
-.habit-feed .habit-card:is([data-habit-status="missed"], [data-habit-status="failed"]) { --habit-rail: #ef626d; }
+.habit-feed .habit-detail-actions > .habit-entries-trigger { background: none; border-color: transparent; }
+.habit-feed .habit-detail-actions > .habit-history-toggle { align-self: auto; }
 
 .habit-history-panel .hm i[data-heat-state="done"].l1 { background: #91bbf4; }
 .habit-history-panel .hm i[data-heat-state="done"].l2 { background: #6199e9; }

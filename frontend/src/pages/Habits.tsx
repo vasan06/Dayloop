@@ -203,7 +203,7 @@ export default function Habits() {
       <PageHead title="Habits" sub={list.length ? `${done} of ${list.length} done today` : "Small things, done daily"}><button className="btn pri" onClick={() => { create.reset(); showNew(); }}><Plus className="ic" />New habit</button></PageHead>
       {habits.isLoading ? <Card><Skeleton rows={4} /></Card> : habits.isError ? <ErrorBox error={habits.error} retry={() => void habits.refetch()} /> : list.length === 0 ? <Card><Empty title="No habits yet" hint="Pick one small habit and check in daily to build a streak." action={<button className="btn pri sm" onClick={() => { create.reset(); showNew(); }}>Create habit</button>} /></Card> : (
         <div className="habit-feed">{list.map((h, i) => (
-          <Card key={h.id} i={i} className={`habit-card ${highlightedHabit===h.id?"notification-highlight":""}`} data-habit-status={h.today_status ?? (h.completed_today ? "completed" : "pending")} data-habit-id={h.id}><span id={"habit-" + h.id} aria-hidden="true" /><span className="habit-status-rail" aria-hidden="true" />
+          <Card key={h.id} i={i} className={`habit-card ${highlightedHabit===h.id?"notification-highlight":""}`} data-habit-status={h.today_status ?? (h.completed_today ? "completed" : "pending")} data-habit-id={h.id}><span id={"habit-" + h.id} aria-hidden="true" />
             <div className="row sb habit-identity"><button type="button" className="habit-name" onClick={() => { update.reset(); setEditing(h); }} aria-label={`Edit ${h.name}`}><span className="matrix-habit-icon" data-icon={habitIconKey(h.id, h.frequency_config?.icon)}><ProjectIcon iconKey={habitIconKey(h.id, h.frequency_config?.icon)} /></span><h3>{h.name}</h3></button><div className="row"><span className="pill md"><Flame className="ic" style={{ width: 12, height: 12 }} />{h.current_streak}d</span><button className="iconbtn" aria-label={`Archive ${h.name}`} onClick={() => { remove.reset(); setDeleting(h); }}><Trash2 className="ic" style={{ width: 14, height: 14 }} /></button></div></div>
             <p className="mute sm" style={{ margin: "4px 0 12px" }}>{h.description || (h.schedule_type === "daily" ? "Every day" : "Scheduled days")}</p>
             <div className="habit-status-line">{isDone(h) ? (
@@ -219,8 +219,8 @@ export default function Habits() {
               <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setDeclining(h);}}>Decline</button>
               <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setSkipping(h);}}>Skip</button>
             </div>
-            <button type="button" className="btn sm habit-entries-trigger" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>Entries &amp; comments</button>
-            <button type="button" className="habit-history-toggle" aria-expanded={historyOpen.has(h.id)} onClick={() => setHistoryOpen((current) => { const next = new Set(current); next.has(h.id) ? next.delete(h.id) : next.add(h.id); return next; })}>{historyOpen.has(h.id) ? "Hide progress" : "View progress"}</button>
+            <div className="habit-detail-actions"><button type="button" className="btn sm habit-entries-trigger" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>Entries &amp; comments</button>
+            <button type="button" className="habit-history-toggle" aria-expanded={historyOpen.has(h.id)} onClick={() => setHistoryOpen((current) => { const next = new Set(current); next.has(h.id) ? next.delete(h.id) : next.add(h.id); return next; })}>{historyOpen.has(h.id) ? "Hide progress" : "View progress"}</button></div>
             {historyOpen.has(h.id) && <div className="habit-history-panel"><HabitHistory habit={h} today={habitToday(h)} /></div>}
           </Card>
         ))}</div>
