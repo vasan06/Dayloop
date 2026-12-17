@@ -219,8 +219,8 @@ export default function Habits() {
               <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setDeclining(h);}}>Decline</button>
               <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setSkipping(h);}}>Skip</button>
             </div>
-            <div className="habit-detail-actions"><button type="button" className="btn sm habit-entries-trigger" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>Entries &amp; comments</button>
-            <button type="button" className="habit-history-toggle" aria-expanded={historyOpen.has(h.id)} onClick={() => setHistoryOpen((current) => { const next = new Set(current); next.has(h.id) ? next.delete(h.id) : next.add(h.id); return next; })}>{historyOpen.has(h.id) ? "Hide progress" : "View progress"}</button></div>
+            <button type="button" className="btn sm habit-entries-trigger" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>Entries &amp; comments</button>
+            <button type="button" className="habit-history-toggle" aria-expanded={historyOpen.has(h.id)} onClick={() => setHistoryOpen((current) => { const next = new Set(current); next.has(h.id) ? next.delete(h.id) : next.add(h.id); return next; })}>{historyOpen.has(h.id) ? "Hide progress" : "View progress"}</button>
             {historyOpen.has(h.id) && <div className="habit-history-panel"><HabitHistory habit={h} today={habitToday(h)} /></div>}
           </Card>
         ))}</div>
