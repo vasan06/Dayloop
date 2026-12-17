@@ -44,7 +44,7 @@ const SETTINGS_GROUPS: { title:string; items:PreferenceItem[] }[] = [
     {key:"upi-accounts",label:"UPI accounts",description:"Payment accounts used in Finance",icon:Wallet,tone:"mint"},
   ]},
   {title:"Device and app",items:[
-    {key:"storage",label:"Storage",description:"Media folders, backups, and restore",icon:HardDrive,tone:"amber"},
+    {key:"storage",label:"Storage",description:"Device folder, backups, restore, and optional Google Drive",icon:HardDrive,tone:"amber"},
     {key:"offline",label:"Offline recovery",description:"Recover and export offline workspace data",icon:Archive,tone:"blue"},
     {key:"about",label:"About DayLoop",description:"Version and release information",icon:Info,tone:"violet"},
   ]},
