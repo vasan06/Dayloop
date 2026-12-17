@@ -1,5 +1,6 @@
 import { useScrollHeader } from "../hooks/useScrollHeader";
 import "../styles/chrome-actions.css";
+import "../styles/focus-streak.css";
 import DayLoopMark from "./DayLoopMark";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from "react";
@@ -14,6 +15,8 @@ import { toast } from "../lib/toast";
 import { setTheme, useTheme } from "../hooks/useTheme";
 import { Modal, Toaster } from "./ui";
 import StreakTimeline from "./StreakTimeline";
+import { habitToday } from "../lib/habitStatus";
+import { calculateFocusStreak, loadFocusSelection, saveFocusSelection } from "../lib/focusStreak";
 import { apiRequest } from "../lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { isNativeMobile } from "../lib/mobileData";
@@ -142,6 +145,15 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   useEffect(() => { const refresh = () => setDeadlinePrefs(deadlinePreferences()); const timer = window.setInterval(() => setDeadlineNow(Date.now()), 30000); window.addEventListener("dayloop:deadline-preferences", refresh); return () => {window.clearInterval(timer);window.removeEventListener("dayloop:deadline-preferences",refresh);}; }, []);
   const delivered = useRef(new Set<string>());
   const [streakOpen, setStreakOpen] = useState(false);
+  const [focusOpen, setFocusOpen] = useState(false);
+  const [focusIds, setFocusIds] = useState(() => loadFocusSelection(identity));
+  const [focusDraft, setFocusDraft] = useState<string[]>([]);
+  const openFocus = () => { setFocusDraft(focusIds); setFocusOpen(true); };
+  const saveFocus = (ids: string[]) => {
+    if (!saveFocusSelection(identity, ids)) { toast("Could not save streak habits on this device.", "error"); return; }
+    setFocusIds(ids);
+    setFocusOpen(false);
+  };
   const [profileOpen, setProfileOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackText, setFeedbackText] = useState("");
@@ -152,15 +164,15 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   const navigate = useNavigate();
   useEffect(() => {
     const closeOverlay = (event: Event) => {
-      const open = feedbackOpen || streakOpen || paletteOpen || browseOpen || notificationsOpen || profileOpen;
+      const open = feedbackOpen || streakOpen || focusOpen || paletteOpen || browseOpen || notificationsOpen || profileOpen;
       if (!open) return;
       event.preventDefault();
-      setFeedbackOpen(false); setStreakOpen(false); setPaletteOpen(false);
+      setFeedbackOpen(false); setStreakOpen(false); setFocusOpen(false); setPaletteOpen(false);
       setBrowseOpen(false); setNotificationsOpen(false); setProfileOpen(false);
     };
     window.addEventListener("dayloop:back-overlay", closeOverlay);
     return () => window.removeEventListener("dayloop:back-overlay", closeOverlay);
-  }, [feedbackOpen, streakOpen, paletteOpen, browseOpen, notificationsOpen, profileOpen]);
+  }, [feedbackOpen, streakOpen, focusOpen, paletteOpen, browseOpen, notificationsOpen, profileOpen]);
   const profile = useProfile();
   const notificationCenter = useNotificationCenter();
   const markAllRead = useMarkAllNotificationsRead();
@@ -336,6 +348,17 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
 
 
   const streak = streakOverview.data?.combined?.current ?? 0;
+  const focusOverview = streakOverview.data;
+  const validFocusDate = focusOverview?.timezone ? habitToday({timezone: focusOverview.timezone}, new Date(deadlineNow)) : focusOverview?.today;
+  const focusIsFresh = validFocusDate === focusOverview?.today;
+  const refetchStreaks = streakOverview.refetch;
+  useEffect(() => {
+    if (!focusIsFresh) void refetchStreaks();
+  }, [focusIsFresh, validFocusDate, refetchStreaks]);
+  const focus = useMemo(() => calculateFocusStreak(
+    focusOverview?.habits ?? [], focusOverview?.events ?? [], focusIds, focusIsFresh ? focusOverview?.today : undefined,
+    focusOverview?.focus_history_available,
+  ), [focusOverview, focusIds, focusIsFresh]);
   const deadlineTasks = (notificationCenter.data?.tasks ?? []).filter(t => t.status !== "completed" && t.status !== "cancelled" && t.due_at);
   const overdue = deadlineTasks.filter(t => Date.parse(t.due_at!) <= deadlineNow).length;
   const approaching = deadlinePrefs.before ? deadlineTasks.filter(t => Date.parse(t.due_at!) > deadlineNow && Date.parse(t.due_at!) <= deadlineNow + deadlinePrefs.before * 60000).length : 0;
@@ -431,15 +454,13 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           <div className="workspace-release desktop-release"><ReleaseInfo compact /></div>
           <div className="sp2" />
           <button className="kbar" onClick={() => setPaletteOpen(true)} aria-label="Open command palette"><Search className="ic" /><span>Search or jump to…</span><span className="kbd" style={{ flex: "none" }}>⌘K</span></button>
-          {location.pathname === "/" && (
-            <button type="button" className="iconbtn header-streak-action" data-active={streak > 0}
-              aria-haspopup="dialog" aria-expanded={streakOpen}
-              aria-label={streakOverview.data ? `All-habits streak: ${streak} ${streak === 1 ? "day" : "days"}. Open streak history` : "Open all-habits streak history"}
-              onClick={() => setStreakOpen(true)}>
-              <Flame className="ic" aria-hidden="true" />
-              <b aria-hidden="true">{streakOverview.data ? (streak > 99 ? "99+" : streak) : "–"}</b>
-            </button>
-          )}
+          <button type="button" className="iconbtn header-streak-action" data-active={focus.active}
+            aria-haspopup="dialog" aria-expanded={focusOpen}
+            aria-label={focus.days === null ? "Choose streak habits" : `Streak habits: ${focus.days} ${focus.days === 1 ? "day" : "days"}. Edit selection`}
+            onClick={openFocus}>
+            <Flame className="ic" aria-hidden="true" />
+            <b aria-hidden="true">{focus.days === null ? "–" : focus.days > 99 ? "99+" : focus.days}</b>
+          </button>
           <button className="iconbtn" aria-label="Open calendar" onClick={() => navigate("/calendar")}><CalendarDays className="ic" /></button>
           <button className="iconbtn mobile-profile-trigger profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><IdentityAvatar/></button>
           <div ref={notificationRef} style={{ position: "relative" }}>
@@ -484,6 +505,30 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
           {browseItems}
         </section>, document.body
       ) : browseOpen && <Modal title="Browse workspace" onClose={() => setBrowseOpen(false)}>{browseItems}</Modal>}
+      {focusOpen && <Modal title="Choose streak habits" className="focus-streak-dialog" onClose={() => setFocusOpen(false)}>
+        <p className="mute">Your streak counts a day when all selected habits due that day meet their targets. Days with none due don’t break it.</p>
+        {streakOverview.isPending && <p role="status">Loading habits…</p>}
+        {streakOverview.isError && !focusOverview && <p role="alert">Could not load habits. <button type="button" className="btn" onClick={() => void streakOverview.refetch()}>Retry</button></p>}
+        {focusOverview && (focusOverview.habits.length > 0
+          ? <fieldset className="focus-streak-choices">
+              <legend className="sr-only">Habits to track</legend>
+              {focusOverview.habits.map(habit => <label key={habit.habit_id} className="focus-streak-choice">
+                <input type="checkbox" checked={focusDraft.includes(habit.habit_id)} onChange={event => {
+                  const checked = event.currentTarget.checked;
+                  setFocusDraft(previous => checked ? [...previous, habit.habit_id] : previous.filter(id => id !== habit.habit_id));
+                }} />
+                <span>{habit.name}</span>
+              </label>)}
+            </fieldset>
+          : <p>No habits to track yet. Create one in Habits first.</p>)}
+        {focusIds.length > 0 && focus.days === null && focusOverview?.focus_history_available === false &&
+          <p className="sm mute">Streak history isn’t available offline. Reconnect to see the full count.</p>}
+        <footer className="focus-streak-footer">
+          <button type="button" className="btn" onClick={() => { setFocusOpen(false); setStreakOpen(true); }}>View streak history</button>
+          <button type="button" className="btn pri" disabled={!focusOverview || streakOverview.isError}
+            onClick={() => saveFocus(focusOverview?.habits.map(habit => habit.habit_id).filter(id => focusDraft.includes(id)) ?? [])}>Save selection</button>
+        </footer>
+      </Modal>}
       {streakOpen && <Modal title="Streak overview" onClose={() => setStreakOpen(false)}>
         {streakOverview.isError ? <div role="alert">Could not load streaks. <button className="btn" onClick={() => void streakOverview.refetch()}>Retry</button></div> : streakOverview.isLoading ? <p role="status">Loading streaks...</p> : <StreakTimeline events={streakOverview.data?.events ?? []} habits={streakOverview.data?.habits ?? []} combined={streak} longest={streakOverview.data?.longest ?? 0} today={streakOverview.data?.today} />}
       </Modal>}

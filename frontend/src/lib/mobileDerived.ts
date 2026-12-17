@@ -93,15 +93,54 @@ async function habitInsights(days: number): Promise<object> {
     })),
   };
 }
-async function streakOverview(): Promise<object> {
-  const habits=await rows("/habits");
-  const maximum=habits.reduce((v,h)=>Math.max(v,num(h.current_streak)),0);
-  return {timezone:Intl.DateTimeFormat().resolvedOptions().timeZone,today:today(),
-    combined:{current:maximum,last_update:today()},longest:maximum,events:[],
-    habits:habits.map((h)=>({
-      habit_id:h.id,name:h.name,icon:(h.frequency_config as Record<string,unknown> | undefined)?.icon,current:num(h.current_streak),start:h.current_streak_start??null,
-      last_update:h.current_streak_end??null,break_date:h.last_break_date??null,
-    }))};
+function calendarDate(timezone: string, date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(date);
+    return ["year", "month", "day"].map(key => parts.find(part => part.type === key)?.value).join("-");
+  } catch { return today(); }
+}
+async function streakOverview(historyChanged: boolean): Promise<object> {
+  const [saved, current] = await Promise.all([
+    cachedResponse<{ timezone: string; today: string; habits: Row[]; events: Row[]; combined: unknown; longest: number }>("/habits/streaks/overview"),
+    cachedResponse<{ items: Row[] }>("/habits"),
+  ]);
+  const timezone = saved?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const now = calendarDate(timezone);
+  const habits = current?.items;
+  const cachedHabits = saved?.habits ?? [];
+  const cachedById = new Map(cachedHabits.map(habit => [habit.habit_id, habit]));
+  const records: Row[] = habits || cachedHabits.map(habit => ({...habit, id: habit.habit_id}));
+  const maximum = records.reduce((v,h)=>Math.max(v,num(h.current_streak ?? h.current)),0);
+  const scheduleChanged = !!habits && (
+    habits.length !== cachedHabits.length ||
+    habits.some(habit => {
+      const cached = cachedById.get(habit.id);
+      return !cached || (habit.schedule_type || "daily") !== (cached.schedule_type || "daily") ||
+        JSON.stringify((habit.schedule_config as { weekdays?: number[] } | undefined)?.weekdays ?? []) !== JSON.stringify(cached.weekdays ?? []);
+    })
+  );
+  return {
+    timezone, today: now, combined: saved?.combined ?? {current:maximum,last_update:now}, longest: saved?.longest ?? maximum,
+    events: saved?.events ?? [], focus_history_available: !!saved && saved.today === now && !scheduleChanged && !historyChanged,
+    habits: await Promise.all(records.map(async (h: Row) => {
+      const cached = cachedById.get(h.id);
+      const localTimezone = str(h.timezone) || timezone;
+      const localDay = calendarDate(localTimezone);
+      const entries = await rows("/habits/"+str(h.id)+"/entries");
+      const entry = entries.find(e => day(e.entry_date) === localDay);
+      const knownToday = cached?.last_update === localDay && saved?.today === now;
+      const createdAt = str(h.created_at);
+      const schedule = h.schedule_config as { weekdays?: number[] } | undefined;
+      return {
+        ...cached, habit_id:h.id,name:h.name,icon:(h.frequency_config as Record<string,unknown> | undefined)?.icon ?? cached?.icon,
+        current: num(h.current_streak ?? cached?.current), start: h.current_streak_start ?? cached?.start ?? null,
+        last_update: localDay, break_date: h.last_break_date ?? cached?.break_date ?? null,
+        created_day: cached?.created_day ?? (createdAt ? calendarDate(localTimezone, new Date(createdAt)) : undefined),
+        schedule_type: h.schedule_type || cached?.schedule_type || "daily", weekdays: schedule?.weekdays ?? cached?.weekdays ?? [],
+        today_status: entry?.status ?? (knownToday ? habits ? h.today_status : cached?.today_status : null),
+      };
+    })),
+  };
 }
 async function searchLocal(query: string): Promise<object> {
   const term=query.trim().toLowerCase();
@@ -120,7 +159,7 @@ async function searchLocal(query: string): Promise<object> {
   }
   return {items:matches.slice(0,60)};
 }
-export async function deriveOffline(path: string): Promise<unknown | null> {
+export async function deriveOffline(path: string, focusHistoryChanged = false): Promise<unknown | null> {
   if (path.startsWith("/insights/overview?days=")) {
     const params = new URLSearchParams(path.split("?")[1]);
     // Historical views must use their exact saved response, never a current-period substitute.
@@ -143,7 +182,7 @@ export async function deriveOffline(path: string): Promise<unknown | null> {
     } : null);
   }
   if (path.startsWith("/habits/insights?days=")) return habitInsights(Number(new URLSearchParams(path.split("?")[1]).get("days"))||42);
-  if (path==="/habits/streaks/overview") return streakOverview();
+  if (path==="/habits/streaks/overview") return streakOverview(focusHistoryChanged);
   if (path.startsWith("/search?q=")) return searchLocal(decodeURIComponent(path.split("?q=")[1]));
   if (path==="/notifications/center") return {items:await rows("/notifications"),tasks:await rows("/tasks"),events:await rows("/calendar/events")};
   return null;

@@ -1,0 +1,41 @@
+.focus-streak-dialog .focus-streak-choices {
+  display: grid;
+  gap: .5rem;
+  border: 0;
+  padding: 0;
+  margin: 1rem 0;
+  min-width: 0;
+  max-height: min(12rem, 28vh);
+  overflow-y: auto;
+}
+.focus-streak-choice {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 44px;
+  padding: .45rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--acc) 6%, var(--card));
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.focus-streak-choice:has(input:checked) {
+  border-color: var(--acc);
+  background: color-mix(in srgb, var(--acc) 13%, var(--card));
+}
+.focus-streak-choice:focus-within { outline: 2px solid var(--acc); outline-offset: -2px; }
+.focus-streak-choice input { flex: none; accent-color: var(--acc); }
+.focus-streak-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem; }
+.main>.bar > .header-streak-action:not([data-active="true"]):is(:hover,:focus-visible,:active) {
+  box-shadow: 0 0 0 1px var(--acc);
+}
+.focus-streak-choices .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
