@@ -34,3 +34,30 @@
   .main>.bar > .header-streak-action { transition: none; }
 }
 :root[data-motion="reduce"] .main>.bar > .header-streak-action { transition: none; }
+
+/* The bar keeps its place in the document; only its sticky presentation moves. */
+.main > .scroll-reactive-header {
+  position: sticky;
+  z-index: 14;
+  top: env(safe-area-inset-top, 0px);
+  isolation: isolate;
+  transition: transform 190ms cubic-bezier(.22,.8,.28,1), opacity 140ms ease;
+}
+.scroll-reactive-header::before {
+  content: ""; position: absolute; z-index: -1; inset: -4px -6px;
+  border-radius: 13px; background: var(--bg); pointer-events: none;
+}
+@supports(backdrop-filter: blur(8px)) {
+  .scroll-reactive-header::before {
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    backdrop-filter: blur(8px);
+  }
+}
+.scroll-reactive-header[data-hidden="true"]:not(:focus-within) {
+  transform: translateY(calc(-100% - env(safe-area-inset-top, 0px) - 14px));
+  opacity: 0; pointer-events: none;
+}
+:root[data-motion="reduce"] .scroll-reactive-header { transition: none; }
+@media(prefers-reduced-motion: reduce) {
+  .scroll-reactive-header { transition: none; }
+}

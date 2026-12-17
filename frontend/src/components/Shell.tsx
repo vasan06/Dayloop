@@ -1,3 +1,4 @@
+import { useScrollHeader } from "../hooks/useScrollHeader";
 import "../styles/chrome-actions.css";
 import DayLoopMark from "./DayLoopMark";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
@@ -147,6 +148,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
+  const scrollHeader = useScrollHeader(location.pathname);
   const navigate = useNavigate();
   useEffect(() => {
     const closeOverlay = (event: Event) => {
@@ -424,7 +426,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
       <main className={`main ${entered ? "enter" : ""}`} id="main" tabIndex={-1} onTouchStart={event=>startPull(event,false)} onTouchMove={movePull} onTouchEnd={endPull} onTouchCancel={() => { pullStart.current = null; swipeStart.current = null; setPullDistance(0); }}>
         {staleCache && <div role="status" className="sm" style={{ padding: 8, textAlign: "center", background: "var(--butter)", color: "var(--ink)" }}>Showing saved data. Connect and pull down to refresh.</div>}
         {isNativeMobile && (pullDistance > 0 || refreshing) && <div role="status" aria-live="polite" style={{ textAlign: "center", padding: 8 }}>{refreshing ? "Refreshing…" : pullDistance >= 72 ? "Release to refresh" : "Pull to refresh"}</div>}
-        <div className="bar">
+        <div className="bar scroll-reactive-header" ref={scrollHeader.bar} data-hidden={scrollHeader.hidden && !notificationsOpen && !profileOpen}>
           <div className="mobile-header-brand"><ReleaseInfo logo /></div>
           <div className="workspace-release desktop-release"><ReleaseInfo compact /></div>
           <div className="sp2" />
