@@ -120,3 +120,15 @@
 .media-drive-pane .btn { min-height:44px; }
 .media-drive-progress { display:grid; gap:6px; }
 .media-drive-progress progress { width:100%; accent-color:var(--acc); }
+
+/* One source of truth: files live in Library; attachments only link to them. */
+.media-modal .media-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.media-intro { flex:1 0 100%; margin:0; color:var(--mute); line-height:1.45; }
+.media-import-primary { order:-1; }
+.media-intro { order:-2; }
+.media-detail-location { display:flex; align-items:flex-start; gap:6px; min-width:0; margin:0 0 .65rem; color:var(--mute); font-size:.85rem; }
+.media-detail-location svg { flex:none; width:1rem; height:1rem; }
+.media-detail-location span,.media-modal .media-tile-path,.media-setup { overflow-wrap:anywhere; }
+.media-modal .media-tile-path { white-space:normal; font-size:.75rem; }
+.media-setup a,.media-drive-pane a { text-decoration:underline; text-underline-offset:.15em; }
+.media-setup { margin:.5rem 0; }

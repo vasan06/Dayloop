@@ -25,7 +25,15 @@ for(const picker of ["fallback","folder"] as const){
     await page.goto("/notes?open=sample");
     await page.getByText("Media library",{exact:true}).click();
     const library=page.getByRole("dialog",{name:"Media library"});
-    if(picker==="folder")await library.getByRole("button",{name:"Choose media folder"}).click();
+    if(picker==="folder"){
+      await expect(library.getByRole("button",{name:"Choose media folder"})).toHaveCount(0);
+      await library.getByRole("link",{name:"Open Storage settings"}).click();
+      await page.getByText("Local media and backups",{exact:true}).click();
+      await page.getByRole("button",{name:"Choose media folder"}).click();
+      await expect(page.getByRole("button",{name:"Media folder",exact:true})).toBeVisible();
+      await page.goto("/notes?open=sample");
+      await page.getByRole("button",{name:"Media library",exact:true}).click();
+    }
     const fixture={name:"Original.txt",mimeType:"text/plain",buffer:Buffer.from([97,0,98,255])};
     const png={name:"Pixel.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jFxoAAAAASUVORK5CYII=","base64")};
     await expect(library.getByRole("button",{name:"Import files"})).toBeEnabled();
@@ -86,13 +94,17 @@ for(const picker of ["fallback","folder"] as const){
     await library.getByRole("button",{name:"Design",exact:true}).click();
     await library.getByRole("button",{name:"Reference",exact:true}).click();
     await expect(library.getByRole("button",{name:"Preview Pixel.png"})).toBeVisible();
+    await expect(library.getByRole("button",{name:"Preview Pixel.png"})).toContainText("Media Library › Design › Reference");
     await library.getByRole("button",{name:"Close",exact:true}).click();
-    await page.getByRole("button",{name:"Local attachments",exact:true}).click();
-    const editor=page.getByRole("dialog",{name:"Local attachments"});
+    await page.getByRole("button",{name:"Attachments",exact:true}).click();
+    const editor=page.getByRole("dialog",{name:"Attachments"});
     await expect(editor.getByRole("button",{name:"Detach Pixel.png"})).toBeVisible();
-    await editor.getByLabel("Show attached only").uncheck();
+    await expect(editor.getByRole("button",{name:"Preview Original.txt"})).toHaveCount(0);
+    await expect(editor.getByRole("button",{name:"Actions for Pixel.png"})).toHaveCount(0);
+    await editor.getByRole("button",{name:"Add from Library"}).click();
     await editor.getByRole("button",{name:"Attach Original.txt",exact:true}).click();
     await expect(editor.getByRole("button",{name:"Detach Original.txt"})).toBeVisible();
+    await expect(editor.getByRole("button",{name:"Preview Original.txt"})).toContainText("Media Library");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
     // The file is managed locally, but unsupported/large video must not be buffered for preview.
     await editor.getByLabel("Import original files").evaluate((element:HTMLInputElement)=>{
@@ -105,11 +117,16 @@ for(const picker of ["fallback","folder"] as const){
     await editor.getByRole("button",{name:"Preview Large clip.mkv"}).click();
     await expect(editor.getByText("No in-app preview for this type or file size.")).toBeVisible();
     await expect(editor.locator("video")).toHaveCount(0);
-    await editor.getByRole("button",{name:"Back to gallery"}).click();
-    await editor.getByRole("button",{name:"Actions for Large clip.mkv"}).click();
-    await editor.getByRole("button",{name:"Delete",exact:true}).click();
-    await editor.getByRole("button",{name:"Delete file",exact:true}).click();
+    await editor.getByRole("button",{name:"Back to attachments"}).click();
+    await editor.getByRole("button",{name:"Detach Large clip.mkv"}).click();
     await expect(editor.getByRole("button",{name:"Preview Large clip.mkv"})).toHaveCount(0);
+    await editor.getByRole("button",{name:"Close",exact:true}).click();
+    await page.getByRole("button",{name:"Media library",exact:true}).click();
+    await expect(library.getByRole("button",{name:"Preview Large clip.mkv"})).toBeVisible();
+    await library.getByRole("button",{name:"Actions for Large clip.mkv"}).click();
+    await library.getByRole("button",{name:"Delete",exact:true}).click();
+    await library.getByRole("button",{name:"Delete file",exact:true}).click();
+    await expect(library.getByRole("button",{name:"Preview Large clip.mkv"})).toHaveCount(0);
     await page.goto("/settings#storage");
     const storage=page.locator(".media-storage");
     await storage.getByText("Local media and backups",{exact:true}).click();

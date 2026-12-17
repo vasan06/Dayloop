@@ -42,7 +42,8 @@ test("Drive copies run only on request and an import preserves the local origina
   await expect(gallery.getByText("Copy saved to your Drive. The local original is unchanged.")).toBeVisible();
   expect(sent).toBe(1);
   await gallery.getByRole("button",{name:"Back to files"}).click();
-  await gallery.getByRole("button",{name:"Google Drive",exact:true}).click();
+  await gallery.getByRole("button",{name:"Import from Drive",exact:true}).click();
+  await expect(gallery.getByRole("button",{name:"Disconnect Drive"})).toHaveCount(0);
   const importButton=gallery.getByRole("button",{name:"Import From Drive.txt",exact:true});
   await expect(importButton).toBeVisible();
   expect(imported).toBe(0);
@@ -136,4 +137,27 @@ test("a partial Drive acknowledgment resends just unconfirmed bytes",async({page
   expect(probes).toBe(0);
   expect(receipts).toEqual([1024*1024,1024*1024,size-(300_000+1024*1024)]);
   expect(offsets).toEqual([300_000,300_000+1024*1024,size]);
+});
+
+
+test("optional Drive connects only in Storage settings",async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem("dayloop:local-access","true");
+    Object.defineProperty(window,"showDirectoryPicker",{configurable:true,value:undefined});
+  });
+  await page.route("**/api/v1/**",route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith("/profile"))return route.fulfill({json:{item:{username:"Tester",age:25,role:"working",tour_completed:true}}});
+    if(path.endsWith("/drive/status"))return route.fulfill({json:{available:true,connected:false}});
+    return route.fulfill({json:{items:[]}});
+  });
+  await page.goto("/notes");
+  await page.getByRole("button",{name:"Media library",exact:true}).click();
+  const gallery=page.getByRole("dialog",{name:"Media library"});
+  await gallery.getByRole("button",{name:"Import from Drive",exact:true}).click();
+  await expect(gallery.getByRole("button",{name:"Connect your Drive"})).toHaveCount(0);
+  await gallery.getByRole("link",{name:"Open Storage settings"}).click();
+  await page.getByText("Local media and backups",{exact:true}).click();
+  await page.getByText("Optional Google Drive",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Connect your Drive"})).toBeVisible();
 });

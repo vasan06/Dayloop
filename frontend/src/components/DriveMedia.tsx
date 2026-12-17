@@ -1,16 +1,17 @@
 import {useEffect,useRef,useState} from "react";
+import {Link} from "react-router-dom";
 import {useQuery,useQueryClient} from "@tanstack/react-query";
 import {connectDrive,copyMediaToDrive,disconnectDrive,driveConsent,driveStatus,importDriveCopy,listDriveCopies,type DriveCopy} from "../lib/driveMedia";
 import {isAndroidLocal,openDriveConsentInBrowser,type MediaEntry} from "../lib/localMedia";
 
-export default function DriveMedia({owner,scope,entry,folder,targets,canImport,onImported}:{
-  owner:string;scope:string;entry?:MediaEntry;folder?:string;targets:string[];canImport:boolean;onImported:()=>Promise<void>;
+export default function DriveMedia({owner,scope,entry,folder,targets,canImport,onImported,mode="transfer"}:{
+  mode?:"setup"|"transfer";owner:string;scope:string;entry?:MediaEntry;folder?:string;targets:string[];canImport:boolean;onImported:()=>Promise<void>;
 }) {
   const client=useQueryClient();
   const statusKey=["optional-media-drive",owner];
   const copiesKey=["optional-media-drive-copies",owner];
   const state=useQuery({queryKey:statusKey,queryFn:driveStatus,retry:false});
-  const copies=useQuery({queryKey:copiesKey,queryFn:()=>listDriveCopies(),enabled:state.data?.connected===true&&!entry,retry:false});
+  const copies=useQuery({queryKey:copiesKey,queryFn:()=>listDriveCopies(),enabled:mode==="transfer"&&state.data?.connected===true&&!entry,retry:false});
   const [page,setPage]=useState<{items:DriveCopy[];cursor?:string|null}>();
   const [consentUrl,setConsentUrl]=useState("");
   const [code,setCode]=useState("");
@@ -43,7 +44,8 @@ export default function DriveMedia({owner,scope,entry,folder,targets,canImport,o
   if(!state.data?.available)return <p role="status">Google Drive is not configured on this deployment. Media stays on this device.</p>;
   return <section className="media-drive-pane" aria-label="Google Drive">
     <p className="mute sm">Copy selected files only. Your local library, links, and backups are not synced.</p>
-    {!state.data.connected?(
+    {!state.data.connected?(mode==="transfer"?
+      <p>Connect your own Google Drive in <Link to="/settings#storage">Open Storage settings</Link> before copying or importing files.</p>:
       <form onSubmit={event=>{event.preventDefault();void run(async()=>{await connectDrive(code.trim());setConsentUrl("");setCode("");await refresh();});}}>
         {!consentUrl?<button type="button" className="btn" disabled={busy} onClick={()=>void run(async()=>{
           const {url}=await driveConsent();
@@ -59,12 +61,20 @@ export default function DriveMedia({owner,scope,entry,folder,targets,canImport,o
           <button type="submit" className="btn pri" disabled={busy||!code.trim()}>Confirm connection</button>
         </>}
       </form>
-    ):entry?<button type="button" className="btn pri" disabled={busy||!entry.size} onClick={()=>void run(async signal=>{
+    ):mode==="setup"?<>
+      <p role="status">Your Drive is connected. Copy files or import copies from Media Library.</p>
+      {disconnect?<div>
+        <p>Disconnect your account? Copies in Drive and local originals will stay.</p>
+        <button type="button" className="btn" disabled={busy} onClick={()=>setDisconnect(false)}>Keep connected</button>
+        <button type="button" className="btn bad" disabled={busy} onClick={()=>void run(async()=>{await disconnectDrive();setDisconnect(false);await refresh();client.removeQueries({queryKey:copiesKey});})}>Disconnect</button>
+      </div>:<button type="button" className="btn ghost" disabled={busy} onClick={()=>setDisconnect(true)}>Disconnect Drive</button>}
+    </>:entry?<button type="button" className="btn pri" disabled={busy||!entry.size} onClick={()=>void run(async signal=>{
       setProgress({done:0,size:entry.size});
       await copyMediaToDrive(scope,entry,signal,done=>setProgress({done,size:entry.size}));
       if(!signal.aborted){setNotice("Copy saved to your Drive. The local original is unchanged.");void client.invalidateQueries({queryKey:copiesKey});}
     })}>Copy original</button>:<>
       <h3>DayLoop copies in your Drive</h3>
+      <p className="mute sm">Import to: {["Media Library",...(folder?folder.split("/"):[])].join(" › ")}</p>
       {!canImport&&<p>Choose a media folder on this device before importing.</p>}
       {copies.isLoading&&<p role="status">Loading Drive copies…</p>}
       {copies.isError&&<div><p role="alert">Drive copies could not be loaded.</p><button type="button" className="btn" onClick={()=>void copies.refetch()}>Retry listing</button></div>}
@@ -84,11 +94,6 @@ export default function DriveMedia({owner,scope,entry,folder,targets,canImport,o
         const next=await listDriveCopies(current.cursor);
         setPage({...next,items:[...current.items,...next.items]});
       })}>Show more Drive copies</button>}
-      {disconnect?<div>
-        <p>Disconnect your account? Copies in Drive and local originals will stay.</p>
-        <button type="button" className="btn" disabled={busy} onClick={()=>setDisconnect(false)}>Keep connected</button>
-        <button type="button" className="btn bad" disabled={busy} onClick={()=>void run(async()=>{await disconnectDrive();setDisconnect(false);await refresh();client.removeQueries({queryKey:copiesKey});})}>Disconnect</button>
-      </div>:<button type="button" className="btn ghost" disabled={busy} onClick={()=>setDisconnect(true)}>Disconnect Drive</button>}
     </>}
     {progress&&<div className="media-drive-progress">
       <label>File transfer <progress max={Math.max(progress.size,1)} value={progress.done}/></label>
