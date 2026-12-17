@@ -22,6 +22,8 @@ test("Tasks defaults to open, uses themed selections, and keeps completed rails 
   await page.getByRole("button",{name:"Project: All projects"}).click();
   const project=page.getByRole("dialog",{name:"Choose project"});
   await expect(project).toBeVisible();
+  expect(await project.getByRole("button",{name:"Work",exact:true}).evaluate(el=>getComputedStyle(el).borderTopColor)).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await project.evaluate(el=>getComputedStyle(el).backdropFilter)).toContain("blur");
   await project.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
   const geometry = await project.evaluate(el => {
     const box = el.getBoundingClientRect();
