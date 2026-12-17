@@ -1,3 +1,4 @@
+import "../styles/interface-preview.css";
 import { LocalMediaStorage } from "../components/LocalMedia";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -158,14 +159,23 @@ export default function Settings(){
           {(["before","after"] as const).map(kind => <label key={kind} className="deadline-setting"><span>{kind === "before" ? "Before deadline" : "After deadline"}</span><select value={deadlines[kind]} onChange={event => {const next={...deadlines,[kind]:Number(event.target.value)};try{setDeadlinePreferences(next);setDeadlines(next);}catch{toast("Could not save reminder settings.","error");}}}>{[0,5,15,30,60,120,1440].map(minutes=><option key={minutes} value={minutes}>{minutes===0?"Off":minutes===1440?"1 day":minutes>=60?`${minutes/60} hour${minutes===60?"":"s"}`:`${minutes} minutes`}</option>)}</select></label>)}
         </div>
         <div className="settings-section">
-          <div className="settings-label"><LayoutTemplate className="ic"/><span><b>Density</b><small>See the difference before choosing it.</small></span></div>
-          <div className="density-options">{(["compact","comfortable","spacious"] as Density[]).map((item)=><button key={item} onClick={()=>setDensity(item)} className={density===item?"density-choice active":"density-choice"}><span className={"density-preview "+item}><i/><i/><i/></span><b>{item[0].toUpperCase()+item.slice(1)}</b></button>)}</div>
-        </div>
-        <div className="settings-section">
-          <div className="settings-label"><span><b>Motion</b><small>Full is expressive, Subtle keeps only useful transitions, Reduced removes almost all motion.</small></span></div>
-          <div className="motion-options">{(["full","subtle","reduce"] as Motion[]).map((item)=><button key={item} className={motion===item?"motion-choice active":"motion-choice"} onClick={()=>setMotion(item)}><span className={"motion-dot "+item}/><b>{item==="reduce"?"Reduced":item[0].toUpperCase()+item.slice(1)}</b></button>)}</div>
-          <button className="btn sm motion-replay" onClick={()=>setPreviewKey((v)=>v+1)}><Play className="ic"/>Replay motion</button>
-          <div key={previewKey} className="motion-preview"><span/><span/><span/></div>
+          <div className="settings-label"><LayoutTemplate className="ic"/><span><b>Layout spacing</b><small>Changes padding in workspace cards, lists, and forms.</small></span></div>
+          <div className="interface-choice-grid" role="group" aria-label="Layout spacing">
+            {([["compact","Compact","Fit more"],["comfortable","Standard","Default"],["spacious","Spacious","More room"]] as const).map(([value,label,hint])=><button type="button" key={value} onClick={()=>setDensity(value)} aria-pressed={density===value} className={density===value?"density-choice active":"density-choice"}><b>{label}</b><small>{hint}</small></button>)}
+          </div>
+          <div className="settings-label"><span><b>Motion</b><small>Changes how workspace cards and controls appear. Device reduced motion takes priority.</small></span></div>
+          <div className="interface-choice-grid" role="group" aria-label="Motion">
+            {([["full","Full","Slide + fade"],["subtle","Subtle","Gentle fade"],["reduce","Reduced","No motion"]] as const).map(([value,label,hint])=><button type="button" key={value} aria-pressed={motion===value} className={motion===value?"motion-choice active":"motion-choice"} onClick={()=>setMotion(value)}><b>{label}</b><small>{hint}</small></button>)}
+          </div>
+          <section className="interface-example" aria-label="Live layout preview" data-sample-density={density} data-sample-motion={motion}>
+            <div className="interface-example-head"><b>Sample card</b><button className="btn sm" disabled={motion==="reduce"} type="button" onClick={()=>setPreviewKey(v=>v+1)}><Play className="ic"/>Replay motion</button></div>
+            <div key={previewKey} className="interface-demo-run" data-motion-sample={motion}>
+              <Card className="interface-demo-card">
+                <div className="li"><CheckSquare className="ic"/><span>Plan tomorrow</span></div>
+                <div className="li"><Repeat className="ic"/><span>Review today’s habits</span></div>
+              </Card>
+            </div>
+          </section>
         </div>
       </Card>}
 

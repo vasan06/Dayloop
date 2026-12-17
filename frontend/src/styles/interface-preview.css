@@ -1,0 +1,14 @@
+.interface-choice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 14px}
+.interface-choice-grid button{min-width:0;min-height:47px;padding:7px;text-align:center;display:grid;place-content:center;gap:3px;color:var(--ink);font:inherit}
+.interface-choice-grid button small{font-size:10px;line-height:1.2;color:var(--mute)}
+.interface-example{display:grid;gap:8px;border:1px solid var(--line);border-radius:14px;background:var(--bg);padding:10px;margin-top:10px}
+.interface-example-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.interface-demo-card{margin:0!important}
+.interface-demo-card .li{display:flex;align-items:center;gap:9px;min-height:0;padding-inline:0}
+.interface-demo-card .li .ic{flex:0 0 16px;color:var(--acc)}
+.interface-demo-run[data-motion-sample="full"]{animation:interface-pop 320ms cubic-bezier(.2,.85,.2,1) both}
+.interface-demo-run[data-motion-sample="subtle"]{animation:interface-fade 170ms ease-out both}
+@keyframes interface-pop{from{transform:translateY(8px) scale(.985);opacity:.45}to{transform:none;opacity:1}}
+@keyframes interface-fade{from{opacity:.45}to{opacity:1}}
+:root[data-motion="reduce"] .interface-demo-run{animation:none!important}
+@media(prefers-reduced-motion:reduce){.interface-demo-run{animation:none!important}}
