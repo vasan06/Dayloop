@@ -86,7 +86,7 @@ for (const width of [320, 360, 412, 1280]) for (const theme of ["light", "dark"]
     if (width < 900) await expect(logo.locator(".release-update-dot")).toBeVisible();
     const bar = page.locator(".main > .bar");
     const controls = bar.locator("button:visible");
-    if (width < 900) expect(await controls.count()).toBe(5);
+    if (width < 900) expect(await controls.count()).toBe(6);
     await expect(bar.getByRole("button",{name:"Open calendar"})).toBeVisible();
     for(const control of await controls.all()) {
       const box = await control.boundingBox();

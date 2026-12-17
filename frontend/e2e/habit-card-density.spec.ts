@@ -1,6 +1,7 @@
 import { expect, test } from "playwright/test";
 
-for (const width of [320, 390]) test(`habit cards stay compact and evenly spaced at ${width}px`, async ({page}) => {
+for (const width of [320, 390]) test(`habit cards restore the full layout and equal spacing at ${width}px`, async ({page}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({width,height:820});
   await page.addInitScript(()=>localStorage.setItem("dayloop:local-access","true"));
   const items = ["pending","completed","skipped"].map((status,index)=>({
@@ -18,9 +19,21 @@ for (const width of [320, 390]) test(`habit cards stay compact and evenly spaced
   await expect(cards.locator(".habit-status-rail")).toHaveCount(0, {timeout:1500});
   await expect(cards.getByText("Skipped today")).toBeVisible();
   await expect(cards.getByRole("button",{name:"Undo completion"})).toBeVisible();
-  const layout=await cards.evaluateAll(nodes=>nodes.map(node=>({height:node.offsetHeight,top:node.offsetTop,overflow:node.scrollWidth>node.clientWidth})));
-  expect(layout.every(card=>card.height<=250&&!card.overflow),JSON.stringify(layout)).toBeTruthy();
-  expect(layout[1].top-layout[0].top-layout[0].height).toBe(layout[2].top-layout[1].top-layout[1].height);
+  const layout=await cards.evaluateAll(nodes=>nodes.map(node=>{
+    const rect=node.getBoundingClientRect();
+    const style=getComputedStyle(node);
+    return {top:rect.top,bottom:rect.bottom,overflow:node.scrollWidth>node.clientWidth,
+      padding:style.padding,rowGap:style.rowGap,statusHeight:node.querySelector(".habit-status-line")?.clientHeight};
+  }));
+  expect(layout.map(({padding,rowGap,statusHeight})=>({padding,rowGap,statusHeight}))).toEqual(
+    Array.from({length:3},()=>({padding:"14px",rowGap:"9px",statusHeight:34})),
+  );
+  expect(layout.every(card=>!card.overflow),JSON.stringify(layout)).toBeTruthy();
+  const commentBox=await cards.first().getByRole("button",{name:"Entries & comments"}).boundingBox();
+  const progressBox=await cards.first().getByRole("button",{name:"View progress"}).boundingBox();
+  expect(progressBox!.y).toBeGreaterThanOrEqual(commentBox!.y+commentBox!.height);
+  expect(layout[1].top-layout[0].bottom).toBeCloseTo(12, 1);
+  expect(layout[2].top-layout[1].bottom).toBeCloseTo(12, 1);
   await cards.first().getByRole("button",{name:"View progress"}).click();
   await expect(cards.first().getByRole("button",{name:"Hide progress"})).toHaveAttribute("aria-expanded","true");
   await cards.first().getByRole("button",{name:"Entries & comments"}).click();

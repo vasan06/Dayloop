@@ -223,9 +223,15 @@ export async function mobileRequest<T>(
     const pending = await forAccount(uid, pendingMutations)();
     const [resource, query] = path.split("?", 2);
     const trackerHistory = !!query && /^\/trackers\/[^/]+\/entries$/.test(resource);
+    const focusStreakHistoryChanged = path === "/habits/streaks/overview" && pending.some(item => {
+      if (!item.path.startsWith("/habits")) return false;
+      const entryDate = item.path.match(/\/entries\/(\d{4}-\d{2}-\d{2})/)?.[1];
+      return !entryDate || entryDate !== new Intl.DateTimeFormat("en-CA").format(new Date());
+    });
     const affected = pending.some((item) => {
       const group = section(item.path);
       return path === item.path || (group && path === group.list) ||
+        (path === "/habits/streaks/overview" && group?.list === "/habits") ||
         item.path.startsWith(path + "/") || path.startsWith(item.path + "/") ||
         (trackerHistory && (item.path === resource || item.path.startsWith(resource + "/")));
     });
@@ -265,7 +271,7 @@ export async function mobileRequest<T>(
         return { items: items.slice(offset, offset + 100), next_offset: items.length > offset + 100 ? offset + 100 : null } as T;
       }
     }
-    const derived = await forAccount(uid, deriveOffline)(path);
+    const derived = await forAccount(uid, deriveOffline)(path, focusStreakHistoryChanged);
     if (derived !== null) {
       window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
       return derived as T;

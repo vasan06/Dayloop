@@ -1,10 +1,22 @@
 {
-  "version": "1.3.1",
-  "build": 33,
+  "version": "1.3.2",
+  "build": 34,
   "releases": [
     {
-      "version": "1.3.1",
+      "version": "1.3.2",
       "status": "In development",
+      "changes": [
+        "Profiles: Browse 160 illustrations across eight collections, or upload your own photo. All portraits use a single circular crop.",
+        "Habits: Restore the roomier card layout with even spacing and no side rail. Quantity-based heatmaps and saved comments are unchanged.",
+        "Selected streak: Open the streak picker from Search on every workspace page. All selected habits due that day must meet their targets; rest days do not break a streak.",
+        "Navigation: The top bar returns as you scroll up. Choice popups show individually bordered options on a frosted surface. Reduced motion is respected.",
+        "Media: Find files by their folder path, and link library originals from task and note attachments. Device folders, backups, and optional Google Drive setup live in Storage settings.",
+        "Settings: Preview what layout spacing and motion change using a sample workspace card."
+      ]
+    },
+    {
+      "version": "1.3.1",
+      "status": "Released",
       "changes": [
         "Mobile Tasks: Project, filter, and status menus open as centered popups.",
         "Habits: Blue intensity reflects target progress on completed days. Skips are crosshatched, misses use mild red, and today stays outlined. Habit cards are shorter with even spacing and no side rail. Optional comments can be removed without losing check-ins.",
@@ -257,5 +269,5 @@
       ]
     }
   ],
-  "androidVersionCode": 51
+  "androidVersionCode": 52
 }
