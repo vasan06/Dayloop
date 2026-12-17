@@ -141,14 +141,14 @@ function Editor({owner,appearance,loaded,loadError,retry}:{owner:string;appearan
       }}/>
       <h3>Avatar library <span className="profile-art-total">{artwork.length} illustrations</span></h3>
       <label className="profile-art-search"><span>Find an illustration</span><input type="search" value={search} maxLength={60} placeholder="Search all collections" onChange={event=>setSearch(event.target.value)}/></label>
-      <div className="profile-art-pills profile-art-categories" role="group" aria-label="Illustration categories">{profileArtCategories.map(group=><button key={group} type="button" aria-pressed={!term&&category===group} onClick={()=>{setSearch("");setCategory(group);}}>{group}</button>)}</div>
+      <div className="profile-art-pills profile-art-categories" role="group" aria-label="Illustration categories">{profileArtCategories.map(group=><button key={group} className="profile-art-chip" type="button" aria-pressed={!term&&category===group} onClick={()=>{setSearch("");setCategory(group);}}>{group}</button>)}</div>
       {term&&<p className="mute sm" role="status">{choices.length} {choices.length===1?"match":"matches"}</p>}
-      <div className="profile-art-options">{choices.map(({name,index})=><button key={index} type="button" disabled={busy} aria-pressed={!draft.photo&&draft.art===index} onClick={()=>setDraft({...draft,art:index,photo:undefined})}><Artwork index={index} lazy/><span>{name}</span></button>)}</div>
+      <div className="profile-art-options">{choices.map(({name,index})=><button key={index} className="profile-art-tile" type="button" disabled={busy} aria-pressed={!draft.photo&&draft.art===index} onClick={()=>setDraft({...draft,art:index,photo:undefined})}><Artwork index={index} lazy/><span>{name}</span></button>)}</div>
       <div className="profile-art-controls">
         {!draft.photo&&<div className="profile-art-pills" role="group" aria-label="Illustration colour tone"><strong>Tone</strong>
-          {([["original","Original"],["warm","Warm"],["cool","Cool"]] as const).map(([tone,label])=><button key={tone} type="button" aria-pressed={(draft.tone??"original")===tone} onClick={()=>setDraft({...draft,tone})}>{label}</button>)}</div>}</div>
+          {([["original","Original"],["warm","Warm"],["cool","Cool"]] as const).map(([tone,label])=><button key={tone} className="profile-art-chip" type="button" aria-pressed={(draft.tone??"original")===tone} onClick={()=>setDraft({...draft,tone})}>{label}</button>)}</div>}</div>
       {error&&<p role="alert" className="err">{error}</p>}
-      <button type="button" className="btn pri profile-art-save" onClick={()=>void save(draft)} disabled={busy}>{busy?"Working…":"Save profile image"}</button>
+      <div className="profile-art-footer"><button type="button" className="btn pri profile-art-save" onClick={()=>void save(draft)} disabled={busy}>{busy?"Working…":"Save profile image"}</button></div>
     </Modal>}
   </div>;
 }

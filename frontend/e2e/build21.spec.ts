@@ -215,6 +215,8 @@ test("illustrations and local photo uploads preserve the profile name", async ({
   await expect(dlg.getByRole("button",{name:"Glass singularity"})).toBeVisible({timeout:2000});
   await dlg.getByRole("button",{name:"Gadgets",exact:true}).click();
   await expect(dlg.getByRole("button",{name:"Orbital receiver"})).toBeVisible();
+  await dlg.getByRole("searchbox",{name:"Find an illustration"}).fill("Prism camera");
+  await expect(dlg.locator(".profile-art-options button")).toHaveCount(1);
   const gadget=dlg.getByRole("button",{name:"Prism camera"});
   await gadget.click();
   const art=await gadget.locator("img").getAttribute("src");
