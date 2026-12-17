@@ -187,12 +187,13 @@ test("illustrations and local photo uploads preserve the profile name", async ({
   await open();
   await expect(dlg.getByRole("button",{name:"Amber fox"})).toBeVisible();
   await dlg.getByRole("button",{name:"Moonlit owl"}).click();
-  await dlg.getByRole("button",{name:"Circle",exact:true}).click();
+  await expect(dlg.getByRole("group",{name:"Avatar shape"})).toHaveCount(0);
+  await expect(dlg.locator(".profile-art-options button")).toHaveCount(20);
   await dlg.getByRole("button",{name:"Cool",exact:true}).click();
   await save();
   await page.reload();
   const applied=page.locator(".profile-summary .identity-avatar");
-  await expect(applied).toHaveAttribute("data-shape","circle");
+  await expect(applied).toHaveCSS("border-radius","50%");
   await expect(applied).toHaveAttribute("data-tone","cool");
   await open();
   await expect(dlg.getByRole("button",{name:"Moonlit owl"})).toHaveAttribute("aria-pressed","true");
@@ -213,7 +214,8 @@ test("illustrations and local photo uploads preserve the profile name", async ({
   await dlg.getByRole("button",{name:"Abstract",exact:true}).click();
   await expect(dlg.getByRole("button",{name:"Glass singularity"})).toBeVisible({timeout:2000});
   await dlg.getByRole("button",{name:"Gadgets",exact:true}).click();
-  const gadget=dlg.getByRole("button",{name:"Orbital receiver"});
+  await expect(dlg.getByRole("button",{name:"Orbital receiver"})).toBeVisible();
+  const gadget=dlg.getByRole("button",{name:"Prism camera"});
   await gadget.click();
   const art=await gadget.locator("img").getAttribute("src");
   await save();

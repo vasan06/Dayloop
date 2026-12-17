@@ -15,8 +15,6 @@
 .profile-art-options img{display:block;width:100%;height:clamp(60px,18vw,92px);object-fit:cover}
 .profile-art-options span{display:block;padding:7px 9px;font-size:12px;font-weight:650;overflow-wrap:anywhere}
 .profile-art-save{width:100%}
-.identity-avatar.identity-art[data-shape=circle],.profile-art-sample[data-shape=circle]{border-radius:50%}
-.identity-avatar.identity-art[data-shape=soft],.profile-art-sample[data-shape=soft]{border-radius:22%}
 .profile-art-preview .profile-art-sample{width:70px;height:70px;flex:none;overflow:hidden}
 .profile-art-preview .profile-art-sample img{width:100%;height:100%;border-radius:0}
 .profile-art-sample[data-tone=warm] img,.identity-art[data-tone=warm] img{filter:sepia(.28) saturate(1.12)}
@@ -26,3 +24,18 @@
 .profile-art-pills button{min-height:44px;border-radius:99px;padding:0 9px;color:var(--ink);background:var(--card);border:1px solid var(--line);font:inherit;font-size:12px;font-weight:650}
 .profile-art-pills button[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);color:var(--ink)}
 .profile-art-controls{margin-bottom:12px}
+/* One crop across the app; the gallery previews that same circular silhouette. */
+.identity-avatar.identity-art,.profile-art-preview .profile-art-sample,.mobile-profile-trigger .identity-art{border-radius:50%}
+.profile-summary .identity-avatar.identity-art{width:60px;height:60px;max-width:60px;max-height:60px}
+.profile-art-preview .profile-art-sample{width:82px;height:82px;box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
+.profile-art-dialog h3{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.profile-art-total{font-size:12px;font-weight:600;color:var(--mute)}
+.profile-art-search{display:grid;gap:4px;margin-bottom:10px;color:var(--mute);font-size:12px}
+.profile-art-search input{width:100%;min-height:44px}
+.profile-art-categories{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding:2px 1px 5px}
+.profile-art-categories button{flex:none}
+.profile-art-options{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.profile-art-options button{padding:8px 3px 4px;text-align:center;min-width:0;align-self:stretch}
+.profile-art-options button[aria-pressed=true]{outline-offset:-2px}
+.profile-art-options img{width:min(100%,90px);height:auto;aspect-ratio:1;object-fit:cover;border-radius:50%;margin-inline:auto;background:var(--bg)}
+.profile-art-options span{padding:7px 1px;font-size:11px;line-height:1.2}
