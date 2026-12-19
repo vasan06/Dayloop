@@ -2,7 +2,7 @@ import ChoiceSheet, { ChoiceTrigger } from "../components/ChoiceSheet";
 import { TaskBadge, taskAppearance } from "../components/TaskBadge";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Edit2, Plus, Search, Trash2, CalendarClock, Layers3 } from "lucide-react";
 import { Card, ConfirmModal, Empty, ErrorBox, FormModal, PageHead, Check22, Skeleton, confetti, type FieldDef } from "../components/ui";
 import { useCreateTask, useDeleteTask, useProjects, useTasks, useUpdateTask } from "../hooks/data";
@@ -25,6 +25,8 @@ export default function Tasks() {
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const { isNew, closeNew, showNew, submit } = useCollectionCreate();
+  const location = useLocation();
+  const draftTitle = typeof location.state?.quickTaskTitle === "string" ? location.state.quickTaskTitle.slice(0, 160) : "";
   const [tab, setTab] = useWorkspaceState<Tab>("tab", "open");
   const [q, setQ] = useWorkspaceState("q", "");
   const [project, setProject] = useWorkspaceState("project", "");
@@ -106,7 +108,7 @@ export default function Tasks() {
       {chooser && typeof chooser !== "string" && <ChoiceSheet presentation="popup" title="Change status" hint={chooser.title}
         options={(Object.keys(statusLabel) as TaskStatus[]).map(key => ({key,label:statusLabel[key]}))} value={chooser.status}
         onClose={() => setChooser(null)} onSelect={v => {changeStatus(chooser,v);setChooser(null);}} />}
-      {isNew && <FormModal title="New task" fields={fields()} initial={{ priority: "normal", status: "not_started", project_id: project }} busy={create.isPending} error={create.error} onClose={closeNew} onSubmit={(v) => submit(() => create.mutateAsync(payload(v)), () => { if (v.status === "completed") confetti(); })} />}
+      {isNew && <FormModal title="New task" fields={fields()} initial={{ priority: "normal", status: "not_started", project_id: project, title: draftTitle }} busy={create.isPending} error={create.error} onClose={closeNew} onSubmit={(v) => submit(() => create.mutateAsync(payload(v)), () => { if (v.status === "completed") confetti(); })} />}
       {editing && (
         <FormModal title="Edit task" submit="Save changes" fields={fields()} busy={update.isPending} error={update.error} onClose={() => setEditing(null)}
           initial={{ title: editing.title, project_id: editing.project_id ?? "", priority: editing.priority, status: editing.status, due: toInput(editing.due_at), due_time: editing.due_at ? new Date(editing.due_at).toTimeString().slice(0,5) : "" }}
