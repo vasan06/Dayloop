@@ -87,7 +87,6 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
   const [notice,setNotice]=useState("");
   const [search,setSearch]=useState("");
   const [attachmentPicker,setAttachmentPicker]=useState(false);
-  const [driveSetup,setDriveSetup]=useState(false);
   const [type,setType]=useState("all");
   const [grid,setGrid]=useState(false);
   const [fileActions,setFileActions]=useState<MediaEntry|null>(null);
@@ -188,10 +187,6 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
           }}/>
         </label>
       </details>}
-      <details className="media-backup" onToggle={event=>setDriveSetup(event.currentTarget.open)}>
-        <summary>Optional Google Drive</summary>
-        {driveSetup&&scope&&<DriveMedia owner={owner} scope={scope} mode="setup" targets={[]} canImport={canImport} onImported={reload}/>}
-      </details>
       <LegacyExport/>{status}</>}
   </details>;
   return <>
