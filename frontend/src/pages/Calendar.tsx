@@ -1,3 +1,4 @@
+import "../styles/calendar-month.css";
 import PriorityMark from "../components/PriorityMark";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { Link } from "react-router-dom";
@@ -56,7 +57,10 @@ export default function Calendar() {
 
   const selectedDate = new Date(selected+"T12:00:00");
   const monthStart = new Date(selectedDate.getFullYear(),selectedDate.getMonth(),1);
-  const monthDays = Array.from({length:42},(_,i)=>addDays(startOfWeek(monthStart),i));
+  const gridStart = startOfWeek(monthStart);
+  const monthEnd = new Date(selectedDate.getFullYear(), selectedDate.getMonth() + 1, 0);
+  const weeks = Math.ceil(((monthStart.getDay() + 6) % 7 + monthEnd.getDate()) / 7);
+  const monthDays = Array.from({length:weeks * 7},(_,i)=>addDays(gridStart,i));
   const weekStart = startOfWeek(selectedDate);
   const weekDays = Array.from({length:7},(_,i)=>addDays(weekStart,i));
   const selectedItems = byDay.get(selected) ?? {events:[],tasks:[]};
@@ -88,9 +92,9 @@ export default function Calendar() {
   const dayCell = (date:Date) => {
     const key=isoDate(date), count=itemCount(key), data=byDay.get(key);
     const isToday=key===isoDate(), isSelected=key===selected;
-    return <button type="button" key={key} className={"cal-month-day"+(isSelected?" selected":"")+(isToday?" today":"")+(date.getMonth()!==selectedDate.getMonth()?" outside":"")} onClick={()=>chooseDate(date)} aria-pressed={isSelected} aria-label={labelDate(date,{weekday:"long",month:"long",day:"numeric"})+", "+count+" scheduled items"}>
+    return <button type="button" key={key} className={"cal-month-day"+(isSelected?" selected":"")+(isToday?" today":"")+(date.getMonth()!==selectedDate.getMonth()?" outside":"")} onClick={()=>chooseDate(date)} aria-pressed={isSelected} aria-current={isToday ? "date" : undefined} aria-label={labelDate(date,{weekday:"long",month:"long",day:"numeric"})+", "+count+" scheduled items"}>
       <span className="cal-date-number">{date.getDate()}</span>
-      <span className="cal-day-meta">{count ? count+" item"+(count===1?"":"s") : " "}</span>
+
       <span className="cal-day-dots">{(data?.events.length ?? 0)>0 && <i className="event" />}{(data?.tasks.length ?? 0)>0 && <i className="deadline" />}{count>2 && <small>+{count-2}</small>}</span>
       <span className="cal-day-preview">{(data?.events ?? []).slice(0,1).map(event=><span className={"cal-event-preview"+urgency(event)} key={event.id}>{event.title}</span>)}{(data?.tasks ?? []).slice(0,1).map(task=><span className="cal-task-preview" key={task.id}>{task.title}</span>)}</span>
     </button>;
@@ -115,7 +119,7 @@ export default function Calendar() {
           </div>
         </div>
         {events.isError ? <ErrorBox error={events.error} retry={()=>void events.refetch()} /> : tasks.isError ? <ErrorBox error={tasks.error} retry={()=>void tasks.refetch()} /> : events.isLoading||tasks.isLoading ? <Skeleton rows={5} /> : <>
-          {view==="month" && <div className="cal-month-view"><div className="cal-weekday-row">{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day}>{day}</span>)}</div><div className="cal-month-grid">{monthDays.map(dayCell)}</div></div>}
+          {view==="month" && <div className="cal-month-view"><div className="cal-weekday-row">{["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(day=><span key={day}>{day}</span>)}</div><div className="cal-month-grid" role="group" aria-label="Dates in this month">{monthDays.map(dayCell)}</div></div>}
           {view==="week" && <div className="cal-week-view">{weekDays.map(date=>{const key=isoDate(date),data=byDay.get(key),count=itemCount(key);return <button type="button" key={key} className={"cal-week-day"+(key===selected?" selected":"")+(key===isoDate()?" today":"")} aria-pressed={key===selected} aria-label={labelDate(date,{weekday:"long",month:"long",day:"numeric"})+", "+count+" scheduled items"} onClick={()=>chooseDate(date)}><span className="cal-week-dayname">{labelDate(date,{weekday:"short"})}</span><strong>{date.getDate()}</strong><small>{count?count+" items":"Clear"}</small><span className="cal-week-events">{(data?.events??[]).slice(0,3).map(event=><i className={urgency(event)} key={event.id}>{timeOf(event.start_at)} · {event.title}</i>)}{(data?.tasks??[]).slice(0,2).map(task=><i className="deadline" key={task.id}>{task.title}</i>)}</span><span className="cal-week-dots">{(data?.events.length??0)>0&&<i/>}{(data?.tasks.length??0)>0&&<i className="deadline"/>}</span></button>})}</div>}
           {view==="day" && <div className="cal-day-view"><div className="cal-day-banner"><div><span className="cal-eyebrow">SELECTED DAY</span><h3>{labelDate(selectedDate,{weekday:"long",day:"numeric",month:"long"})}</h3></div><span className="cal-day-count">{dayEvents.length} event{dayEvents.length===1?"":"s"}</span></div><div className="cal-timeline">{Array.from({length:15},(_,i)=>i+7).map(hour=>{const hourEvents=dayEvents.filter(event=>new Date(event.start_at).getHours()===hour);return <div className="cal-time-row" key={hour}><span className="cal-time-label">{hourLabel(hour)}</span><div className="cal-time-slot">{hourEvents.length?hourEvents.map(event=><div className={"cal-timeline-event"+urgency(event)} key={event.id}><b>{event.title}</b>{event.priority&&event.priority!=="normal"&&!event.completed_at&&<PriorityMark priority={event.priority}/>}<small>{timeOf(event.start_at)} – {timeOf(event.end_at)}</small>{event.description&&<p>{event.description}</p>}</div>):<span className="cal-time-empty" />}</div></div>})}</div>{outsideHours.length>0&&<div className="cal-outside-hours"><b>Outside the timeline</b>{outsideHours.map(event=><span key={event.id}>{timeOf(event.start_at)} · {event.title}</span>)}</div>}</div>}
         </>}
