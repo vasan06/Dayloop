@@ -34,6 +34,10 @@ for (const width of [320, 390]) test(`habit cards restore the full layout and eq
     const action = await cards.first().getByRole("button", { name, exact: true }).boundingBox();
     expect(action!.y).toBeCloseTo(commentBox!.y, 1);
   }
+  const actionMetrics = await cards.first().locator(".habit-card-actions button").evaluateAll(buttons =>
+    buttons.map(button => ({font: parseFloat(getComputedStyle(button).fontSize), fits: button.scrollWidth <= button.clientWidth})));
+  expect(actionMetrics).toHaveLength(4);
+  expect(actionMetrics.every(({font, fits}) => font >= 12 && fits)).toBeTruthy();
   const progressBox=await cards.first().getByRole("button",{name:"View progress"}).boundingBox();
   expect(progressBox!.y).toBeGreaterThanOrEqual(commentBox!.y+commentBox!.height);
   expect(layout[1].top-layout[0].bottom).toBeCloseTo(12, 1);

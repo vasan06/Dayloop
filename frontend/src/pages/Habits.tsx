@@ -20,10 +20,19 @@ import type { Habit, HabitEntry } from "../lib/types";
 
 type CheckInOutcome = "completed" | "skipped" | "missed";
 
-function HistoricalCheckIn({ habit, entry, date, initialOutcome = "completed", onClose }: { habit: Habit; entry?: HabitEntry; date?: string; initialOutcome?: CheckInOutcome; onClose: () => void }) {
+type CheckInFormProps = { habit: Habit; entry?: HabitEntry; date?: string; initialOutcome?: CheckInOutcome; onClose: () => void };
+function useCheckInActions() {
+  return { check: useCheckHabit(), clearEntry: useClearHabitEntry() };
+}
+
+function HistoricalCheckIn(props: CheckInFormProps) {
+  const actions = useCheckInActions();
+  return <CheckInForm {...props} {...actions} />;
+}
+
+function CheckInForm({ habit, entry, date, initialOutcome = "completed", onClose, check, clearEntry }:
+  CheckInFormProps & ReturnType<typeof useCheckInActions>) {
   const fieldId = useId();
-  const check = useCheckHabit();
-  const clearEntry = useClearHabitEntry();
   const [confirmClear, setConfirmClear] = useState(false);
   const selectedDate = date ?? entry?.entry_date.slice(0, 10) ?? habitToday(habit);
   const busy = check.isPending || clearEntry.isPending;
@@ -84,6 +93,8 @@ function HistoricalCheckIn({ habit, entry, date, initialOutcome = "completed", o
 function DatedCheckIn({ habit, initialOutcome, onClose }: { habit: Habit; initialOutcome: CheckInOutcome; onClose: () => void }) {
   const today = habitToday(habit);
   const [date, setDate] = useState(today);
+  const actions = useCheckInActions();
+  const busy = actions.check.isPending || actions.clearEntry.isPending;
   const valid = /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= today;
   const entries = useQuery({
     queryKey: ["habit-entries", habit.id, date],
@@ -100,13 +111,18 @@ function DatedCheckIn({ habit, initialOutcome, onClose }: { habit: Habit; initia
   return <Modal title={`${initialOutcome === "skipped" ? "Skip" : initialOutcome === "missed" ? "Decline" : "Log"} ${habit.name}`} onClose={onClose}>
     <div className="field">
       <label htmlFor={id}>Entry date</label>
-      <input id={id} type="date" value={date} max={today} required onChange={e => setDate(e.target.value)} />
+      <input id={id} type="date" value={date} max={today} required disabled={busy} onChange={e => {
+        if (busy) return;
+        actions.check.reset();
+        actions.clearEntry.reset();
+        setDate(e.target.value);
+      }} />
     </div>
     {!valid ? <p role="status">Choose today or an earlier date.</p> : entries.isFetching && !entries.data
       ? <p role="status">Checking for a saved entry…</p> : entries.isError
       ? <ErrorBox error={entries.error} retry={() => void entries.refetch()} /> : entries.data && <>
         <p className="mute sm" role="status">{date < today ? "Past date" : "Today"} · {entry ? "Editing a saved check-in" : unsavedStatus}</p>
-        <HistoricalCheckIn key={date + (entry ? ":saved" : ":new")} habit={habit} entry={entry} date={date} initialOutcome={initialOutcome} onClose={onClose} />
+        <CheckInForm key={date + (entry ? ":saved" : ":new")} habit={habit} entry={entry} date={date} initialOutcome={initialOutcome} onClose={onClose} {...actions} />
       </>}
   </Modal>;
 }

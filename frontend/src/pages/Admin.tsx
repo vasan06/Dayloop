@@ -66,6 +66,27 @@ export default function Admin(){
   const [users,setUsers]=useState<UserRow[]>([]);
   const [feedback,setFeedback]=useState<Feedback[]>([]);
   const [menuOpen,setMenuOpen]=useState(false),[filtersOpen,setFiltersOpen]=useState(false);
+  const menuToggle=useRef<HTMLButtonElement>(null);
+  const sectionNav=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    if(!menuOpen)return;
+    const dismissOutside=(event:PointerEvent)=>{
+      if(!(event.target instanceof Node)||menuToggle.current?.contains(event.target)||sectionNav.current?.contains(event.target))return;
+      setMenuOpen(false);
+    };
+    const dismissWithEscape=(event:KeyboardEvent)=>{
+      if(event.key!=="Escape"||!menuToggle.current?.getClientRects().length)return;
+      event.preventDefault();
+      setMenuOpen(false);
+      menuToggle.current.focus();
+    };
+    document.addEventListener("pointerdown",dismissOutside);
+    document.addEventListener("keydown",dismissWithEscape);
+    return()=>{
+      document.removeEventListener("pointerdown",dismissOutside);
+      document.removeEventListener("keydown",dismissWithEscape);
+    };
+  },[menuOpen]);
   const [audit,setAudit]=useState<Audit[]>([]);
   const [tab,setTab]=useState<(typeof sections)[number][0]>("users");
   const [page,setPage]=useState(1),[total,setTotal]=useState(0);
@@ -145,7 +166,11 @@ export default function Admin(){
     if(tab==="overview")document.addEventListener("visibilitychange",visibleRefresh);
     return()=>{controller.abort();if(timer!==undefined)window.clearTimeout(timer);document.removeEventListener("visibilitychange",visibleRefresh)};
   },[authorized,tab,days,query,userStatus,page,listPage,auditRange,auditAction,feedbackRange,feedbackSource,refresh]);
-  function selectTab(next:typeof tab){setMenuOpen(false);setTab(next);setError("");setActionError("");setListPage(1);setListTotal(0);setMemberId(null)}
+  function selectTab(next:typeof tab){
+    const moveFocus=menuOpen&&Boolean(menuToggle.current?.getClientRects().length);
+    setMenuOpen(false);setTab(next);setError("");setActionError("");setListPage(1);setListTotal(0);setMemberId(null);
+    if(moveFocus)requestAnimationFrame(()=>detailHeading.current?.focus());
+  }
   async function execute(work:()=>Promise<unknown>,close?:()=>void){
     if(actionPending.current)return;
     actionPending.current=true;setWorking(true);setActionError("");
@@ -161,9 +186,9 @@ export default function Admin(){
   if(!authorized)return <main className="admin-login"><section><Logo light={false}/><div className="admin-login-copy"><div className="mono">DAYLOOP CONTROL</div><h1>Admin workspace</h1><p>{checking?"Verifying your signed-in account…":"Administrator access is restricted to the verified owner."}</p></div>{error&&<p role="alert" className="err">{error}</p>}{!checking&&error&&<button className="btn" onClick={()=>setAccessRetry(n=>n+1)}>Retry</button>}<Link className="btn ghost" to="/settings">Back to DayLoop</Link></section></main>;
   const section = sections.find(([id]) => id === tab) ?? sections[0];
   return <div className="admin-shell admin-v2"><header className="admin-topbar">
-    <button type="button" className="admin-refresh admin-menu-toggle" aria-label="Admin menu" aria-expanded={menuOpen} aria-controls="admin-v2-nav" onClick={()=>setMenuOpen(v=>!v)}><Menu aria-hidden="true"/></button>
+    <button ref={menuToggle} type="button" className="admin-refresh admin-menu-toggle" aria-label="Admin menu" aria-expanded={menuOpen} aria-controls="admin-v2-nav" onClick={()=>setMenuOpen(v=>!v)}><Menu aria-hidden="true"/></button>
     <div className="admin-brand"><Logo light={false}/><small>ADMIN</small></div>
-    <nav id="admin-v2-nav" data-open={menuOpen} aria-label="Admin navigation">{sections.map(([id,label,,Icon])=><button type="button" className={tab===id?"on":""} aria-current={tab===id?"page":undefined} key={id} onClick={()=>selectTab(id)}><Icon aria-hidden="true"/><span>{label}</span></button>)}</nav>
+    <nav ref={sectionNav} id="admin-v2-nav" data-open={menuOpen} aria-label="Admin navigation">{sections.map(([id,label,,Icon])=><button type="button" className={tab===id?"on":""} aria-current={tab===id?"page":undefined} key={id} onClick={()=>selectTab(id)}><Icon aria-hidden="true"/><span>{label}</span></button>)}</nav>
     <button className="admin-logout" aria-label="Close admin" onClick={()=>navigate("/settings",{replace:true})}><LogOut aria-hidden="true"/><span>Close admin</span></button>
   </header>
     <main>
@@ -206,7 +231,7 @@ export default function Admin(){
           </button>
         </li>)}</ul>
         {!users.length&&!loading&&<p className="admin-empty">No matching workspace members.</p>}
-        <div className="admin-pagination"><button className="admin-refresh" disabled={loading||page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft/>Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/50))}</span><button className="admin-refresh" disabled={loading||page*50>=total} onClick={()=>setPage(p=>p+1)}>Next<ChevronRight/></button></div>
+        {(page>1||total>50)&&<div className="admin-pagination"><button className="admin-refresh" disabled={loading||page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft/>Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/50))}</span><button className="admin-refresh" disabled={loading||page*50>=total} onClick={()=>setPage(p=>p+1)}>Next<ChevronRight/></button></div>}
       </section>
       {member&&<section className="admin-member-detail" aria-label="Member details">
         <section className="admin-account" aria-label="Member account">
@@ -233,7 +258,7 @@ export default function Admin(){
         <label>Period<select value={auditRange} onChange={event=>{setListPage(1);setAuditRange(event.target.value)}}><option value="">All dates</option>{[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}</select></label>
         <label>Action<select value={auditAction} onChange={event=>{setListPage(1);setAuditAction(event.target.value)}}><option value="all">All actions</option>{["create","update","delete","archive","restore"].map(action=><option value={action} key={action}>{action}</option>)}</select></label>
       </div><div className="audit-list">{audit.map(item=><article key={item.id}><time>{new Date(item.created_at).toLocaleString()}</time><b>{item.action} · {item.target_type}</b><small>{item.reason_code?.replace(/_/g," ")||"Account or system action"}</small></article>)}{!audit.length&&!loading&&!error&&<p className="admin-empty">{auditRange||auditAction!=="all"?"No actions match these filters.":"No admin actions recorded yet."}</p>}</div></>}
-      {(tab==="feedback"||tab==="audit")&&<div className="admin-pagination"><button className="admin-refresh" disabled={loading||listPage<=1} onClick={()=>setListPage(n=>n-1)}><ChevronLeft/>Previous</button><span>Page {listPage} of {Math.max(1,Math.ceil(listTotal/20))}</span><button className="admin-refresh" disabled={loading||listPage*20>=listTotal} onClick={()=>setListPage(n=>n+1)}>Next<ChevronRight/></button></div>}
+      {(tab==="feedback"||tab==="audit")&&(listPage>1||listTotal>20)&&<div className="admin-pagination"><button className="admin-refresh" disabled={loading||listPage<=1} onClick={()=>setListPage(n=>n-1)}><ChevronLeft/>Previous</button><span>Page {listPage} of {Math.max(1,Math.ceil(listTotal/20))}</span><button className="admin-refresh" disabled={loading||listPage*20>=listTotal} onClick={()=>setListPage(n=>n+1)}>Next<ChevronRight/></button></div>}
     </main>
     {editor&&<Modal title={editor.mode==="create"?"Create workspace account":"Edit workspace account"} onClose={()=>{if(!working)setEditor(null)}}><form className="admin-editor" onSubmit={event=>{event.preventDefault();saveEditor()}}>
       <label className="field">Display name<input required maxLength={80} value={editor.name} onChange={e=>setEditor({...editor,name:e.target.value})}/></label>

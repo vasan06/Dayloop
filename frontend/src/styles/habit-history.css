@@ -29,7 +29,7 @@
 }
 
 .habit-feed .habit-actions.habit-card-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.habit-feed .habit-card-actions .btn{width:100%;padding-inline:2px;font-size:clamp(.65rem,2.9vw,.77rem);min-height:44px;min-width:0;margin:0}
+.habit-feed .habit-card-actions .btn{width:100%;padding-inline:2px;font-size:clamp(.75rem,3.2vw,.875rem);min-height:44px;min-width:0;margin:0}
 
 .habit-feed .habit-card .habit-name,
 .habit-feed .habit-card .habit-history-toggle,
