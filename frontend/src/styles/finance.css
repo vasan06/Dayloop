@@ -13,6 +13,15 @@
   gap: 12px;
 }
 
+/* Keep the ledger's touch targets at full size during its fade/slide entrance. */
+:root:is([data-motion="full"], :not([data-motion])) .main.enter .finance-ledger-card {
+  animation-name: finance-ledger-enter;
+}
+@keyframes finance-ledger-enter {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: none; }
+}
+
 .finance-transaction-filters {
   display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; margin-bottom: 14px;
 }

@@ -211,16 +211,41 @@ test("ledger keeps all four columns aligned on phones and desktop", async ({ pag
     { id:"a", transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR", amount:1000.25, description:"Coffee", payment_method:"cash" },
     { id:"b", transaction_type:"income", transaction_date:"2026-12-10", currency:"INR", amount:50, description:"Refund" },
   ] } }));
+  await page.setViewportSize({width:320,height:720});
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await page.addInitScript(() => localStorage.setItem("dayloop:motion", "full"));
   await page.goto("/finance");
   const table = page.getByRole("table",{name:"Monthly transactions"});
+  const search = page.getByRole("searchbox", { name: "Search transactions" });
+  // Measure at the start of the entrance, not at whichever frame CI happens to sample.
+  const entranceHeight = await search.evaluate(input => {
+    const card = input.closest(".finance-ledger-card")!;
+    const shell = card.closest(".main")!;
+    const wasEntering = shell.classList.contains("enter");
+    // Replay the real entrance even if loading the Finance route outlasted the shell transition.
+    shell.classList.add("enter");
+    try {
+      const animation = card.getAnimations().find(effect => effect instanceof CSSAnimation);
+      if (!animation) throw new Error("Ledger entrance animation is missing");
+      const originalTime = animation.currentTime;
+      try {
+        animation.currentTime = 0;
+        return input.getBoundingClientRect().height;
+      } finally {
+        animation.currentTime = originalTime;
+      }
+    } finally {
+      if (!wasEntering) shell.classList.remove("enter");
+    }
+  });
+  expect(entranceHeight).toBeGreaterThanOrEqual(44);
   for (const width of [320, 360, 412, 768, 1280]) {
     await page.setViewportSize({width,height:720});
-    const search = page.getByRole("searchbox", { name: "Search transactions" });
     await expect(search).toHaveAttribute("placeholder", "Search transactions");
     if (width <= 480) {
       const box = (await search.boundingBox())!;
       expect(box.width).toBeGreaterThan(170);
-      expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
     }
     for (const name of ["Date","Entry","Category","Amount"]) {
       await expect(table.getByRole("columnheader",{name,exact:true})).toBeVisible({timeout:3000});
