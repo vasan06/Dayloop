@@ -9,6 +9,7 @@ test.beforeEach(async ({ page }) => {
     if (path.endsWith("/streaks/overview")) return route.fulfill({ json: { combined: {current: 0}, habits: [], events: [] } });
     if (path.endsWith("/notifications/center")) return route.fulfill({ json: { items: [], tasks: [], events: [], upcoming: [], native_habits: [] } });
     if (path.endsWith("/finance/summary")) return route.fulfill({ json: { month: "2026-12", currency: "INR", income: 0, expenses: 0, net: 0, spending_by_category: [] } });
+    if (path.includes("/upi-passbook/")) return route.fulfill({ json: { started_month: "2026-01", opening: "0.00", deposit: "0.00", editable_deposit: "0.00", spending: "0.00", closing: "0.00" } });
     return route.fulfill({json: {items: []}});
   });
 });
@@ -205,6 +206,7 @@ test("monthly transactions paginate without a side-scroll pane", async ({ page }
 });
 
 test("ledger keeps all four columns aligned on phones and desktop", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 12));
   await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({ json: { items: [
     { id:"a", transaction_type:"expense", transaction_date:"2026-12-11", currency:"INR", amount:1000.25, description:"Coffee", payment_method:"cash" },
     { id:"b", transaction_type:"income", transaction_date:"2026-12-10", currency:"INR", amount:50, description:"Refund" },
@@ -213,6 +215,13 @@ test("ledger keeps all four columns aligned on phones and desktop", async ({ pag
   const table = page.getByRole("table",{name:"Monthly transactions"});
   for (const width of [320, 360, 412, 768, 1280]) {
     await page.setViewportSize({width,height:720});
+    const search = page.getByRole("searchbox", { name: "Search transactions" });
+    await expect(search).toHaveAttribute("placeholder", "Search transactions");
+    if (width <= 480) {
+      const box = (await search.boundingBox())!;
+      expect(box.width).toBeGreaterThan(170);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
     for (const name of ["Date","Entry","Category","Amount"]) {
       await expect(table.getByRole("columnheader",{name,exact:true})).toBeVisible({timeout:3000});
     }
@@ -354,4 +363,99 @@ test("cursor pages feed the phone ledger and full UPI totals; filters reset the 
   await expect(page.locator(".finance-upi-total")).toContainText("₹22");
   await page.getByRole("navigation", {name: "UPI expense pages"}).getByRole("button", {name: "Next", exact: true}).click();
   await expect(page.getByRole("list", {name: "Matching UPI expenses"})).toContainText("Expense 11");
+});
+
+test("UPI passbook follows month and account; manual allocation stays separate", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 12));
+  const lookups: Array<{ month: string; account: string | null }> = [];
+  let submitted: unknown;
+  await page.route("**/api/v1/finance/upi-passbook-accounts", route =>
+    route.fulfill({ json: { items: [{ id: "daily", name: "Daily spending", archived: false }] } }));
+  await page.route("**/api/v1/finance/upi-passbook/**", route => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === "PUT") {
+      submitted = route.request().postDataJSON();
+      return route.fulfill({ status: 204 });
+    }
+    lookups.push({ month: url.pathname.split("/").at(-1)!, account: url.searchParams.get("account") });
+    return route.fulfill({ json: { started_month: "2026-01", opening: "12.67", deposit: "0.00", editable_deposit: "0.00",
+      spending: "25.01", closing: "-12.34" } });
+  });
+  await page.goto("/finance");
+  await expect(page.getByText("Deficit carried forward")).toBeVisible();
+  const initial = lookups.at(-1)?.month;
+  await page.getByRole("button", { name: "Previous finance month" }).click();
+  await expect.poll(() => lookups.at(-1)?.month).not.toBe(initial);
+  await page.getByRole("combobox", { name: "UPI account", exact: true }).selectOption("daily");
+  await expect.poll(() => lookups.at(-1)?.account).toBe("daily");
+  await page.getByRole("button", { name: "Edit account allocation" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Monthly allocation (INR)").fill("100.10");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => submitted).toEqual({ amount: "100.10", currency: "INR" });
+  await expect(dialog).not.toBeVisible();
+});
+
+test("a lost save response preserves the draft and retries with the same request ID", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 12));
+  const attempted: Record<string, unknown>[] = [];
+  const committed = new Map<unknown, Record<string, unknown>>();
+  await page.route("**/api/v1/finance/transactions?*", route =>
+    route.fulfill({ json: { items: [...committed.values()] } }));
+  await page.route("**/api/v1/finance/transactions", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { items: [...committed.values()] } });
+    const payload = route.request().postDataJSON();
+    attempted.push(payload);
+    if (!committed.has(payload.request_id)) committed.set(payload.request_id, { ...payload, id: "saved-one" });
+    if (attempted.length === 1) return route.abort("connectionreset");
+    return route.fulfill({ status: 201, json: { item: committed.get(payload.request_id) } });
+  });
+  await page.goto("/finance");
+  await page.getByRole("button", { name: "Transaction", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Add transaction" });
+  await dialog.getByLabel("Amount (INR)").fill("17.00");
+  await dialog.getByLabel("Description").fill("Bus ride");
+  await dialog.getByRole("button", { name: "Save transaction" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("may have reached");
+  await expect(dialog.getByLabel("Description")).toHaveValue("Bus ride");
+  expect(attempted).toHaveLength(1);
+  await dialog.getByRole("button", { name: "Save transaction" }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(attempted).toHaveLength(2);
+  expect(attempted[0].request_id).toMatch(/^[0-9a-f-]{36}$/);
+  expect(attempted[1]).toEqual(attempted[0]);
+  await expect(page.getByRole("button", { name: "Bus ride", exact: true })).toHaveCount(1);
+});
+
+test("closing an uncertain transaction holds the exact draft and does not send another write", async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 12));
+  const attempts: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/finance/transactions", route => {
+    if (route.request().method() !== "POST") return route.fulfill({ json: { items: [] } });
+    const payload = route.request().postDataJSON();
+    attempts.push(payload);
+    if (attempts.length === 1) return route.fulfill({ status: 502 });
+    return route.fulfill({ status: 201, json: { item: { ...payload, id: "uncertain" } } });
+  });
+  await page.goto("/finance");
+  const newTransaction = page.getByRole("button", { name: "Transaction", exact: true });
+  await newTransaction.click();
+  const dialog = page.getByRole("dialog", { name: "Add transaction" });
+  await dialog.getByLabel("Amount (INR)").fill("21");
+  await dialog.getByLabel("Description").fill("Kept draft");
+  await dialog.getByRole("button", { name: "Save transaction" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Closing keeps this draft");
+  await dialog.getByRole("button", { name: "Close", exact: true }).first().click();
+  await expect(dialog).not.toBeVisible();
+  await newTransaction.click();
+  await expect(dialog.getByLabel("Description")).toHaveValue("Kept draft");
+  await expect(dialog.getByLabel("Description")).toBeDisabled();
+  expect(attempts).toHaveLength(1);
+  await dialog.getByRole("button", { name: "Discard unresolved draft" }).click();
+  await expect(dialog.getByRole("button", { name: "I checked, discard draft" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Keep draft" }).click();
+  await dialog.getByRole("button", { name: "Save transaction" }).click();
+  await expect(dialog).not.toBeVisible();
+  expect(attempts).toHaveLength(2);
+  expect(attempts[1]).toEqual(attempts[0]);
 });

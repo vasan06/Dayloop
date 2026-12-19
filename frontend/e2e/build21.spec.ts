@@ -136,7 +136,7 @@ test("today's habits sort pending, unsuccessful, then completed; undo brings it 
   await expect.poll(order).toEqual(["a","b","c","d","e"]);
 });
 
-test("illustrations and local photo uploads preserve the profile name", async ({ page }) => {
+test("retired illustrations stay hidden while local photos preserve the profile name", async ({ page }) => {
   await page.setViewportSize({width:320,height:720});
   // Delay only the profile database after an explicit reload, even on a fast runner.
   await page.addInitScript(() => {
@@ -165,7 +165,7 @@ test("illustrations and local photo uploads preserve the profile name", async ({
   const avatar=trigger.locator(".identity-avatar");
   await expect(avatar).toBeVisible();
   await expect(avatar.locator("text")).toHaveCount(0);
-  await expect(avatar.locator("img")).toHaveAttribute("src",/^data:image\/svg\+xml,/);
+  await expect(avatar.locator(".identity-neutral")).toBeVisible();
   await expect(avatar).toHaveAttribute("aria-hidden", "true");
   const box=(await trigger.boundingBox())!;
   expect(box.x+box.width).toBeLessThanOrEqual(320);
@@ -185,21 +185,8 @@ test("illustrations and local photo uploads preserve the profile name", async ({
     await expect(dlg).toBeHidden();
   };
   await open();
-  await expect(dlg.getByRole("button",{name:"Amber fox"})).toBeVisible();
-  await dlg.getByRole("button",{name:"Moonlit owl"}).click();
-  await expect(dlg.getByRole("group",{name:"Avatar shape"})).toHaveCount(0);
-  await expect(dlg.locator(".profile-art-options button")).toHaveCount(20);
-  await dlg.getByRole("button",{name:"Cool",exact:true}).click();
-  await save();
-  await page.reload();
-  const applied=page.locator(".profile-summary .identity-avatar");
-  await expect(applied).toHaveCSS("border-radius","50%");
-  await expect(applied).toHaveAttribute("data-tone","cool");
-  await open();
-  await expect(dlg.getByRole("button",{name:"Moonlit owl"})).toHaveAttribute("aria-pressed","true");
-  await dlg.getByRole("button",{name:"Nature",exact:true}).click();
-  await dlg.getByRole("button",{name:"Blue tide"}).click();
-  await expect(dlg.getByRole("button",{name:"Blue tide"})).toHaveAttribute("aria-pressed","true");
+  await expect(dlg.getByRole("heading",{name:/Avatar library/})).toHaveCount(0);
+  await expect(dlg.getByText("Default profile",{exact:true})).toBeVisible();
   await save();
   await page.evaluate(() => sessionStorage.setItem("hold-profile-appearance", "yes"));
   await page.reload();
@@ -210,21 +197,6 @@ test("illustrations and local photo uploads preserve the profile name", async ({
     dispatchEvent(new Event("release-profile-appearance"));
   });
   await open();
-  await expect(dlg.getByRole("button",{name:"Blue tide"})).toHaveAttribute("aria-pressed","true");
-  await dlg.getByRole("button",{name:"Abstract",exact:true}).click();
-  await expect(dlg.getByRole("button",{name:"Glass singularity"})).toBeVisible({timeout:2000});
-  await dlg.getByRole("button",{name:"Gadgets",exact:true}).click();
-  await expect(dlg.getByRole("button",{name:"Orbital receiver"})).toBeVisible();
-  await dlg.getByRole("searchbox",{name:"Find an illustration"}).fill("Prism camera");
-  await expect(dlg.locator(".profile-art-options button")).toHaveCount(1);
-  const gadget=dlg.getByRole("button",{name:"Prism camera"});
-  await gadget.click();
-  const art=await gadget.locator("img").getAttribute("src");
-  await save();
-  await page.reload();
-  await expect(applied.locator("img")).toHaveAttribute("src",art!);
-  await open();
-  await expect(gadget).toHaveAttribute("aria-pressed","true");
   await dlg.getByLabel("Choose a profile photo").setInputFiles({name:"fake.png",mimeType:"image/png",buffer:Buffer.from("<svg/>")});
   await expect(dlg.getByRole("alert")).toHaveText("This file is not a supported photo.");
   await dlg.getByLabel("Choose a profile photo").evaluate(async (input:HTMLInputElement)=>{
@@ -242,6 +214,6 @@ test("illustrations and local photo uploads preserve the profile name", async ({
   await open();
   await dlg.getByRole("button",{name:"Remove photo"}).click();
   await save();
-  await expect(page.locator(".profile-summary .identity-avatar img")).toHaveAttribute("src",/^data:image\//);
+  await expect(page.locator(".profile-summary .identity-avatar .identity-neutral")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
 });
