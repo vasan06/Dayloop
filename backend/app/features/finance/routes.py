@@ -1,12 +1,14 @@
+import json
 import re
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from hashlib import sha256
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.core.auth import get_current_user
-from app.core.database import fetch_all, fetch_one, get_connection
+from app.core.database import execute, fetch_all, fetch_one, get_connection
 
 router = APIRouter(prefix="/finance", tags=["finance"])
 
@@ -38,6 +40,84 @@ def month_start(month: str) -> date:
         return date.fromisoformat(month + "-01")
     except ValueError as error:
         raise HTTPException(status_code=422, detail="Month must use YYYY-MM format.") from error
+
+
+def passbook_ledger(account: UUID | None, owner: UUID) -> str:
+    if account is None:
+        return "general"
+    if not fetch_one("SELECT id FROM upi_accounts WHERE id=%s AND user_id=%s", (account, owner)):
+        raise HTTPException(404, "UPI account unavailable.")
+    return str(account)
+
+
+@router.get("/upi-passbook-accounts")
+def upi_passbook_accounts(user: dict = Depends(get_current_user)) -> dict:
+    return {"items": fetch_all(
+        "SELECT id,name,archived_at IS NOT NULL AS archived FROM upi_accounts WHERE user_id=%s ORDER BY archived, name",
+        (user["id"],),
+    )}
+
+
+@router.get("/upi-passbook/{month}")
+def get_upi_passbook(month: str, currency: str = "INR", user: dict = Depends(get_current_user), account: UUID | None = None) -> dict:
+    start, currency = month_start(month), currency_code(currency)
+    ledger = passbook_ledger(account, user["id"])
+    row = fetch_one(
+        """WITH period AS (
+            SELECT %s::date AS start, %s::uuid AS owner, %s::text AS currency, %s::text AS ledger, %s::uuid AS account
+        ), ledger_start AS (
+            SELECT MIN(d.month) AS started_month
+            FROM upi_passbook_deposits d CROSS JOIN period p
+            WHERE d.user_id=p.owner AND d.currency=p.currency
+              AND (p.account IS NULL OR d.ledger=p.ledger)
+        ), deposits AS (
+            SELECT COALESCE(SUM(d.amount) FILTER (WHERE d.month < p.start),0) AS previous_deposits,
+                   COALESCE(SUM(d.amount) FILTER (WHERE d.month = p.start),0) AS deposit
+            FROM upi_passbook_deposits d CROSS JOIN period p
+            WHERE d.user_id=p.owner AND d.currency=p.currency AND d.month <= p.start
+              AND (p.account IS NULL OR d.ledger=p.ledger)
+        ), spends AS (
+            SELECT COALESCE(SUM(t.amount) FILTER (WHERE t.transaction_date < p.start),0) AS previous_spending,
+                   COALESCE(SUM(t.amount) FILTER (WHERE t.transaction_date >= p.start),0) AS spending
+            FROM finance_transactions t CROSS JOIN period p CROSS JOIN ledger_start l
+            WHERE t.user_id=p.owner AND t.currency=p.currency AND t.voided_at IS NULL
+              AND t.payment_method='upi' AND t.transaction_type='expense'
+              AND (p.account IS NULL OR t.upi_account_id=p.account)
+              AND t.transaction_date >= l.started_month
+              AND t.transaction_date < p.start + interval '1 month'
+        )
+        SELECT deposits.*, spends.*, ledger_start.started_month, COALESCE((
+          SELECT d.amount FROM upi_passbook_deposits d CROSS JOIN period p
+          WHERE d.user_id=p.owner AND d.currency=p.currency AND d.ledger=p.ledger AND d.month=p.start
+        ),0) AS editable_deposit FROM deposits CROSS JOIN spends CROSS JOIN ledger_start""",
+        (start, user["id"], currency, ledger, account),
+    )
+    opening = row["previous_deposits"] - row["previous_spending"]
+    closing = opening + row["deposit"] - row["spending"]
+    return {"month": month, "currency": currency,
+            "started_month": row["started_month"].isoformat()[:7] if row["started_month"] else None, **{
+        key: f"{value:.2f}" for key, value in {
+            "opening": opening, "deposit": row["deposit"], "editable_deposit": row["editable_deposit"], "spending": row["spending"], "closing": closing,
+        }.items()
+    }}
+
+
+@router.put("/upi-passbook/{month}", status_code=204)
+def set_upi_deposit(month: str, payload: dict, user: dict = Depends(get_current_user), account: UUID | None = None) -> Response:
+    start, currency = month_start(month), currency_code(payload.get("currency", "INR"))
+    ledger = passbook_ledger(account, user["id"])
+    raw_amount = payload.get("amount")
+    try:
+        zero = Decimal(str(raw_amount)).as_tuple().exponent >= -2 and Decimal(str(raw_amount)) == 0
+    except (InvalidOperation, TypeError, ValueError):
+        zero = False
+    amount = Decimal(0) if zero else parse_amount(raw_amount)
+    execute(
+        "INSERT INTO upi_passbook_deposits(user_id,currency,ledger,month,amount) VALUES (%s,%s,%s,%s,%s) "
+        "ON CONFLICT (user_id,currency,ledger,month) DO UPDATE SET amount=EXCLUDED.amount",
+        (user["id"], currency, ledger, start, amount),
+    )
+    return Response(status_code=204)
 
 
 @router.get("/summary")
@@ -141,6 +221,42 @@ def transaction_payment(connection, payload, owner):
     return method, account, row["name"]
 
 
+def transaction_request(payload: dict) -> tuple[UUID, str] | None:
+    key = payload.get("request_id")
+    if key is None:
+        return None
+    try:
+        request_id = UUID(str(key))
+    except ValueError as error:
+        raise HTTPException(422, "Invalid transaction request ID.") from error
+    fields = ("transaction_type", "currency", "payment_method", "upi_account_id",
+              "amount", "transaction_date", "description", "category_id", "category_name")
+    normalized = json.dumps({name: payload.get(name) for name in fields}, sort_keys=True, separators=(",", ":"))
+    return request_id, sha256(normalized.encode()).hexdigest()
+
+
+def claim_transaction_request(connection, owner, request_id: UUID, fingerprint: str) -> dict | None:
+    reserved = connection.execute(
+        "INSERT INTO finance_transaction_requests(user_id,request_id,request_fingerprint) VALUES (%s,%s,%s) "
+        "ON CONFLICT (user_id,request_id) DO NOTHING RETURNING request_id", (owner, request_id, fingerprint),
+    ).fetchone()
+    if reserved:
+        return None
+    row = connection.execute(
+        "SELECT request_fingerprint,transaction_id FROM finance_transaction_requests WHERE user_id=%s AND request_id=%s",
+        (owner, request_id),
+    ).fetchone()
+    if not row or row["request_fingerprint"] != fingerprint:
+        raise HTTPException(409, "This save request was already used with different details.")
+    saved = connection.execute(
+        "SELECT * FROM finance_transactions WHERE user_id=%s AND id=%s AND voided_at IS NULL",
+        (owner, row["transaction_id"]),
+    ).fetchone()
+    if not saved:
+        raise HTTPException(409, "This save was already processed, but the transaction is no longer available.")
+    return saved
+
+
 @router.post("/transactions", status_code=201)
 def create_transaction(payload: dict, user: dict = Depends(get_current_user)) -> dict:
     transaction_type = payload.get("transaction_type")
@@ -166,7 +282,12 @@ def create_transaction(payload: dict, user: dict = Depends(get_current_user)) ->
     category_name = category_name.strip()
     if category_name and category_id:
         raise HTTPException(status_code=422, detail="Specify a category name or an existing category ID.")
+    request = transaction_request(payload)
     with get_connection() as connection:
+        if request:
+            saved = claim_transaction_request(connection, user["id"], *request)
+            if saved:
+                return {"item": saved}
         payment = transaction_payment(connection, payload, user["id"])
         if category_id and not connection.execute(
             "SELECT id FROM finance_categories WHERE id=%s AND user_id=%s AND category_type=%s",
@@ -187,6 +308,11 @@ def create_transaction(payload: dict, user: dict = Depends(get_current_user)) ->
             (user["id"], category_id, transaction_type, amount, currency, transaction_date,
              str(payload.get("description", ""))[:240], *payment),
         ).fetchone()
+        if request:
+            connection.execute(
+                "UPDATE finance_transaction_requests SET transaction_id=%s WHERE user_id=%s AND request_id=%s",
+                (transaction["id"], user["id"], request[0]),
+            )
     return {"item": transaction}
 
 

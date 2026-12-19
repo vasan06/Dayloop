@@ -1,0 +1,8 @@
+.passbook-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }
+.passbook-totals div { padding: .65rem; border: 1px solid var(--line); border-radius: .65rem; min-width: 0; }
+.passbook-totals dt, .passbook-filter span { font-size: .75rem; }
+.passbook-totals dd { margin: .25rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.passbook-totals [data-deficit="true"] { border-color: currentColor; }
+.passbook-filter { display: grid; gap: .15rem; min-width: 0; max-width: 9rem; }
+.passbook-filter select { min-width: 0; max-width: 100%; }
+@media (max-width: 640px) { .passbook-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

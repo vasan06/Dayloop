@@ -7,6 +7,7 @@ import FinanceTransactions from "../components/FinanceTransactions";
 import FinanceBudgets from "../components/FinanceBudgets";
 import TransactionForm from "../components/TransactionForm";
 import FinanceSpending from "../components/FinanceSpending";
+import UpiPassbook from "../components/UpiPassbook";
 import { useCreateSavings, useSavings, useSummary } from "../hooks/data";
 import { useNewParam } from "../hooks/useNewParam";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
@@ -39,11 +40,14 @@ export default function Finance() {
       </PageHead>
       <div className="g">
         <Card className="s12"><MonthNavigation month={period} context="finance" /></Card>
-        <Card tone="mint" className="s4"><div className="mono">Income · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.income, currency)}</div></Card>
-        <Card tone="blush" className="s4"><div className="mono">Expenses · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.expenses, currency)}</div></Card>
-        <Card tone="sky" className="s4"><div className="mono">Net · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.net, currency)}</div></Card>
+        <section className="s12 finance-month-summary" aria-label="Monthly totals">
+        <Card tone="mint" className="finance-summary-card"><div className="mono">Income · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.income, currency)}</div></Card>
+        <Card tone="blush" className="finance-summary-card"><div className="mono">Expenses · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.expenses, currency)}</div></Card>
+        <Card tone="sky" className="finance-summary-card"><div className="mono">Net · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.net, currency)}</div></Card>
+        </section>
 
         <FinanceTransactions month={period.key} currency={currency} setCurrency={setCurrency} showNew={showNew} />
+        <UpiPassbook key={currency} month={period.key} monthLabel={period.label} currency={currency} />
         <section className="s12 g finance-section finance-spending" id="spending" aria-label="Spending">
           <FinanceSpending month={period.key} monthLabel={period.label} currency={currency} />
           <div className="s7"><FinanceBudgets /></div>

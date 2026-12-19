@@ -53,9 +53,10 @@ export const useMonthlyTransactions = (month: string) => useQuery({
   },
 });
 const upiPath = "/finance/upi-accounts";
+const passbookKey = ["upi-passbook"];
 export const useUpiAccounts = () => useQuery({ queryKey: [upiPath], queryFn: items<{id:string;name:string}>(upiPath) });
-export const useAddUpiAccount = () => useAction((name:string) => apiRequest(upiPath, { method:"POST", ...json({name}) }), [[upiPath]]);
-export const useArchiveUpiAccount = () => useAction((id:string) => apiRequest(upiPath + "/" + id, { method:"DELETE" }), [[upiPath]]);
+export const useAddUpiAccount = () => useAction((name:string) => apiRequest(upiPath, { method:"POST", ...json({name}) }), [[upiPath], passbookKey]);
+export const useArchiveUpiAccount = () => useAction((id:string) => apiRequest(upiPath + "/" + id, { method:"DELETE" }), [[upiPath], passbookKey]);
 export const useCategories = () => useQuery({ queryKey: keys.categories, queryFn: items<Category>("/finance/categories") });
 export const useBudgets = () => useQuery({ queryKey: keys.budgets, queryFn: items<Budget>("/finance/budgets") });
 export const useSavings = () => useQuery({ queryKey: keys.savings, queryFn: items<SavingsGoal>("/finance/savings") });
@@ -236,14 +237,27 @@ export const useCreateNote = () =>
   useAction((v: { title: string; project_id?: string }) => apiRequest<{ item: NotePage }>("/notes", { method: "POST", ...json(v) }), [keys.notes]);
 export const useDeleteNote = () =>
   useAction((id: string) => apiRequest(`/notes/${id}`, { method: "DELETE" }), [keys.notes], "Note deleted");
+type UpiPassbook = { started_month: string | null; opening: string; deposit: string; editable_deposit: string; spending: string; closing: string };
+const passbookPath = (month: string, currency: string, account: string) =>
+  `/finance/upi-passbook/${month}?` + new URLSearchParams({ currency, ...(account ? { account } : {}) });
+export const useUpiPassbookAccounts = () =>
+  useQuery({ queryKey: [...passbookKey, "accounts"], queryFn: items<{ id: string; name: string; archived: boolean }>("/finance/upi-passbook-accounts") });
+export const useUpiPassbook = (month: string, currency: string, account: string) =>
+  useQuery({ queryKey: [...passbookKey, month, currency, account],
+    queryFn: () => apiRequest<UpiPassbook>(passbookPath(month, currency, account)) });
+export const useSetUpiDeposit = () =>
+  useAction(({ month, currency, account, amount }: { month: string; currency: string; account: string; amount: string }) =>
+    apiRequest(passbookPath(month, currency, account), { method: "PUT", ...json({ currency, amount }) }),
+  [passbookKey], "UPI allocation saved");
+
 export const useCreateTransaction = () =>
-  useAction((v: Record<string, unknown>) => apiRequest("/finance/transactions", { method: "POST", ...json({ currency: "INR", ...v }) }), [keys.transactions, keys.categories, keys.budgets, ...everything], "Transaction saved");
+  useAction((v: Record<string, unknown>) => apiRequest("/finance/transactions", { method: "POST", ...json({ currency: "INR", ...v }) }), [keys.transactions, keys.categories, keys.budgets, passbookKey, ...everything], "Transaction saved");
 export const useEditTransaction = () =>
   useAction(({id, ...changes}: { id: string } & Partial<Transaction>) =>
     Object.keys(changes).length ? apiRequest("/finance/transactions/" + id, { method: "PATCH", ...json(changes) }) : Promise.resolve(),
-  [keys.transactions, keys.budgets, ...everything], "Transaction updated");
+  [keys.transactions, keys.budgets, passbookKey, ...everything], "Transaction updated");
 export const useDeleteTransaction = () =>
-  useAction((id: string) => apiRequest(`/finance/transactions/${id}`, { method: "DELETE" }), [keys.transactions, keys.budgets, ...everything], "Transaction removed");
+  useAction((id: string) => apiRequest(`/finance/transactions/${id}`, { method: "DELETE" }), [keys.transactions, keys.budgets, passbookKey, ...everything], "Transaction removed");
 export const useCreateCategory = () =>
   useAction((v: { name: string; category_type: "income" | "expense" }) => apiRequest("/finance/categories", { method: "POST", ...json(v) }), [keys.categories]);
 export const useCreateBudget = () =>

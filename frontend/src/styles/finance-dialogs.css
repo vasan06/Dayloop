@@ -1,6 +1,7 @@
 .modal.finance-entry-modal { width: min(560px, 100%); max-height: min(90dvh, 730px); padding: clamp(16px, 4vw, 26px); }
 .modal.upi-create-modal { width: min(440px, 100%); }
 .finance-entry-form { display: grid; gap: 15px; min-width: 0; }
+.finance-entry-fields { display: grid; gap: inherit; min-width: 0; padding: 0; margin: 0; border: 0; }
 .finance-entry-form > p { margin: 0; }
 .finance-entry-form .field { min-width: 0; margin: 0; font-weight: 650; color: var(--ink); }
 .finance-entry-form .field input {
