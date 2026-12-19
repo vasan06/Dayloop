@@ -64,3 +64,19 @@ test("starts dashboard task and habit fetches while dashboard code loads", async
     allowDashboard();
   }
 });
+
+test("typed quick action opens a draft without saving it", async ({ page }) => {
+  let writes = 0;
+  await page.route("**/api/v1/tasks", async route => {
+    if (route.request().method() === "POST") writes++;
+    await route.fulfill({json:{items:[]}});
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quick actions", exact:true }).click();
+  const actions = page.getByRole("dialog", { name: "Quick actions" });
+  await actions.getByRole("button", {name:"Add task: Water plants"}).click();
+  await expect(actions.getByRole("status")).toHaveText("Draft: Water plants");
+  await actions.getByRole("button", {name:"Open task draft"}).click();
+  await expect(page.getByRole("dialog").getByLabel("Title", {exact:true})).toHaveValue("Water plants");
+  expect(writes).toBe(0);
+});
