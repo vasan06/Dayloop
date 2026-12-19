@@ -77,6 +77,6 @@ test("typed quick action opens a draft without saving it", async ({ page }) => {
   await actions.getByRole("button", {name:"Add task: Water plants"}).click();
   await expect(actions.getByRole("status")).toHaveText("Draft: Water plants");
   await actions.getByRole("button", {name:"Open task draft"}).click();
-  await expect(page.getByRole("dialog").getByLabel("Title", {exact:true})).toHaveValue("Water plants");
+  await expect(page.getByRole("dialog", {name:"New task"}).getByRole("textbox", {name:"Title *",exact:true})).toHaveValue("Water plants");
   expect(writes).toBe(0);
 });
