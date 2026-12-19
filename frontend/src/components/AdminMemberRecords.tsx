@@ -10,10 +10,10 @@ const taskStatuses = ["inbox","not_started","in_progress","waiting","completed",
 const priorities = ["low","normal","high","urgent"];
 type RecordRow = {id:string;label:string;status?:string;priority?:string;question?:string;unit?:string};
 type Editor = {mode:"create"|"edit"|"archive"|"restore";record:RecordRow;reason:Reason|""};
-type Props = {memberId:string;memberName:string;fetchAdmin:<T>(path:string,init?:RequestInit)=>Promise<T>};
+type Props = {memberId:string;refreshSignal:number;fetchAdmin:<T>(path:string,init?:RequestInit)=>Promise<T>};
 const readable = (value:string) => value.replace(/_/g," ");
 
-export default function AdminMemberRecords({memberId,memberName,fetchAdmin}: Props) {
+export default function AdminMemberRecords({memberId,refreshSignal,fetchAdmin}: Props) {
   const [kind,setKind] = useState<Kind>("tasks");
   const [archived,setArchived] = useState(false);
   const [page,setPage] = useState(1);
@@ -42,7 +42,7 @@ export default function AdminMemberRecords({memberId,memberName,fetchAdmin}: Pro
       .catch(error=>{if(!controller.signal.aborted)setError(error instanceof Error?error.message:"Could not load records.")})
       .finally(()=>{if(!controller.signal.aborted)setLoading(false)});
     return()=>controller.abort();
-  },[path,page,archived,refresh,fetchAdmin]);
+  },[path,page,archived,refresh,refreshSignal,fetchAdmin]);
   function open(mode:Editor["mode"],record:RecordRow={id:"",label:""}){
     setSaveError("");setMessage("");setEditor({mode,record,reason:""});
   }
@@ -72,10 +72,10 @@ export default function AdminMemberRecords({memberId,memberName,fetchAdmin}: Pro
     finally{pending.current=null;if(!mutation.signal.aborted)setSaving(false)}
   }
   return <section className="admin-records">
-    <div className="admin-records-head"><div><p className="admin-eyebrow">Member workspace</p><h2>{memberName}</h2><small>Support changes are recorded in Audit. Note contents and history entries aren’t shown here.</small></div>
+    <div className="admin-records-head"><div><h2>Workspace records</h2><small>Support changes are recorded in Audit. Note contents and history entries aren’t shown here.</small></div>
       {!archived&&<button type="button" className="admin-primary" onClick={()=>open("create")}>Create {moduleLabel.toLowerCase()}</button>}</div>
-    <div className="admin-range" role="group" aria-label="Record type">{modules.map(([key,label])=><button type="button" key={key} aria-pressed={kind===key} onClick={()=>{if(kind!==key){resetList();setKind(key)}}}>{label}</button>)}</div>
-    <div className="admin-range" role="group" aria-label="Record state">{([false,true] as const).map(value=><button type="button" key={String(value)} aria-pressed={archived===value} onClick={()=>{if(archived!==value){resetList();setArchived(value)}}}>{value?"Archived by admin":"Active"}</button>)}</div>
+    <div className="admin-range" role="group" aria-label="Record type">{modules.map(([key,label])=><button type="button" className="admin-record-choice" key={key} aria-pressed={kind===key} onClick={()=>{if(kind!==key){resetList();setKind(key)}}}>{label}</button>)}</div>
+    <div className="admin-range" role="group" aria-label="Record state">{([false,true] as const).map(value=><button type="button" className="admin-record-choice" key={String(value)} aria-pressed={archived===value} onClick={()=>{if(archived!==value){resetList();setArchived(value)}}}>{value?"Archived by admin":"Active"}</button>)}</div>
     {message&&<p role="status">{message}</p>}{error&&<p className="err" role="alert">{error} <button type="button" onClick={()=>setRefresh(n=>n+1)}>Retry</button></p>}
     {!error&&<div aria-busy={loading} className="admin-record-list">{items.map(record=><article key={record.id}>
       <div><b>{record.label}</b>{record.status&&<small>{readable(record.status)} · {record.priority}</small>}</div>
