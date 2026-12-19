@@ -3,6 +3,7 @@ import { AudioLines, Mic } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { parseQuickCommand } from "../lib/quickCommand";
 import { Modal } from "./ui";
+import "../styles/quick-actions.css";
 
 interface Recognition {
   lang: string;
@@ -27,8 +28,8 @@ export default function QuickActions({ onStreak }: { onStreak: () => void }) {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   return <>
-    <button type="button" className="iconbtn" aria-label="Quick actions" title="Quick actions" onClick={() => setOpen(true)}>
-      <AudioLines className="ic" aria-hidden="true" />
+    <button type="button" className="btn wh quick-action-launch" aria-haspopup="dialog" aria-expanded={open} aria-label="Quick actions" title="Quick actions" onClick={() => setOpen(true)}>
+      <AudioLines className="ic" aria-hidden="true" />Quick actions
     </button>
     {open && <QuickActionDialog close={() => setOpen(false)} onStreak={onStreak} navigate={navigate} />}
   </>;
@@ -79,7 +80,12 @@ function QuickActionDialog({ close, onStreak, navigate }: {
     catch { session.onerror(); }
   };
   return <Modal title="Quick actions" onClose={close}>
-    <p className="sm mute">Try “Open Habits”, “Show streak history”, or “Add task: Water plants”.</p>
+    <div className="quick-action-suggestions" role="group" aria-label="Example commands">
+      {["Open Habits", "Show streak history", "Add task: Water plants"].map(example =>
+        <button type="button" className="btn sm" key={example} disabled={listening}
+          onClick={() => { setStatus(""); setInput(example); }}>{example}</button>
+      )}
+    </div>
     <form onSubmit={(event) => {
       event.preventDefault();
       if (!command || listening) return;

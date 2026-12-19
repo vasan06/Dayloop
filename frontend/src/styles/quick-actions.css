@@ -1,0 +1,16 @@
+.quick-action-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block: .25rem 1rem;
+}
+.quick-action-launch .ic { transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-motion="full"] .quick-action-launch:focus-visible .ic,
+  [data-motion="full"] .quick-action-launch:hover .ic {
+    animation: quick-action-echo 380ms ease-out both;
+  }
+}
+@keyframes quick-action-echo {
+  50% { transform: scale(1.18); }
+}
