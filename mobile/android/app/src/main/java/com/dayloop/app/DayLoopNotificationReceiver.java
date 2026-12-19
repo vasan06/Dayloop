@@ -18,6 +18,10 @@ public class DayLoopNotificationReceiver extends BroadcastReceiver {
             JSONObject alert = new JSONObject(intent.getStringExtra("alert"));
             NativeAlerts.validate(context, alert);
             String action = intent.getStringExtra("action");
+            if ("task".equals(alert.getString("kind"))) {
+                if ("skip".equals(action)) { NativeAlerts.cancel(context, alert); return; }
+                if ("complete".equals(action)) return; // Retired action on a previously delivered card.
+            }
             if ("clear".equals(action)) { NativeAlerts.cancel(context, alert); return; }
             if ("snooze".equals(action) && "habit".equals(alert.getString("kind"))) {
                 NativeAlerts.cancel(context, alert);

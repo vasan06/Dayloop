@@ -1,6 +1,8 @@
 package com.dayloop.app;
 
+import android.app.Notification;
 import android.app.NotificationManager;
+import android.service.notification.StatusBarNotification;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -66,11 +68,15 @@ final class NativeAlerts {
         WorkManager.getInstance(context).enqueueUniqueWork("dayloop-alert:" + id, ExistingWorkPolicy.REPLACE, work);
     }
     static PendingIntent openIntent(Context ctx, JSONObject alert) throws Exception {
+        return openIntent(ctx, alert, false);
+    }
+    static PendingIntent openIntent(Context ctx, JSONObject alert, boolean taskInput) throws Exception {
         String kind=alert.getString("kind"), source=alert.getString("sourceId");
         String path=kind.equals("task")?"/tasks/"+source:kind.equals("habit")?"/habits?highlight="+source:"/calendar?highlight="+source;
-        Intent intent=new Intent(ctx,MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if (taskInput && kind.equals("task")) path += "?notification=input";
+        Intent intent=new Intent(ctx,MainActivity.class).setAction(Intent.ACTION_VIEW).setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("dayloopOpenPath",path).putExtra("dayloopOwner",alert.getString("owner"));
-        intent.setData(Uri.parse("dayloop://notification/"+alert.getInt("id")));
+        intent.setData(Uri.parse("dayloop://notification/"+alert.getInt("id")+(taskInput ? "/input" : "")));
         return PendingIntent.getActivity(ctx,alert.getInt("id"),intent,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
     }
     static NotificationCompat.Action action(Context ctx,JSONObject alert,String id,String title,String input) throws Exception {
@@ -81,6 +87,22 @@ final class NativeAlerts {
         NotificationCompat.Action.Builder builder=new NotificationCompat.Action.Builder(0,title,pending);
         if(input!=null)builder.addRemoteInput(new RemoteInput.Builder(INPUT).setLabel(input).build()).setAllowGeneratedReplies(false);
         return builder.build();
+    }
+    static synchronized void migrateLegacyTaskCards(Context ctx) {
+        SharedPreferences prefs = prefs(ctx);
+        if (prefs.getBoolean("task-actions-v2", false)) return;
+        NotificationManager manager = ctx.getSystemService(NotificationManager.class);
+        Set<String> ids = prefs.getStringSet("ids", new HashSet<>());
+        for (StatusBarNotification active : manager.getActiveNotifications()) {
+            if (active.getTag() != null || !ids.contains(String.valueOf(active.getId()))) continue;
+            Notification banner = active.getNotification();
+            String title = String.valueOf(banner.extras.getCharSequence(Notification.EXTRA_TITLE));
+            boolean taskTitle = "Task deadline approaching".equals(title) || "Task due now".equals(title) || "Task overdue".equals(title);
+            if (taskTitle && banner.actions != null && banner.actions.length == 3 &&
+                "Complete".equals(String.valueOf(banner.actions[0].title)) && "Reschedule".equals(String.valueOf(banner.actions[1].title)) &&
+                "Clear".equals(String.valueOf(banner.actions[2].title))) manager.cancel(active.getId());
+        }
+        prefs.edit().putBoolean("task-actions-v2", true).apply();
     }
     static synchronized void post(Context ctx,JSONObject alert,String message,boolean actionable) throws Exception {
         if(!isOwner(ctx,alert.getString("owner")))return;
@@ -101,8 +123,12 @@ final class NativeAlerts {
                 builder.addAction(action(ctx,alert,"skip","Skip","Reason for skipping"));
                 builder.addAction(action(ctx,alert,"decline","Decline",null));
                 builder.addAction(action(ctx,alert,"snooze","Snooze",null));
-            }else{
-                builder.addAction(action(ctx,alert,"complete",kind.equals("event")?"Done":"Complete",null));
+            } else if ("task".equals(kind)) {
+                builder.addAction(new NotificationCompat.Action.Builder(0, "Input", openIntent(ctx, alert, true)).build());
+                builder.addAction(action(ctx, alert, "skip", "Skip", null));
+                builder.addAction(action(ctx, alert, "reschedule", "Reschedule", "Delay in minutes"));
+            } else {
+                builder.addAction(action(ctx,alert,"complete","Done",null));
                 builder.addAction(action(ctx,alert,"reschedule","Reschedule","Delay in minutes"));
                 builder.addAction(action(ctx,alert,"clear","Clear",null));
             }
