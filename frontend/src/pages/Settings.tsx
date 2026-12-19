@@ -13,7 +13,7 @@ import { alertPermission, deadlinePreferences, setDeadlinePreferences, notificat
 import { toast } from "../lib/toast";
 import { setTheme, useTheme } from "../hooks/useTheme";
 
-import ReleaseInfo from "../components/ReleaseInfo";
+import { CurrentReleaseNotes } from "../components/ReleaseInfo";
 import { PreferenceHeading, PreferencesMenu, type PreferenceItem } from "../components/PreferencesMenu";
 
 type Preset = "default" | "paper" | "calm" | "mono" | "ocean" | "sunset" | "forest" | "lavender" | "terracotta" | "slate" | "rosewood" | "sandstone";
@@ -120,7 +120,7 @@ export default function Settings(){
       {panel.key==="offline"&&<OfflineRecovery />}
       {panel.key==="upi-accounts"&&<UpiAccountSettings />}
       {panel.key==="storage"&&<Card><div className="settings-section"><LocalMediaStorage /></div></Card>}
-      {panel.key==="about"&&<Card><div className="settings-section"><ReleaseInfo about /></div></Card>}
+      {panel.key==="about"&&<Card><div className="settings-section"><CurrentReleaseNotes /></div></Card>}
       {panel.key==="administration"&&<Card><CardHead title="Administration" />
         {canOpenAdmin ? <>
           <p className="mute sm">Manage DayLoop using your verified owner account.</p>

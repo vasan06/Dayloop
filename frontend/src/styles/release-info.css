@@ -108,3 +108,8 @@
 .pending-update-telemetry{grid-column:1/-1;border-top:1px solid var(--line);padding-top:6px;color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
 .pending-update-telemetry summary{cursor:pointer;padding:4px 0;color:var(--ink)}
 .pending-update-telemetry p{margin:3px 0 0}
+
+.release-about .release-changes{padding:0}
+.release-about p{margin:8px 0 12px}
+.release-pagination{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mute);font-size:12px}
+.release-pagination .btn{min-width:44px;min-height:44px;justify-content:center}
