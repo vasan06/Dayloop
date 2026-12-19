@@ -14,7 +14,7 @@ import { useDismissNotification, useMarkAllNotificationsRead, useNotificationCen
 import { toast } from "../lib/toast";
 import { setTheme, useTheme } from "../hooks/useTheme";
 import { Modal, Toaster } from "./ui";
-import StreakTimeline from "./StreakTimeline";
+import StreakHistoryContent from "./StreakHistoryContent";
 import { habitToday } from "../lib/habitStatus";
 import { calculateFocusStreak, loadFocusSelection, saveFocusSelection } from "../lib/focusStreak";
 import { apiRequest } from "../lib/api";
@@ -41,7 +41,7 @@ const NAV = [
 ] as const;
 
 const mobileShortcuts = new Set<string>(["/", "/tasks", "/habits", "/finance"]);
-export const SWIPE_ROUTES = ["/","/tasks","/habits","/finance","/projects","/notes","/calendar","/analytics","/profile","/settings","/trackers"];
+export const SWIPE_ROUTES = ["/","/tasks","/habits","/finance","/projects","/notes","/calendar","/streaks","/analytics","/profile","/settings","/trackers"];
 
 const safeGet = (k: string) => { try { return window.localStorage.getItem(k); } catch { return null; } };
 const safeSet = (k: string, v: string) => { try { window.localStorage.setItem(k, v); } catch { /* storage unavailable */ } };
@@ -68,7 +68,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     window.addEventListener("dayloop:cache-state", update);
     return () => window.removeEventListener("dayloop:cache-state", update);
   }, []);
-  const refreshable = /^\/(?:$|habits(?:\/|$)|tasks(?:\/|$)|projects(?:\/|$)|finance(?:\/|$)|calendar(?:\/|$)|notes(?:\/|$)|analytics(?:\/|$))/.test(window.location.pathname);
+  const refreshable = /^\/(?:$|habits(?:\/|$)|tasks(?:\/|$)|projects(?:\/|$)|finance(?:\/|$)|calendar(?:\/|$)|notes(?:\/|$)|streaks(?:\/|$)|analytics(?:\/|$))/.test(window.location.pathname);
   const startPull = (event: TouchEvent<HTMLElement>, dock = false) => {
     const touch = event.touches[0];
     swipeStart.current = null;
@@ -461,7 +461,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
             <Flame className="ic" aria-hidden="true" />
             <b aria-hidden="true">{focus.days === null ? "–" : focus.days > 99 ? "99+" : focus.days}</b>
           </button>
-          <button className="iconbtn" aria-label="Open calendar" onClick={() => navigate("/calendar")}><CalendarDays className="ic" /></button>
+          <button className="iconbtn" data-tour="top-calendar" aria-label="Open calendar" onClick={() => navigate("/calendar")}><CalendarDays className="ic" /></button>
           <button className="iconbtn mobile-profile-trigger profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><IdentityAvatar/></button>
           <div ref={notificationRef} style={{ position: "relative" }}>
             <button className="iconbtn" data-tour="notifications" aria-label={`Notifications, ${unreadCount} unread`} onClick={() => setNotificationsOpen((open) => !open)}>
@@ -530,7 +530,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
         </footer>
       </Modal>}
       {streakOpen && <Modal title="Streak overview" onClose={() => setStreakOpen(false)}>
-        {streakOverview.isError ? <div role="alert">Could not load streaks. <button className="btn" onClick={() => void streakOverview.refetch()}>Retry</button></div> : streakOverview.isLoading ? <p role="status">Loading streaks...</p> : <StreakTimeline events={streakOverview.data?.events ?? []} habits={streakOverview.data?.habits ?? []} combined={streak} longest={streakOverview.data?.longest ?? 0} today={streakOverview.data?.today} />}
+        <StreakHistoryContent />
       </Modal>}
       {paletteOpen && <Palette onClose={() => setPaletteOpen(false)} />}
       <Toaster />

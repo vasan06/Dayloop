@@ -10,6 +10,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-
 import { ShortcutGuideProvider, useShortcutGuideOpen } from "../hooks/shortcutGuide";
 import AuthGate from "./AuthGate";
 import Shell from "../components/Shell";
+import { StreakHistoryPage } from "../components/StreakHistoryContent";
 import AndroidUpdate from "../components/AndroidUpdate";
 const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Tasks = lazy(() => import("../pages/Tasks"));
@@ -136,6 +137,7 @@ export default function App() {
             <Route path="spending" element={<LegacyFinanceRedirect section="spending" />} />
             <Route path="notes" element={<Notes />} />
             <Route path="calendar" element={<Calendar />} />
+            <Route path="streaks" element={<StreakHistoryPage />} />
             <Route path="analytics" element={<Analytics />} />
             <Route path="profile" element={<Profile />} />
             <Route path="settings" element={<Settings />} />
