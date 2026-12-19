@@ -372,6 +372,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     ...NAV.map((item) => ({ path: item.to, label: item.label })),
     { path: "/profile", label: "Profile" },
     { path: "/settings", label: "Settings" },
+    { path: "/streaks", label: "Streak history" },
   ];
   const title = location.pathname.startsWith("/tasks/") ? "Task details"
     : location.pathname.startsWith("/projects/") ? "Project details"
