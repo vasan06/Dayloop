@@ -123,6 +123,9 @@ export async function saveResponse(path: string, payload: unknown): Promise<void
 export async function removeResponse(path: string): Promise<void> {
   await db().run("DELETE FROM response_cache WHERE path=?", [path]);
 }
+export async function removeResponsesByPrefix(prefix: string): Promise<void> {
+  await db().run("DELETE FROM response_cache WHERE substr(path, 1, length(?)) = ?", [prefix, prefix]);
+}
 export async function queueMutation(mutation: Omit<PendingMutation, "op_id" | "created_at">): Promise<string> {
   const id = crypto.randomUUID();
   await db().run(

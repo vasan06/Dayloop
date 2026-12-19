@@ -1,6 +1,6 @@
 import {
   activateMobileAccount, cachedResponse, getSyncValue, isNativeMobile, listConflicts, pendingMutations,
-  removeMutation, removeResponse, saveConflict, saveResponse, setSyncValue, type PendingMutation,
+  removeMutation, removeResponse, removeResponsesByPrefix, saveConflict, saveResponse, setSyncValue, type PendingMutation,
 } from "./mobileData";
 import { firebaseAuth } from "./firebase";
 import { deriveOffline } from "./mobileDerived";
@@ -136,6 +136,7 @@ async function patchCache(uid: string, path: string, method: string, payload: Js
         : [...entries.filter((item) => item[key] !== row[key]), row];
       await save(entriesPath, { items: updated });
       if (list === "/habits" && entryDate) {
+        await save(entriesPath + "?entry_date=" + encodeURIComponent(entryDate), { items: method === "DELETE" ? [] : [row] });
         const habits = await listItems(list);
         const habit = habits.find(item => item.id === id);
         if (habit) {
@@ -158,6 +159,7 @@ async function patchCache(uid: string, path: string, method: string, payload: Js
     if (id) {
       const remove = forAccount(uid, removeResponse);
       for (const detail of detailPaths(list, id)) await remove(detail);
+      if (list === "/habits") await forAccount(uid, removeResponsesByPrefix)(list + "/" + id + "/entries?");
     }
     await save(list, { items: previous.filter((item) => item.id !== id) });
     return undefined;
@@ -180,8 +182,13 @@ async function patchCache(uid: string, path: string, method: string, payload: Js
       : [...previous, row] });
     return { item: row };
   }
-  const created = { id: crypto.randomUUID(), created_at: timestamp(), updated_at: timestamp(), ...payload, ...serverItem };
-  await save(list, { items: [...previous, created] });
+  const cachePayload = { ...payload };
+  if (list === "/finance/transactions") delete cachePayload.request_id;
+  const created = { id: crypto.randomUUID(), created_at: timestamp(), updated_at: timestamp(), ...cachePayload, ...serverItem };
+  // A replay can return a row already present after a refresh.
+  await save(list, { items: list === "/finance/transactions" && serverItem?.id != null
+    ? [...previous.filter(row => row.id !== created.id), created]
+    : [...previous, created] });
   return { item: created };
 }
 function endpointFor(path: string, method: string): boolean {
@@ -223,6 +230,9 @@ export async function mobileRequest<T>(
     const pending = await forAccount(uid, pendingMutations)();
     const [resource, query] = path.split("?", 2);
     const trackerHistory = !!query && /^\/trackers\/[^/]+\/entries$/.test(resource);
+    const exactHabitDate = /^\/habits\/[^/]+\/entries$/.test(resource)
+      ? query?.match(/^entry_date=(\d{4}-\d{2}-\d{2})$/)?.[1]
+      : undefined;
     const focusStreakHistoryChanged = path === "/habits/streaks/overview" && pending.some(item => {
       if (!item.path.startsWith("/habits")) return false;
       const entryDate = item.path.match(/\/entries\/(\d{4}-\d{2}-\d{2})/)?.[1];
@@ -233,7 +243,8 @@ export async function mobileRequest<T>(
       return path === item.path || (group && path === group.list) ||
         (path === "/habits/streaks/overview" && group?.list === "/habits") ||
         item.path.startsWith(path + "/") || path.startsWith(item.path + "/") ||
-        (trackerHistory && (item.path === resource || item.path.startsWith(resource + "/")));
+        (trackerHistory && (item.path === resource || item.path.startsWith(resource + "/"))) ||
+        (exactHabitDate && (item.path === resource + "/" + exactHabitDate || item.path === resource.replace(/\/entries$/, "")));
     });
     if (!affected) {
       try {
@@ -271,12 +282,29 @@ export async function mobileRequest<T>(
         return { items: items.slice(offset, offset + 100), next_offset: items.length > offset + 100 ? offset + 100 : null } as T;
       }
     }
+    if (exactHabitDate) {
+      const read = forAccount(uid, cachedResponse);
+      const queuedForDate = [...pending].reverse().find(item => item.path === resource + "/" + exactHabitDate);
+      if (queuedForDate?.method === "DELETE") {
+        window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
+        return { items: [] } as T;
+      }
+      const exact = !affected ? await read(path) : null;
+      const index = exact === null ? await read(resource) as { items?: JsonRecord[] } | null : null;
+      const matching = index?.items?.find(item => String(item.entry_date).slice(0, 10) === exactHabitDate);
+      const saved = exact ?? (matching ? { items: [matching] } : null);
+      if (saved !== null) {
+        window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
+        return saved as T;
+      }
+      // A bounded history with no match does not prove there was no check-in.
+    }
     const derived = await forAccount(uid, deriveOffline)(path, focusStreakHistoryChanged);
     if (derived !== null) {
       window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
       return derived as T;
     }
-    const cached = await forAccount(uid, cachedResponse<T>)(path);
+    const cached = exactHabitDate && affected ? null : await forAccount(uid, cachedResponse<T>)(path);
     if (cached !== null) {
       window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
       return cached;
@@ -378,6 +406,10 @@ async function pullServerChanges(uid: string, send: RequestTransport): Promise<b
     for (const route of routes) {
       const previous = new Set(cachedIds(await read(route)));
       const fresh = await send(route);
+      if (route === "/habits") {
+        const invalidate = forAccount(uid, removeResponsesByPrefix);
+        for (const id of new Set([...previous, ...cachedIds(fresh)])) await invalidate(route + "/" + id + "/entries?");
+      }
       for (const id of cachedIds(fresh)) {
         previous.delete(id);
         for (const detail of detailPaths(route, id)) {
