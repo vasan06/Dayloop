@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
-import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
+import { preferenceGlyphs } from "../lib/preferenceGlyphs";
 import "../styles/preferences-menu.css";
 
 export type PreferenceItem = {
-  key: string;
+  key: keyof typeof preferenceGlyphs;
   label: string;
   description: string;
-  icon: LucideIcon;
   tone: "blue" | "mint" | "violet" | "amber" | "rose";
 };
 
@@ -17,9 +17,9 @@ export function PreferencesMenu({ label, path, groups }: {
   return <nav className="preferences-menu" aria-label={label}>
     {groups.map(group => <section key={group.title}>
       <h2>{group.title}</h2>
-      <ul>{group.items.map(({key, label, description, icon: Icon, tone}) => <li key={key}>
+      <ul>{group.items.map(({key, label, description, tone}) => <li key={key}>
         <Link to={path + "#" + key}>
-          <span className="preference-icon" data-tone={tone}><Icon size={19} aria-hidden="true"/></span>
+          <span className="preference-icon" data-tone={tone}><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false"><path fill="currentColor" fillRule="evenodd" d={preferenceGlyphs[key]} /></svg></span>
           <span className="preference-label"><strong>{label}</strong><small>{description}</small></span>
           <ChevronRight className="preference-chevron" size={17} aria-hidden="true"/>
         </Link>

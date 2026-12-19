@@ -3,7 +3,7 @@ import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useLocation } from "react-router-dom";
 import { useContext, useState } from "react";
 import { sendPasswordResetEmail } from "firebase/auth";
-import { CircleHelp, Contact, KeyRound, Save, ShieldCheck, Trash2, Users } from "lucide-react";
+import { KeyRound, Save, ShieldCheck } from "lucide-react";
 import { Card, CardHead, ErrorBox, PageHead, Skeleton } from "../components/ui";
 import { useProfile, useSaveProfile } from "../hooks/data";
 import { ReplayTour } from "../app/AuthGate";
@@ -17,13 +17,13 @@ const ROLES: [string, string][] = [["school_student", "School student"], ["stude
 
 const PROFILE_GROUPS: { title:string; items:PreferenceItem[] }[] = [
   {title:"Your account",items:[
-    {key:"details",label:"Personal information",description:"Name, profile illustration, and role",icon:Contact,tone:"blue"},
-    {key:"security",label:"Account security",description:"Password reset and sign-in information",icon:ShieldCheck,tone:"mint"},
-    {key:"accounts",label:"Switch accounts",description:"Accounts saved on this device",icon:Users,tone:"violet"},
+    {key:"details",label:"Personal information",description:"Name, profile illustration, and role",tone:"blue"},
+    {key:"security",label:"Account security",description:"Password reset and sign-in information",tone:"mint"},
+    {key:"accounts",label:"Switch accounts",description:"Accounts saved on this device",tone:"violet"},
   ]},
   {title:"Support and data",items:[
-    {key:"tour",label:"Product tour",description:"Replay the DayLoop walkthrough",icon:CircleHelp,tone:"amber"},
-    {key:"delete-account",label:"Delete account",description:"Manage permanent account removal",icon:Trash2,tone:"rose"},
+    {key:"tour",label:"Product tour",description:"Replay the DayLoop walkthrough",tone:"amber"},
+    {key:"delete-account",label:"Delete account",description:"Manage permanent account removal",tone:"rose"},
   ]},
 ];
 
