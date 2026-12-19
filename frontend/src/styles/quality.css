@@ -1654,9 +1654,6 @@ button:disabled { cursor: not-allowed; }
 .streak-combined-chart{padding:12px 0;margin:12px 0;border-block:1px solid var(--line)}
 .streak-combined-chart h3{margin-bottom:8px}
 
-.duration-panel{display:grid;gap:16px}
-.duration-clock{font-size:clamp(32px,9vw,52px);font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.04em;padding:22px;text-align:center;border-radius:16px;background:var(--bg)}
-.duration-panel .habit-view-controls{justify-content:flex-start;flex-wrap:wrap;margin:0}
 
 .account-add-options{display:grid;gap:12px}
 .account-add-option{display:flex;align-items:center;gap:14px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:16px;border-radius:14px;min-height:74px;cursor:pointer}

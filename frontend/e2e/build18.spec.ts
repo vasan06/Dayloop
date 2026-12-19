@@ -52,7 +52,7 @@ test("cyclic swipe wraps through tracker and dashboard in both areas",async({pag
 });
 
 
-test("manual duration records correct minutes and clears the saved draft",async({page})=>{
+test("duration trackers record manually without timer controls",async({page})=>{
   const tracker={id:"reading",name:"Reading",metric_type:"duration",frequency:"daily",unit:"minutes"};
   let entries:Record<string,unknown>[]=[];
   await page.route("**/api/v1/trackers",route=>route.fulfill({json:{items:[tracker]}}));
@@ -65,17 +65,16 @@ test("manual duration records correct minutes and clears the saved draft",async(
   });
   await page.goto("/trackers");
   await page.getByRole("button",{name:"Record entry"}).click();
-  const dialog=page.getByRole("dialog",{name:"Duration · Reading"});
-  await dialog.getByRole("button",{name:"Manual",exact:true}).click();
-  await dialog.getByLabel("Minutes").fill("12");
-  await dialog.getByLabel("Seconds").fill("30");
-  await dialog.getByLabel("Session note").fill("Read a chapter");
-  await expect(dialog.locator(".duration-clock")).toHaveText("00:12:30");
-  await dialog.getByRole("button",{name:"Save session"}).click();
+  const dialog=page.getByRole("dialog",{name:"Record · Reading"});
+  await expect(dialog).toBeVisible({timeout:3000});
+  await expect(dialog.getByRole("button",{name:/Stopwatch|Countdown|Timer/})).toHaveCount(0);
+  await dialog.getByRole("spinbutton",{name:"Value (minutes) *",exact:true}).fill("12.5");
+  await dialog.getByLabel("Note",{exact:true}).fill("Read a chapter");
+  await dialog.getByRole("button",{name:"Record",exact:true}).click();
   await expect(dialog).toHaveCount(0);
   expect(entries[0]).toMatchObject({numeric_value:12.5,notes:"Read a chapter"});
   await page.getByRole("button",{name:"Record entry"}).click();
-  await expect(dialog.getByRole("button",{name:"Stopwatch"})).toHaveAttribute("aria-pressed","true");
+  await expect(dialog.getByRole("spinbutton",{name:"Value (minutes) *",exact:true})).toHaveValue("");
 });
 
 
