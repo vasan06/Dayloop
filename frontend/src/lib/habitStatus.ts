@@ -24,6 +24,7 @@ export function habitBucket(habit: Pick<Habit, "today_status" | "completed_today
 export const habitDayLabels = {
   done: "Done",
   missed: "Missed",
+  declined: "Declined",
   skipped: "Skipped",
   progress: "In progress",
   future: "Future",
@@ -42,7 +43,8 @@ export function habitDayStatus(
   if (date > today) return "future";
   if (status === "completed") return "done";
   if (status === "skipped") return "skipped";
-  if (status === "failed" || status === "missed") return "missed";
+  if (status === "failed") return "missed";
+  if (status === "missed") return "declined";
   const created = habit.created_at && habitToday(habit, new Date(habit.created_at));
   if (created && date < created) return "off";
   const schedule = habit.schedule_type ?? "daily";
@@ -51,7 +53,8 @@ export function habitDayStatus(
   if (!created || !historyAvailable) return "unknown";
   if (habit.target_value != null && Number(habit.target_value) === 0 &&
       (habit.measurement_type === "quantity" || habit.measurement_type === "duration")) return "done";
-  return "missed";
+  // A finished scheduled day without a saved entry is derived, not a write.
+  return "declined";
 }
 
 // Boolean/text completions and zero targets have no meaningful overshoot ratio.

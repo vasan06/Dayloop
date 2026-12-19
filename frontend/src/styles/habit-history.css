@@ -15,7 +15,7 @@
 .habit-history-panel .hm i[data-heat-state="done"].l2 { background: #6199e9; }
 .habit-history-panel .hm i[data-heat-state="done"].l3 { background: #3579d9; }
 .habit-history-panel .hm i[data-heat-state="done"].l4 { background: #2054b8; }
-.habit-history-panel [data-heat-state="missed"] {
+.habit-history-panel :is([data-heat-state="missed"], [data-heat-state="declined"]) {
   background: #eb959b;
 }
 .habit-history-panel [data-heat-state="skipped"] {
@@ -27,3 +27,10 @@
 .habit-history-panel .heat-cell[aria-current="date"] > i {
   box-shadow: inset 0 0 0 2px var(--ink);
 }
+
+.habit-feed .habit-actions.habit-card-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.habit-feed .habit-card-actions .btn{width:100%;padding-inline:2px;font-size:clamp(.65rem,2.9vw,.77rem);min-height:44px;min-width:0;margin:0}
+
+.habit-feed .habit-card .habit-name,
+.habit-feed .habit-card .habit-history-toggle,
+.habit-feed .habit-card .progress-inspect{min-height:44px}

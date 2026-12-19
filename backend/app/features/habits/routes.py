@@ -275,9 +275,14 @@ def streak_overview(user: dict = Depends(get_current_user)) -> dict:
 
 
 @router.get("/{habit_id}/entries")
-def get_entries(habit_id: UUID, user: dict = Depends(get_current_user)) -> dict:
+def get_entries(habit_id: UUID, entry_date: date | None = None, user: dict = Depends(get_current_user)) -> dict:
     if not fetch_one("SELECT id FROM habits WHERE id=%s AND user_id=%s", (habit_id, user["id"])):
         raise HTTPException(status_code=404, detail="Habit not found.")
+    if entry_date is not None:
+        return {"items": fetch_all(
+            "SELECT entry_date,status,value,note,updated_at FROM habit_entries WHERE habit_id=%s AND entry_date=%s",
+            (habit_id, entry_date),
+        )}
     return {
         "items": fetch_all(
             "SELECT entry_date,status,value,note,updated_at FROM habit_entries "
