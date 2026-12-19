@@ -311,9 +311,6 @@ def validate_entry(habit, entry_date, payload):
     value = measurement(payload.get("value"))
     if status == "completed" and habit["measurement_type"] in {"quantity", "duration"} and value is None:
         raise HTTPException(422, "A numeric measurement is required for this check-in.")
-    if status == "missed" and habit["target_value"] == 0 and habit["measurement_type"] in {"quantity", "duration"}:
-        status = "completed"
-        value = 0
     if status == "completed" and habit["measurement_type"] in {"quantity", "duration"}:
         status = measurable_status(
             value,
