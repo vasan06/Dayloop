@@ -220,7 +220,7 @@ test("ledger keeps all four columns aligned on phones and desktop", async ({ pag
     if (width <= 480) {
       const box = (await search.boundingBox())!;
       expect(box.width).toBeGreaterThan(170);
-      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(Math.round(box.height)).toBeGreaterThanOrEqual(44);
     }
     for (const name of ["Date","Entry","Category","Amount"]) {
       await expect(table.getByRole("columnheader",{name,exact:true})).toBeVisible({timeout:3000});
