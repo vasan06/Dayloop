@@ -29,7 +29,7 @@ export default function GuidedTour({step,index,total,busy,error,onNext,onBack,on
       const primary=matches.find(el=>visible(el)&&!el.closest(".dl-tour-browse-panel"));
       const inBrowse=matches.find(el=>visible(el)&&!!el.closest(".dl-tour-browse-panel"));
       const backup=Array.from(document.querySelectorAll<HTMLElement>('[data-tour="browse"]')).find(visible);
-      const wantsBrowse=!!backup&&(!primary)&&step.target!=="sidebar";
+      const wantsBrowse=!!backup&&(!primary)&&step.target!=="sidebar"&&step.target!=="top-calendar";
       if(wantsBrowse!==browseRequested){
         browseRequested=wantsBrowse;
         window.dispatchEvent(new CustomEvent("dayloop:tour-browse",{detail:wantsBrowse}));
