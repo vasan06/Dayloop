@@ -4,7 +4,7 @@ import { ProjectIcon } from "../components/ProjectIcon";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useSearchParams as useNotificationParams } from "react-router-dom";
 import { useEffect as useNotificationEffect } from "react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { apiRequest } from "../lib/api";
 import { Flame, Plus, Trash2, CheckCircle2, Circle, CalendarClock } from "lucide-react";
@@ -18,9 +18,59 @@ import { addDays, isoDate } from "../lib/format";
 import { habitToday, habitBucket, habitDayStatus, habitDayLabels, habitHeatLevel } from "../lib/habitStatus";
 import type { Habit, HabitEntry } from "../lib/types";
 
+type CheckInOutcome = "completed" | "skipped" | "missed";
+
+function HistoricalCheckIn({ habit, entry, onClose }: { habit: Habit; entry: HabitEntry; onClose: () => void }) {
+  const fieldId = useId();
+  const check = useCheckHabit();
+  const [outcome, setOutcome] = useState<CheckInOutcome>(entry.status === "missed" || entry.status === "skipped" ? entry.status : "completed");
+  const [value, setValue] = useState(entry.value == null ? "" : String(entry.value));
+  const [note, setNote] = useState(entry.note ?? "");
+  const [skipReason, setSkipReason] = useState(entry.status === "skipped" ? entry.note ?? "" : "");
+  const [validation, setValidation] = useState<string | null>(null);
+  const takesAmount = habit.measurement_type === "quantity" || habit.measurement_type === "duration";
+  const needsNote = habit.daily_note_required || habit.measurement_type === "text";
+  return <form aria-label="Edit historical check-in" onSubmit={e => {
+    e.preventDefault();
+    if (check.isPending) return;
+    setValidation(null);
+    if (outcome === "skipped" && !skipReason.trim()) return setValidation("Enter a reason for skipping this day.");
+    if (outcome === "completed" && needsNote && !note.trim()) return setValidation("Enter a note for this check-in.");
+    check.mutate({
+      id: habit.id, date: entry.entry_date.slice(0, 10), status: outcome,
+      value: outcome === "missed" ? 0 : outcome === "completed" && takesAmount ? Number(value) : null,
+      note: (outcome === "skipped" ? skipReason : note).trim() || undefined,
+    }, { onSuccess: onClose });
+  }}>
+    <div className="row wrap habit-actions" role="group" aria-label="Check-in outcome">
+      {([["completed", "Input"], ["skipped", "Skip"], ["missed", "Decline"]] as const).map(([key, label]) =>
+        <button key={key} type="button" aria-pressed={outcome === key} disabled={check.isPending}
+          className={`btn sm ${outcome === key ? "pri" : "ghost"}`}
+          onClick={() => { check.reset(); setValidation(null); setOutcome(key); }}>{label}</button>)}
+    </div>
+    {outcome === "completed" && takesAmount && <div className="field">
+      <label htmlFor={fieldId + "-amount"}>{habit.unit ? `Amount (${habit.unit})` : "Amount"}</label>
+      <input id={fieldId + "-amount"} type="number" min={0} step="0.01" required value={value}
+        disabled={check.isPending} onChange={e => setValue(e.target.value)} />
+    </div>}
+    <div className="field">
+      <label htmlFor={fieldId + "-note"}>{outcome === "skipped" ? "Why are you skipping this day?" : "Note"}</label>
+      <textarea id={fieldId + "-note"} required={outcome === "skipped" || (outcome === "completed" && needsNote)}
+        value={outcome === "skipped" ? skipReason : note} disabled={check.isPending}
+        onChange={e => outcome === "skipped" ? setSkipReason(e.target.value) : setNote(e.target.value)} />
+    </div>
+    {(validation || check.error) && <p role="alert">{validation ?? check.error?.message}</p>}
+    <div className="row wrap">
+      <button type="button" className="btn sm ghost" onClick={onClose} disabled={check.isPending}>Cancel</button>
+      <button className="btn sm pri" disabled={check.isPending}>{check.isPending ? "Saving…" : "Save changes"}</button>
+    </div>
+  </form>;
+}
+
 function HabitHistory({ habit, today, entriesOnly = false }: { habit: Habit; today: string; entriesOnly?: boolean }) {
   const entries = useHabitEntries(habit.id);
   const month = useHistoryMonth(today);
+  const [editingDate, setEditingDate] = useState<string | null>(null);
   const days = Array.from({ length: month.end.getDate() }, (_, index) => addDays(month.start, index));
   const recorded = entries.data ?? [];
   const byDate = new Map(recorded.map(entry => [entry.entry_date.slice(0, 10), entry]));
@@ -48,8 +98,12 @@ function HabitHistory({ habit, today, entriesOnly = false }: { habit: Habit; tod
           <span className="habit-record-outcome" data-outcome={entry.status}>{status}</span>
         </div>
         {entry.value != null && <small className="mute">{entry.value}{habit.unit ? " " + habit.unit : ""}</small>}
+        {editingDate === date ? <HistoricalCheckIn habit={habit} entry={entry} onClose={() => setEditingDate(null)} /> : <>
+        <button className="btn sm ghost" type="button" aria-label={`Edit check-in for ${date}`}
+          onClick={() => setEditingDate(date)}>Edit check-in</button>
         <HabitEntryNote id={habit.id} date={date} note={entry.note}
           required={entry.status === "skipped" || (entry.status === "completed" && (habit.daily_note_required || habit.measurement_type === "text"))} />
+        </>}
       </div>;
     })}
   </>;

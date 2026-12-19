@@ -142,3 +142,41 @@ test("streak history consolidates adjoining dates by outcome", async ({ page }) 
   await expect(dialog.locator(".state-failed").first()).toBeVisible();
   await expect(dialog.locator(".streak-overview-row")).toHaveCount(1);
 });
+
+test("past habit entry offers skip and decline without changing its date", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-04T12:00:00Z"));
+  await page.route("**/api/v1/habits", route => route.fulfill({ json: { items: [{
+    id: "walk", name: "Walk", timezone: "UTC", measurement_type: "quantity", unit: "km",
+    today_status: null, current_streak: 0, consistency_30d: 0, scheduled_days_30d: 30,
+  }] } }));
+  type Entry = { entry_date: string; status: string; value: number | null; note: string };
+  let entry: Entry = { entry_date: "2026-12-02", status: "completed", value: 2, note: "Morning" };
+  const changes: string[] = [];
+  await page.route("**/api/v1/habits/walk/entries", route => route.fulfill({ json: { items: [entry] } }));
+  await page.route("**/api/v1/habits/walk/entries/2026-12-02", route => {
+    const payload = route.request().postDataJSON();
+    expect(route.request().method()).toBe("PUT");
+    changes.push(payload.status);
+    entry = { ...entry, ...payload };
+    return route.fulfill({ json: { item: entry } });
+  });
+  await page.goto("/habits");
+  await page.getByRole("button", { name: "Entries & comments" }).click();
+  const editor = page.getByRole("form", { name: "Edit historical check-in" });
+  const edit = page.getByRole("button", { name: "Edit check-in for 2026-12-02" });
+  await edit.click();
+  await expect(page.getByLabel("Amount (km)")).toHaveValue("2");
+  await editor.getByRole("button", { name: "Skip", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByLabel("Why are you skipping this day?")).toBeFocused();
+  expect(changes).toEqual([]);
+  await page.getByLabel("Why are you skipping this day?").fill("Travel");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
+  await edit.click();
+  await editor.getByRole("button", { name: "Decline", exact: true }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Declined", { exact: true })).toBeVisible();
+  expect(changes).toEqual(["skipped", "missed"]);
+  expect(entry.entry_date).toBe("2026-12-02");
+});

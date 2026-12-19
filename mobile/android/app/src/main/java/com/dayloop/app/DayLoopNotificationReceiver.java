@@ -25,7 +25,8 @@ public class DayLoopNotificationReceiver extends BroadcastReceiver {
                 NativeAlerts.schedule(context, alert);
                 return;
             }
-            if (!"complete".equals(action) && !"skip".equals(action) && !"reschedule".equals(action)) return;
+            if ("decline".equals(action) && !"habit".equals(alert.getString("kind"))) return;
+            if (!"decline".equals(action) && !"complete".equals(action) && !"skip".equals(action) && !"reschedule".equals(action)) return;
             Bundle results = RemoteInput.getResultsFromIntent(intent);
             CharSequence value = results == null ? null : results.getCharSequence(NativeAlerts.INPUT);
             String input = value == null ? "" : value.toString();

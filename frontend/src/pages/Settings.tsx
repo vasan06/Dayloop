@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { apiRequest, ApiRequestError } from "../lib/api";
 import { firebaseAuth } from "../lib/firebase";
 import { Link, useLocation } from "react-router-dom";
-import { LayoutTemplate, Palette, Play, Type, LayoutDashboard, CheckSquare, Repeat, Wallet, Bell, Search, Archive, Info, ShieldCheck, SlidersHorizontal, HardDrive } from "lucide-react";
+import { LayoutTemplate, Palette, Play, Type, LayoutDashboard, CheckSquare, Repeat, Wallet, Bell, Search } from "lucide-react";
 import { Card, CardHead, PageHead } from "../components/ui";
 import UpiAccountSettings from "../components/UpiAccountSettings";
 import OfflineRecovery from "../components/OfflineRecovery";
@@ -39,17 +39,17 @@ const stored = <T extends string>(k:string,f:T):T=>{try{return(localStorage.getI
 
 const SETTINGS_GROUPS: { title:string; items:PreferenceItem[] }[] = [
   {title:"Workspace",items:[
-    {key:"appearance",label:"Appearance",description:"Color mode, theme presets, and live preview",icon:Palette,tone:"violet"},
-    {key:"interface",label:"Interface behavior",description:"Notifications, reminders, density, and motion",icon:SlidersHorizontal,tone:"blue"},
-    {key:"upi-accounts",label:"UPI accounts",description:"Payment accounts used in Finance",icon:Wallet,tone:"mint"},
+    {key:"appearance",label:"Appearance",description:"Color mode, theme presets, and live preview",tone:"violet"},
+    {key:"interface",label:"Interface behavior",description:"Notifications, reminders, density, and motion",tone:"blue"},
+    {key:"upi-accounts",label:"UPI accounts",description:"Payment accounts used in Finance",tone:"mint"},
   ]},
   {title:"Device and app",items:[
-    {key:"storage",label:"Storage",description:"Device folder, backups, restore, and optional Google Drive",icon:HardDrive,tone:"amber"},
-    {key:"offline",label:"Offline recovery",description:"Recover and export offline workspace data",icon:Archive,tone:"blue"},
-    {key:"about",label:"About DayLoop",description:"Version and release information",icon:Info,tone:"violet"},
+    {key:"storage",label:"Storage",description:"Device folder, backups, restore, and optional Google Drive",tone:"amber"},
+    {key:"offline",label:"Offline recovery",description:"Recover and export offline workspace data",tone:"blue"},
+    {key:"about",label:"About DayLoop",description:"Version and release information",tone:"violet"},
   ]},
 ];
-const ADMIN_ITEM:PreferenceItem={key:"administration",label:"Administration",description:"Owner access and workspace controls",icon:ShieldCheck,tone:"rose"};
+const ADMIN_ITEM:PreferenceItem={key:"administration",label:"Administration",description:"Owner access and workspace controls",tone:"rose"};
 
 export default function Settings(){
   const theme=useTheme();

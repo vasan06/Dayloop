@@ -8,6 +8,7 @@ import { useEvents, useHabits, useInsights, useProfile, useProjects, useStreakOv
 import { addDays, compact, greeting, isoDate, money, num, shortDate, timeOf } from "../lib/format";
 import { useShortcutGuide } from "../hooks/shortcutGuide";
 import { toast } from "../lib/toast";
+import QuickActions from "../components/QuickActions";
 
 function Count({ value, money: asMoney }: { value: number; money?: boolean }) {
   const v = useCountUp(value);
@@ -115,6 +116,7 @@ export default function Dashboard() {
           <div className="row wrap">
             <button className="btn acc" onClick={() => navigate("/tasks?new=1")}>Add a task<ArrowUpRight className="ic go" /></button>
             <button className="btn wh" onClick={() => navigate("/habits")}>Check in habits</button>
+            <QuickActions onStreak={() => navigate("/streaks")} />
           </div>
         </div>
         <div className="glass rg">

@@ -29,19 +29,20 @@ export default function GuidedTour({step,index,total,busy,error,onNext,onBack,on
       const primary=matches.find(el=>visible(el)&&!el.closest(".dl-tour-browse-panel"));
       const inBrowse=matches.find(el=>visible(el)&&!!el.closest(".dl-tour-browse-panel"));
       const backup=Array.from(document.querySelectorAll<HTMLElement>('[data-tour="browse"]')).find(visible);
-      const wantsBrowse=!!backup&&(!primary)&&step.target!=="sidebar";
+      const wantsBrowse=!!backup&&(!primary)&&step.target!=="sidebar"&&step.target!=="top-calendar";
       if(wantsBrowse!==browseRequested){
         browseRequested=wantsBrowse;
         window.dispatchEvent(new CustomEvent("dayloop:tour-browse",{detail:wantsBrowse}));
       }
       const actual=primary??(wantsBrowse?inBrowse:undefined);
-      const el=actual??backup;
+      const fallbackTarget=step.target==="top-calendar"?undefined:backup;
+      const el=actual??fallbackTarget;
       if(el!==lastTarget){lastTarget=el;el?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});}
       const r=el?.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;
       const x=r?Math.max(4,r.left-5):0,y=r?Math.max(4,r.top-5):0;
       const target=r&&r.bottom>0&&r.top<vh&&r.right>0&&r.left<vw?{x,y,w:Math.min(vw-4,r.right+5)-x,h:Math.min(vh-4,r.bottom+5)-y}:null;
       const measured=card.current?.getBoundingClientRect();
-      const next={target,fallback:!actual&&!!backup,w:measured?.width??320,h:measured?.height??220,vw,vh};
+      const next={target,fallback:!actual&&!!fallbackTarget,w:measured?.width??320,h:measured?.height??220,vw,vh};
       setLayout(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);
       frame=requestAnimationFrame(update);
     };

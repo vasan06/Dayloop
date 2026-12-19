@@ -101,13 +101,15 @@ def perform_action(payload:dict):
     ticket=payload.get("ticket")
     action=payload.get("action")
     value=payload.get("input","")
-    if not isinstance(ticket,str) or len(ticket)!=43 or not isinstance(value,str) or len(value)>2000 or action not in ("complete","skip","reschedule"):
+    if not isinstance(ticket,str) or len(ticket)!=43 or not isinstance(value,str) or len(value)>2000 or action not in ("complete","skip","decline","reschedule"):
         raise HTTPException(422,"Invalid notification action.")
     now=datetime.now(UTC)
     with get_connection() as conn:
         row=conn.execute("SELECT t.*,u.admin_disabled FROM native_notification_actions t JOIN users u ON u.id=t.user_id WHERE t.ticket_hash=%s FOR UPDATE OF t",(digest(ticket),)).fetchone()
         if not row or row["admin_disabled"] or row["expires_at"]<now:
             raise HTTPException(403,"This notification action has expired.")
+        if action=="decline" and row["source_type"]!="habit":
+            raise HTTPException(422,"Unsupported notification action.")
         if row["used_at"]:
             response={"saved":True}
             if row["result_at"] and action=="reschedule":
@@ -151,7 +153,7 @@ def perform_action(payload:dict):
                 conn.execute("UPDATE calendar_events SET start_at=%s,end_at=%s WHERE id=%s AND user_id=%s",(next_at,next_at+(event["end_at"]-event["start_at"]),source,uid))
             else:
                 raise HTTPException(422,"Unsupported event action.")
-        elif kind=="habit" and action in ("complete","skip"):
+        elif kind=="habit" and action in ("complete","skip","decline"):
             habit=conn.execute("SELECT * FROM habits WHERE id=%s AND user_id=%s AND archived_at IS NULL FOR UPDATE",(source,uid)).fetchone()
             if not habit:
                 raise HTTPException(404,"Habit is no longer available.")
@@ -163,7 +165,10 @@ def perform_action(payload:dict):
                     measurement,_,note=note.partition("|")
                     measurement=measurement.strip()
                     note=note.strip()
-                status,number,note=validate_entry(habit,day,{"status":"completed" if action=="complete" else "skipped","value":measurement,"note":note})
+                outcome={"complete":"completed","skip":"skipped","decline":"missed"}[action]
+                if action=="decline":
+                    note=""
+                status,number,note=validate_entry(habit,day,{"status":outcome,"value":measurement,"note":note})
                 conn.execute("INSERT INTO habit_entries(habit_id,entry_date,status,value,note) VALUES (%s,%s,%s,%s,%s) ON CONFLICT(habit_id,entry_date) DO NOTHING",(source,day,status,number,note))
         else:
             raise HTTPException(422,"Unsupported notification action.")

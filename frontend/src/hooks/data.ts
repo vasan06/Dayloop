@@ -19,9 +19,11 @@ export const keys = {
 } as const;
 
 export const useProfile = () => useQuery({ queryKey: keys.profile, queryFn: () => apiRequest<{ item: Profile }>("/profile").then((r) => r.item) });
-export const useTasks = () => useQuery({ queryKey: keys.tasks, queryFn: items<Task>("/tasks") });
+export const taskListQuery = { queryKey: keys.tasks, queryFn: items<Task>("/tasks") };
+export const useTasks = () => useQuery(taskListQuery);
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: items<Project>("/projects") });
-export const useHabits = () => useQuery({ queryKey: keys.habits, queryFn: items<Habit>("/habits") });
+export const habitListQuery = { queryKey: keys.habits, queryFn: items<Habit>("/habits") };
+export const useHabits = () => useQuery(habitListQuery);
 export const useHabitInsights = (days = 42) =>
   useQuery({ queryKey: ["habit-insights", days], queryFn: () => apiRequest<HabitInsights>(`/habits/insights?days=${days}`) });
 export const useNotes = () => useQuery({ queryKey: keys.notes, queryFn: items<NotePage>("/notes") });

@@ -1,10 +1,23 @@
 {
-  "version": "1.3.2",
-  "build": 34,
+  "version": "1.3.3",
+  "build": 35,
   "releases": [
     {
-      "version": "1.3.2",
+      "version": "1.3.3",
       "status": "In development",
+      "changes": [
+        "Habits: Edit a saved check-in by date with Input, Skip or Decline. Skips still require a reason.",
+        "Navigation: Swipe through Streak History and find Calendar in the top bar during the tour.",
+        "Startup: Tasks and habits start loading while the dashboard code loads.",
+        "Quick Actions preview: Type commands or try voice on supported devices. Review a task draft before saving it.",
+        "Habit reminders: Input, Skip, Decline and Snooze are configured. Android may show only three actions in the notification shade. Decline requires the matching API update.",
+        "Appearance: Profile and Settings use solid, meaning-matched menu icons. Existing avatar and project artwork is unchanged.",
+        "Trackers: Record durations manually without timer or stopwatch controls. Existing entries and history stay available."
+      ]
+    },
+    {
+      "version": "1.3.2",
+      "status": "Released",
       "changes": [
         "Profiles: Browse 160 illustrations across eight collections, or upload your own photo. All portraits use a single circular crop.",
         "Habits: Restore the roomier card layout with even spacing and no side rail. Quantity-based heatmaps and saved comments are unchanged.",
@@ -269,5 +282,5 @@
       ]
     }
   ],
-  "androidVersionCode": 52
+  "androidVersionCode": 53
 }

@@ -97,9 +97,10 @@ final class NativeAlerts {
                 boolean numeric=measurement.equals("quantity")||measurement.equals("duration");
                 boolean note=alert.optBoolean("noteRequired")||measurement.equals("text");
                 String input=numeric?(note?"Enter value | note":"Enter numeric value"):(note?"Enter note":null);
-                builder.addAction(action(ctx,alert,"complete","Record",input));
+                builder.addAction(action(ctx,alert,"complete","Input",input));
                 builder.addAction(action(ctx,alert,"skip","Skip","Reason for skipping"));
-                builder.addAction(action(ctx,alert,"snooze","Later",null));
+                builder.addAction(action(ctx,alert,"decline","Decline",null));
+                builder.addAction(action(ctx,alert,"snooze","Snooze",null));
             }else{
                 builder.addAction(action(ctx,alert,"complete",kind.equals("event")?"Done":"Complete",null));
                 builder.addAction(action(ctx,alert,"reschedule","Reschedule","Delay in minutes"));
