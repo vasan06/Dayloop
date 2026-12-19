@@ -47,3 +47,20 @@ test("Calendar tour step highlights the header, not Browse", async ({ page }) =>
   const ring = await page.locator(".dl-tour-ring").boundingBox();
   expect(calendar && ring && Math.abs(calendar.x + calendar.width / 2 - ring.x - ring.width / 2)).toBeLessThan(6);
 });
+
+test("starts dashboard task and habit fetches while dashboard code loads", async ({ page }) => {
+  let allowDashboard!: () => void;
+  const gate = new Promise<void>(resolve => { allowDashboard = resolve; });
+  await page.route("**/src/pages/Dashboard.tsx", async route => {
+    await gate;
+    await route.continue();
+  });
+  const task = page.waitForRequest(request => new URL(request.url()).pathname === "/api/v1/tasks", {timeout:6000});
+  const habit = page.waitForRequest(request => new URL(request.url()).pathname === "/api/v1/habits", {timeout:6000});
+  try {
+    await page.goto("/");
+    await Promise.all([task,habit]);
+  } finally {
+    allowDashboard();
+  }
+});

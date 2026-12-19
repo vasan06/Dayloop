@@ -7,6 +7,7 @@ import { toast } from "../lib/toast";
 import type { Profile as WorkspaceProfile } from "../lib/types";
 import { registerNotificationActions } from "../lib/notifications";
 import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { habitListQuery, taskListQuery } from "../hooks/data";
 import { ShortcutGuideProvider, useShortcutGuideOpen } from "../hooks/shortcutGuide";
 import AuthGate from "./AuthGate";
 import Shell from "../components/Shell";
@@ -29,6 +30,7 @@ const Admin = lazy(() => import("../pages/Admin"));
 
 
 function WorkspaceSession({ children, profile, identity }: { children: ReactNode; profile: WorkspaceProfile | null; identity: string }) {
+  const isDashboard = useLocation().pathname === "/";
   const showGuide = useShortcutGuideOpen(identity,profile?.shortcut_guide_eligible === true);
   const [client] = useState(() => {
     const queryClient = new QueryClient({
@@ -40,6 +42,13 @@ function WorkspaceSession({ children, profile, identity }: { children: ReactNode
     if (profile) queryClient.setQueryData(["profile"], profile);
     return queryClient;
   });
+  useEffect(() => {
+    // Use the same query keys as the page to start reads while its code loads.
+    // Only run inside the verified workspace; the native cache remains available.
+    if (!isDashboard) return;
+    void client.prefetchQuery(taskListQuery);
+    void client.prefetchQuery(habitListQuery);
+  }, [client, isDashboard]);
   useEffect(() => {
     if (!isNativeMobile) return;
     let live = true;
