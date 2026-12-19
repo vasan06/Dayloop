@@ -26,6 +26,12 @@ for(const width of [320,390]){
           const dialog=page.getByRole("dialog",{name,exact:true});
           await expect(dialog).toBeVisible({timeout:15000});
           await expect(dialog.getByRole("button",{name:"Close",exact:true})).toBeInViewport();
+          if (name === "New project") {
+            // Lazy picker contents can expand the form after its shell first renders.
+            await expect(dialog.getByText(/Loading (covers|icons)/)).toHaveCount(0);
+            await expect(dialog.getByRole("group",{name:"Cover categories"})).toBeVisible();
+            await expect(dialog.getByRole("group",{name:"Icon categories"})).toBeVisible();
+          }
           expect(await dialog.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
           const submit=dialog.locator('button[type="submit"],form button:not([type])').last();
           await submit.scrollIntoViewIfNeeded();
