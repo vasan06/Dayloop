@@ -76,3 +76,7 @@
 .task-status-select:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
 .task-project-row { gap:8px; margin-block:6px; }
 @media (max-width:400px) { .task-project-row { flex-wrap:wrap; } }
+
+/* Keep the compact Task layout, but make the actual search/link targets tappable. */
+.task-filter-bar .search input { min-height:36px; }
+.task-collection .task-list-row .task-list-title { display:flex;align-items:center;min-height:32px; }
