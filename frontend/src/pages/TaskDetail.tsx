@@ -2,7 +2,7 @@ import { TaskBadge, taskAppearance } from "../components/TaskBadge";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { useState } from "react";
 import { Editor } from "./Notes";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -50,6 +50,16 @@ export default function TaskDetail() {
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const [isEditing, setIsEditing] = useWorkspaceState("isEditing", false);
+  const [params, setParams] = useSearchParams();
+  const notificationInput = params.get("notification") === "input";
+  const closeEdit = () => {
+    setIsEditing(false);
+    if (notificationInput) setParams(previous => {
+      const next = new URLSearchParams(previous);
+      next.delete("notification");
+      return next;
+    }, {replace:true});
+  };
   const [isDeleting, setIsDeleting] = useState(false);
 
   if (tasks.isLoading || projects.isLoading) {
@@ -136,7 +146,7 @@ export default function TaskDetail() {
         completed_at: v.status === "completed" && !task.completed_at ? new Date().toISOString() : v.status !== "completed" ? null : task.completed_at,
       },
       {
-        onSuccess: () => setIsEditing(false),
+        onSuccess: closeEdit,
       }
     );
   };
@@ -316,14 +326,14 @@ export default function TaskDetail() {
       </div>
 
       {/* Edit Form Modal */}
-      {isEditing && (
+      {(isEditing || notificationInput) && (
         <FormModal
           title="Edit task"
           submit="Save changes"
           fields={fields}
           busy={update.isPending}
           error={update.error}
-          onClose={() => { update.reset(); setIsEditing(false); }}
+          onClose={() => { update.reset(); closeEdit(); }}
           initial={{
             title: task.title,
             project_id: task.project_id ?? "",

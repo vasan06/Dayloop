@@ -80,7 +80,7 @@ public class DayLoopNotificationPlugin extends Plugin {
             intent.removeExtra("dayloopOpenPath");
             intent.removeExtra("dayloopOwner");
             if (owner != null && NativeAlerts.isOwner(getContext(), owner) && path != null &&
-                (path.matches("/tasks/[a-fA-F0-9-]{36}") || path.matches("/(habits|calendar)\\?highlight=[a-fA-F0-9-]{36}"))) {
+                (path.matches("/tasks/[a-fA-F0-9-]{36}(?:\\?notification=input)?") || path.matches("/(habits|calendar)\\?highlight=[a-fA-F0-9-]{36}"))) {
                 response.put("path", path);
             }
         }

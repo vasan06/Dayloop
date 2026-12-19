@@ -1,15 +1,30 @@
 import DayLoopMark from "./DayLoopMark";
 import { useEffect, useId, useState } from "react";
 import { useAndroidUpdate } from "./AndroidUpdate";
-import { ArrowUpRight, ChevronDown, GitCommitHorizontal, History, Sparkles } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, GitCommitHorizontal, History, Sparkles } from "lucide-react";
 import { Modal } from "./ui";
 import PendingUpdateNotes from "./PendingUpdateNotes";
 import release from "../../../release.json";
 import "../styles/release-info.css";
 
+const PAGE_SIZE = 3;
+const currentRelease = release.releases.find(entry => entry.version === release.version);
 
-export default function ReleaseInfo({ about = false, compact = false, iconOnly = false, logo = false }: { about?: boolean; compact?: boolean; iconOnly?: boolean; logo?: boolean }) {
+export function CurrentReleaseNotes() {
+  return <section className="release-about" aria-labelledby="about-current-version">
+    <div className="release-history-label"><History size={16} aria-hidden="true"/><h3 id="about-current-version">Current version · v{release.version}</h3></div>
+    <p className="mute sm">Build {release.build}</p>
+    {currentRelease && <ul className="release-changes">{currentRelease.changes.map(note =>
+      <li key={note}><span aria-hidden="true"/>{note}</li>
+    )}</ul>}
+  </section>;
+}
+
+export default function ReleaseInfo({ compact = false, iconOnly = false, logo = false }: { compact?: boolean; iconOnly?: boolean; logo?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(0);
+  const pageCount = Math.ceil(release.releases.length / PAGE_SIZE);
+  const currentPage = release.releases.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const instanceId = useId();
   const updater = useAndroidUpdate();
   const updateAvailable = Boolean(updater?.release);
@@ -17,8 +32,8 @@ export default function ReleaseInfo({ about = false, compact = false, iconOnly =
   const [expanded, setExpanded] = useState<string[]>([release.version]);
   return <>
     <div className={logo ? "release-logo-anchor" : "release-link-anchor"}>
-    <button type="button" className={`release-trigger ${compact ? "release-trigger-compact" : ""} ${iconOnly ? "release-trigger-icon" : ""} ${logo ? "release-trigger-logo" : ""}`} title="Release notes" onClick={() => setOpen(true)} aria-expanded={open} aria-label={logo && updateAvailable ? "DayLoop logo, update available" : `DayLoop version ${release.version}, release history${updateAvailable ? ", update available" : ""}`}>
-      {logo ? <><DayLoopMark className="release-logo-mark" />{updateAvailable && <span className="release-update-dot" aria-hidden="true" />}</> : iconOnly ? <History size={18} aria-hidden="true"/> : <GitCommitHorizontal size={15} className="release-trigger-symbol" aria-hidden="true"/>}<span className="release-trigger-label">{compact ? "DayLoop v" : about ? "App version · " : "DayLoop v"}{release.version}</span><ArrowUpRight size={13} className="release-trigger-arrow" aria-hidden="true"/>
+    <button type="button" className={`release-trigger ${compact ? "release-trigger-compact" : ""} ${iconOnly ? "release-trigger-icon" : ""} ${logo ? "release-trigger-logo" : ""}`} title="Release notes" onClick={() => { setPage(0); setOpen(true); }} aria-expanded={open} aria-label={logo && updateAvailable ? "DayLoop logo, update available" : `DayLoop version ${release.version}, release history${updateAvailable ? ", update available" : ""}`}>
+      {logo ? <><DayLoopMark className="release-logo-mark" />{updateAvailable && <span className="release-update-dot" aria-hidden="true" />}</> : iconOnly ? <History size={18} aria-hidden="true"/> : <GitCommitHorizontal size={15} className="release-trigger-symbol" aria-hidden="true"/>}<span className="release-trigger-label">DayLoop v{release.version}</span><ArrowUpRight size={13} className="release-trigger-arrow" aria-hidden="true"/>
     </button>
     </div>
     {open && <Modal title="What's new in DayLoop" onClose={() => setOpen(false)} className="release-dialog">
@@ -34,7 +49,7 @@ export default function ReleaseInfo({ about = false, compact = false, iconOnly =
         </section>}
         <div className="release-history-label"><History size={16}/><h3>Release history</h3></div>
         <div className="release-timeline">
-          {release.releases.map(item=>{
+          {currentPage.map(item=>{
             const current=item.version===release.version, active=expanded.includes(item.version);
             return <section className={`release-entry ${current?"release-entry-current":""}`} key={item.version}>
               <button className="release-entry-head" aria-expanded={active} aria-controls={`${instanceId}-release-notes-${item.version}`} onClick={()=>setExpanded(old=>active?old.filter(v=>v!==item.version):[...old,item.version])}>
@@ -44,6 +59,11 @@ export default function ReleaseInfo({ about = false, compact = false, iconOnly =
             </section>;
           })}
         </div>
+        {pageCount > 1 && <nav className="release-pagination" aria-label="Release history pages">
+          <button type="button" className="btn sm" aria-label="Previous release page" disabled={page === 0} onClick={() => setPage(page - 1)}><ChevronLeft size={16} aria-hidden="true"/></button>
+          <span aria-live="polite">Page {page + 1} of {pageCount}</span>
+          <button type="button" className="btn sm" aria-label="Next release page" disabled={page + 1 >= pageCount} onClick={() => setPage(page + 1)}><ChevronRight size={16} aria-hidden="true"/></button>
+        </nav>}
         <p className="release-footer">One workspace. Better with every loop.</p>
       </div>
     </Modal>}

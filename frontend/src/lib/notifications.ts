@@ -120,11 +120,6 @@ export type UpcomingAlert = { key: string; title: string; body: string; when: nu
 export async function registerNotificationActions(onOpen: (path: string) => void): Promise<() => void> {
   if (!nativeAlerts) return () => {};
   await LocalNotifications.registerActionTypes({ types: [
-    { id: "dayloop-task", actions: [
-      { id: "complete", title: "Complete", foreground: true },
-      { id: "reschedule", title: "Reschedule", foreground: true },
-      { id: "clear", title: "Clear", foreground: true },
-    ] },
     { id: "dayloop-event", actions: [
       { id: "complete", title: "Done", foreground: true },
       { id: "reschedule", title: "Reschedule", foreground: true },

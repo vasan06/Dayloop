@@ -101,6 +101,7 @@ test("admin members expose names and guarded CRUD on a small screen",async({page
   await page.goto("/settings");
   await page.getByRole("link",{name:/^Administration/}).click();
   await page.getByRole("link",{name:"Open admin workspace"}).click();
+  await page.getByRole("button",{name:"Admin menu"}).click();
   await expect(page.getByRole("navigation",{name:"Admin navigation"})).toBeVisible();
   await expect(page.getByLabel("Admin key")).toHaveCount(0);
   await page.getByRole("button",{name:"Users",exact:true}).click();

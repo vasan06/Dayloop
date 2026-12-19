@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Activity, BarChart3, History, LogOut, RefreshCw, Trash2, Users, UserPlus, Search, Edit3, ChevronLeft, ChevronRight, ShieldCheck, CheckSquare, BookOpen, CalendarClock, FolderKanban, MessageSquare, Repeat } from "lucide-react";
+import { Activity, BarChart3, History, LogOut, RefreshCw, Trash2, Users, UserPlus, Search, Edit3, ChevronLeft, ChevronRight, CheckSquare, BookOpen, CalendarClock, FolderKanban, MessageSquare, Repeat, Menu, SlidersHorizontal } from "lucide-react";
 import { Logo } from "../components/Shell";
 import { Modal } from "../components/ui";
 import AdminMemberRecords from "../components/AdminMemberRecords";
@@ -65,6 +65,7 @@ export default function Admin(){
   const [overview,setOverview]=useState<Overview|null>(null);
   const [users,setUsers]=useState<UserRow[]>([]);
   const [feedback,setFeedback]=useState<Feedback[]>([]);
+  const [menuOpen,setMenuOpen]=useState(false),[filtersOpen,setFiltersOpen]=useState(false);
   const [audit,setAudit]=useState<Audit[]>([]);
   const [tab,setTab]=useState<(typeof sections)[number][0]>("users");
   const [page,setPage]=useState(1),[total,setTotal]=useState(0);
@@ -144,7 +145,7 @@ export default function Admin(){
     if(tab==="overview")document.addEventListener("visibilitychange",visibleRefresh);
     return()=>{controller.abort();if(timer!==undefined)window.clearTimeout(timer);document.removeEventListener("visibilitychange",visibleRefresh)};
   },[authorized,tab,days,query,userStatus,page,listPage,auditRange,auditAction,feedbackRange,feedbackSource,refresh]);
-  function selectTab(next:typeof tab){setTab(next);setError("");setActionError("");setListPage(1);setListTotal(0);setMemberId(null)}
+  function selectTab(next:typeof tab){setMenuOpen(false);setTab(next);setError("");setActionError("");setListPage(1);setListTotal(0);setMemberId(null)}
   async function execute(work:()=>Promise<unknown>,close?:()=>void){
     if(actionPending.current)return;
     actionPending.current=true;setWorking(true);setActionError("");
@@ -159,11 +160,16 @@ export default function Admin(){
   }
   if(!authorized)return <main className="admin-login"><section><Logo light={false}/><div className="admin-login-copy"><div className="mono">DAYLOOP CONTROL</div><h1>Admin workspace</h1><p>{checking?"Verifying your signed-in account…":"Administrator access is restricted to the verified owner."}</p></div>{error&&<p role="alert" className="err">{error}</p>}{!checking&&error&&<button className="btn" onClick={()=>setAccessRetry(n=>n+1)}>Retry</button>}<Link className="btn ghost" to="/settings">Back to DayLoop</Link></section></main>;
   const section = sections.find(([id]) => id === tab) ?? sections[0];
-  return <div className="admin-shell"><aside className="admin-sidebar"><div className="admin-brand"><Logo light={false}/><small>CONTROL CENTER</small></div>
-    <nav aria-label="Admin navigation">{sections.map(([id,label,,Icon])=><button type="button" className={tab===id?"on":""} aria-current={tab===id?"page":undefined} key={id} onClick={()=>selectTab(id)}><Icon aria-hidden="true"/><span>{label}</span></button>)}</nav>
-    <button className="admin-logout" onClick={()=>navigate("/settings",{replace:true})}><LogOut/>Close admin</button></aside>
-    <main><header className="admin-page-header">
-      <div><div className="admin-eyebrow"><ShieldCheck aria-hidden="true"/> Owner workspace</div><h1 ref={detailHeading} tabIndex={-1}>{member?"Member workspace":section[1]}</h1><p>{member?"Manage workspace records and account access.":section[2]}</p></div>
+  return <div className="admin-shell admin-v2"><header className="admin-topbar">
+    <button type="button" className="admin-refresh admin-menu-toggle" aria-label="Admin menu" aria-expanded={menuOpen} aria-controls="admin-v2-nav" onClick={()=>setMenuOpen(v=>!v)}><Menu aria-hidden="true"/></button>
+    <div className="admin-brand"><Logo light={false}/><small>ADMIN</small></div>
+    <nav id="admin-v2-nav" data-open={menuOpen} aria-label="Admin navigation">{sections.map(([id,label,,Icon])=><button type="button" className={tab===id?"on":""} aria-current={tab===id?"page":undefined} key={id} onClick={()=>selectTab(id)}><Icon aria-hidden="true"/><span>{label}</span></button>)}</nav>
+    <button className="admin-logout" aria-label="Close admin" onClick={()=>navigate("/settings",{replace:true})}><LogOut aria-hidden="true"/><span>Close admin</span></button>
+  </header>
+    <main>
+    <header className="admin-page-header">
+      {tab==="users"&&member&&<button type="button" className="admin-refresh admin-back" aria-label="Back to members" onClick={backToDirectory}><ChevronLeft aria-hidden="true"/><span>Back to members</span></button>}
+      <div className="admin-page-title"><h1 ref={detailHeading} tabIndex={-1}>{member?userLabel(member):section[1]}</h1>{tab!=="users"&&<p>{section[2]}</p>}</div>
       <button className="admin-refresh admin-icon-refresh" aria-label="Refresh" title="Refresh" aria-busy={loading} disabled={loading} onClick={()=>setRefresh(n=>n+1)}><RefreshCw aria-hidden="true"/></button>
     </header>
       {error&&<p role="alert" className="err">{error}</p>}{actionError&&!editor&&!removing&&<p role="alert" className="err">{actionError}</p>}
@@ -183,10 +189,28 @@ export default function Admin(){
           <section><h2>Task creation</h2><MiniBars points={overview.task_creations} field="tasks"/></section>
         </div></>:<p className="admin-empty">No workspace snapshot yet.</p>}
       </>}
-      {tab==="users"&&member&&<>
+      {tab==="users"&&<div className="admin-member-layout" data-detail={Boolean(member)}>
+      <section className="admin-directory-panel" aria-label="Member directory">
+        <form className="admin-directory-toolbar" onSubmit={event=>{event.preventDefault();setPage(1);setQuery(search.trim())}}>
+          <label className="admin-search"><Search size={16}/><input aria-label="Search users" placeholder="Find member" value={search} maxLength={200} onChange={event=>setSearch(event.target.value)}/><button type="submit" className="admin-search-submit" aria-label="Search" title="Search">Go</button></label>
+          <button type="button" className="admin-refresh admin-filter-toggle" aria-label="Filters" aria-expanded={filtersOpen} aria-controls="member-filters" onClick={()=>setFiltersOpen(x=>!x)}><SlidersHorizontal aria-hidden="true"/>{userStatus!=="all"&&<span className="admin-filter-dot" aria-hidden="true"/>}</button>
+          <button type="button" className="admin-primary admin-create-user" aria-label="Create user" onClick={()=>{setActionError("");setEditor({...emptyEditor})}}><UserPlus aria-hidden="true"/></button>
+          <div className="admin-member-filters" id="member-filters" hidden={!filtersOpen}><label>Account status<select aria-label="Account status" value={userStatus} onChange={event=>{setPage(1);setUserStatus(event.target.value)}}><option value="all">All accounts</option><option value="active">Active</option><option value="disabled">Disabled</option></select></label></div>
+        </form>
+        <div className="admin-member-count" role="status">{total} {total===1?"member":"members"}</div>
+        <ul className="admin-directory" aria-label="Workspace members">{users.map(user=><li key={user.id}>
+          <button type="button" className="admin-directory-row" aria-label={"Open workspace for "+userLabel(user)} aria-pressed={memberId===user.id} id={"admin-member-"+user.id} onClick={()=>{setActionError("");setMemberId(user.id)}}>
+            <span aria-hidden="true" className="admin-avatar">{userLabel(user).slice(0,1).toUpperCase()}</span>
+            <span className="admin-directory-name"><b>{userLabel(user)}</b><small>{user.email||user.username||"No email address"}</small></span>
+            <MemberStatus user={user}/><ChevronRight aria-hidden="true"/>
+          </button>
+        </li>)}</ul>
+        {!users.length&&!loading&&<p className="admin-empty">No matching workspace members.</p>}
+        <div className="admin-pagination"><button className="admin-refresh" disabled={loading||page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft/>Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/50))}</span><button className="admin-refresh" disabled={loading||page*50>=total} onClick={()=>setPage(p=>p+1)}>Next<ChevronRight/></button></div>
+      </section>
+      {member&&<section className="admin-member-detail" aria-label="Member details">
         <section className="admin-account" aria-label="Member account">
-          <div><button type="button" className="admin-refresh" onClick={backToDirectory}><ChevronLeft/>Back to members</button>
-          <div className="admin-account-id"><small>{member.email||"No email address"}</small><MemberStatus user={member}/></div></div>
+          <div className="admin-account-id"><small>{member.email||"No email address"}</small><MemberStatus user={member}/></div>
           {!member.is_owner&&<details>
             <summary>Account actions</summary>
             <div className="admin-member-actions">
@@ -196,23 +220,9 @@ export default function Admin(){
             </div>
           </details>}
         </section>
-        <AdminMemberRecords key={member.id} memberId={member.id} memberName={userLabel(member)} fetchAdmin={adminFetch}/>
-      </>}
-      {tab==="users"&&!member&&<>
-        <section className="admin-user-toolbar"><div><h2>Workspace members</h2><p>{total} accounts · Tap a member to manage records</p></div><button className="admin-primary" onClick={()=>{setActionError("");setEditor({...emptyEditor})}}><UserPlus size={17}/>Create user</button>
-        <form onSubmit={event=>{event.preventDefault();setPage(1);setQuery(search.trim())}}><label className="admin-search"><Search size={18}/><input aria-label="Search users" placeholder="Name, username or email" value={search} maxLength={200} onChange={event=>setSearch(event.target.value)}/></label><button className="admin-refresh">Search</button>
-        <select aria-label="Account status" value={userStatus} onChange={event=>{setPage(1);setUserStatus(event.target.value)}}><option value="all">All accounts</option><option value="active">Active</option><option value="disabled">Disabled</option></select>
-        </form></section>
-        <ul className="admin-directory" aria-label="Workspace members">{users.map(user=><li key={user.id}>
-          <button type="button" className="admin-directory-row" aria-label={"Open workspace for "+userLabel(user)} id={"admin-member-"+user.id} onClick={()=>{setActionError("");setMemberId(user.id)}}>
-            <span aria-hidden="true" className="admin-avatar">{userLabel(user).slice(0,1).toUpperCase()}</span>
-            <span className="admin-directory-name"><b>{userLabel(user)}</b><small>{user.email||user.username||"No email address"}</small></span>
-            <MemberStatus user={user}/><ChevronRight aria-hidden="true"/>
-          </button>
-        </li>)}</ul>
-        {!users.length&&!loading&&<p className="admin-empty">No matching workspace members.</p>}
-        <div className="admin-pagination"><button className="admin-refresh" disabled={loading||page<=1} onClick={()=>setPage(p=>p-1)}><ChevronLeft/>Previous</button><span>Page {page} of {Math.max(1,Math.ceil(total/50))}</span><button className="admin-refresh" disabled={loading||page*50>=total} onClick={()=>setPage(p=>p+1)}>Next<ChevronRight/></button></div>
-      </>}
+        <AdminMemberRecords key={member.id} memberId={member.id} refreshSignal={refresh} fetchAdmin={adminFetch}/>
+      </section>}
+      </div>}
       {tab==="feedback"&&<><form className="admin-filters admin-feedback-filters" onSubmit={event=>{event.preventDefault();setListPage(1);setFeedbackSource(feedbackSearch.trim())}}>
         <label>Period<select value={feedbackRange} onChange={event=>{setListPage(1);setFeedbackRange(event.target.value)}}><option value="">All dates</option>{[7,30,90].map(n=><option key={n} value={n}>Last {n} days</option>)}</select></label>
         <label>Feedback source<input type="search" placeholder="Page name or path" maxLength={120} value={feedbackSearch} onChange={event=>setFeedbackSearch(event.target.value)}/></label>

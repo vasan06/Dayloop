@@ -1,0 +1,11 @@
+.cal-month-view .cal-month-grid{grid-template-rows:none!important;grid-auto-rows:1fr;gap:1px!important;background:var(--line);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.cal-month-view .cal-month-day{min-height:74px!important;border:0;border-radius:0;gap:4px!important}
+.cal-month-view .cal-month-day:hover{transform:none;background:var(--bg)}
+.cal-month-view .cal-month-day.selected{background:var(--acc-soft);box-shadow:inset 0 0 0 2px var(--acc)}
+.cal-month-view .cal-month-day:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.cal-month-view .cal-month-day.outside{opacity:1;color:var(--mute);background:var(--bg)}
+.cal-month-view .cal-month-day.outside.selected{background:var(--acc-soft)}
+@media(max-width:720px){
+  .cal-month-view .cal-month-day{min-height:44px!important;padding:3px 1px!important;align-items:center;justify-content:center}
+  .cal-month-view .cal-date-number{font-size:12px!important}
+}

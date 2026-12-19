@@ -22,16 +22,17 @@ for(const picker of ["fallback","folder"] as const){
       if(path.endsWith("/attachments/legacy-drive")){legacy++;return route.fulfill({json:{items:[{id:"legacy",name:"Old agenda",file_id:"my-original"}]}});}
       return route.fulfill({json:{items:[],tasks:[],events:[],upcoming:[],native_habits:[]}});
     });
-    await page.goto("/notes?open=sample");
+    await page.goto("/e2e/media-component-fixture.html");
     await page.getByText("Media library",{exact:true}).click();
     const library=page.getByRole("dialog",{name:"Media library"});
     if(picker==="folder"){
       await expect(library.getByRole("button",{name:"Choose media folder"})).toHaveCount(0);
-      await library.getByRole("link",{name:"Open Storage settings"}).click();
+      await expect(library.getByRole("link",{name:"Open Storage settings"})).toHaveAttribute("href","/settings#storage");
+      await page.goto("/settings#storage");
       await page.getByText("Local media and backups",{exact:true}).click();
       await page.getByRole("button",{name:"Choose media folder"}).click();
       await expect(page.getByRole("button",{name:"Media folder",exact:true})).toBeVisible();
-      await page.goto("/notes?open=sample");
+      await page.goto("/e2e/media-component-fixture.html");
       await page.getByRole("button",{name:"Media library",exact:true}).click();
     }
     const fixture={name:"Original.txt",mimeType:"text/plain",buffer:Buffer.from([97,0,98,255])};

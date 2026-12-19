@@ -31,6 +31,9 @@ const stubs = {
     export const cachedResponse = async (path) => state.account().cache.get(path) ?? null;
     export const saveResponse = async (path, value) => state.account().cache.set(path, value);
     export const removeResponse = async (path) => state.account().cache.delete(path);
+    export const removeResponsesByPrefix = async (prefix) => {
+      for (const key of state.account().cache.keys()) if (key.startsWith(prefix)) state.account().cache.delete(key);
+    };
     export const getSyncValue = async (key) => state.account().cursor.get(key) ?? null;
     export const setSyncValue = async (key, value) => state.account().cursor.set(key, value);
     export const listConflicts = async () => [];
@@ -328,4 +331,36 @@ test("historical tracker pages fall back to the current account's saved entries 
     items: [{ id: "keep", recorded_at: "2026-11-13T12:00:00Z" }], next_offset: null,
   });
   await assert.rejects(mobileRequest(query, {}, async () => { throw requestError(403); }), { status: 403 });
+});
+
+test("an exact habit date reflects saved and cleared entries offline", async () => {
+  const date = "2026-03-13";
+  const base = "/habits/water/entries";
+  const exact = base + "?entry_date=" + date;
+  const offline = async () => { throw requestError(0); };
+  await mobileRequest(exact, {}, async () => ({ items: [] }));
+  const item = { id: "water-log", entry_date: date, status: "completed", numeric_value: 2, note: "Two glasses" };
+  await mobileRequest(base + "/" + date, { method: "PUT", body: JSON.stringify(item) }, async () => ({ item }));
+  assert.deepEqual(await mobileRequest(exact, {}, offline), { items: [item] });
+  await mobileRequest(base + "/" + date, { method: "DELETE" }, async () => undefined);
+  assert.deepEqual(await mobileRequest(exact, {}, offline), { items: [] });
+});
+
+test("a remote habit refresh invalidates stale exact-date answers", async () => {
+  const base = "/habits/water/entries";
+  const exact = base + "?entry_date=2026-03-13";
+  const previous = { entry_date: "2026-03-13", status: "completed" };
+  const updated = {...previous,status:"skipped"};
+  const transport = async (path) => {
+    if (path.startsWith("/sync/changes?")) return {items:[{entity:"habit_entries"}],has_more:false,next_cursor:1};
+    if (path === "/habits") return {items:[{id:"water"}]};
+    if (path === base) return {items:[updated]};
+    if (path === exact) return {items:[previous]};
+    throw Error("Unexpected route " + path);
+  };
+  await mobileRequest(base, {}, async () => ({items:[previous]}));
+  await mobileRequest(exact, {}, transport);
+  await syncMobileChanges();
+  assert.equal(mock.account().cache.has(exact), false);
+  assert.deepEqual(await mobileRequest(exact, {}, async () => { throw requestError(0); }), {items:[updated]});
 });

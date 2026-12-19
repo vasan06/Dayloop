@@ -93,6 +93,7 @@ export async function listenForNativeAlertOpen(onOpen:(path:string)=>void):Promi
   if(!active())return ()=>{};
   const open=async()=>{try{const {path}=await plugin.consumeOpenPath();if(path)onOpen(path);}catch{/* No pending notification click. */}};
   const listener=await App.addListener("resume",()=>{void open();});
+  const urlListener=await App.addListener("appUrlOpen",()=>{void open();});
   await open();
-  return ()=>{void listener.remove();};
+  return ()=>{void listener.remove(); void urlListener.remove();};
 }

@@ -21,11 +21,11 @@ test("habit calendar distinguishes scheduled outcomes at the habit timezone's mi
   await page.goto("/habits");
   await page.getByRole("button", { name: "View progress" }).click();
   const day = (n: number, state: string) => page.getByRole("button", { name: new RegExp(`^Walk, (?:Dec ${n}|${n} Dec), ${state}$`) });
-  for (const [n, state] of [[4, "Not scheduled"], [7, "Done"], [8, "Skipped"], [9, "Missed"], [10, "Missed"], [13, "Not scheduled"], [14, "In progress"], [15, "Future"]] as const) {
+  for (const [n, state] of [[4, "Not scheduled"], [7, "Done"], [8, "Skipped"], [9, "Declined"], [10, "Missed"], [13, "Not scheduled"], [14, "In progress"], [15, "Future"]] as const) {
     await expect(day(n, state)).toBeVisible();
   }
-  await day(9, "Missed").click();
-  await expect(day(9, "Missed")).toHaveAttribute("aria-pressed", "true");
+  await day(9, "Declined").click();
+  await expect(day(9, "Declined")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("list", { name: "Heatmap legend" })).toHaveCount(0);
   await expect(day(14, "In progress")).toHaveAttribute("aria-current", "date");
   await expect(day(14, "In progress").locator("i")).toHaveCSS("box-shadow", /2px inset/);

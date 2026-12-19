@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DayLoopLocalMediaPlugin.class);
         registerPlugin(DayLoopNotificationPlugin.class);
         super.onCreate(savedInstanceState);
+        NativeAlerts.migrateLegacyTaskCards(this);
 
         // Keep the native app at its responsive layout scale. Do not intercept
         // touch events: scrolling, swipes and interactive chart gestures still work.

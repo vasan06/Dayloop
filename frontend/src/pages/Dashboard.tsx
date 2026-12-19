@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowUpRight, CalendarDays, Flame, Sparkles } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Flame, Sparkles } from "lucide-react";
 import { Card, CardHead, Check22, Empty, Seg, Skeleton, confetti, useCountUp } from "../components/ui";
 import { Bars, Donut, Gauge, Heatmap, LineChart, Progress, Rings, Spark } from "../components/charts";
 import { includesRecord, largestTransaction, PALETTE, isOpen, isOverdue, isToday, projectProgress, spendingByCategory } from "../lib/derive";
@@ -20,6 +20,7 @@ export default function Dashboard() {
   const showShortcutGuide = useShortcutGuide();
   const [range, setRange] = useState<"7" | "30">("7");
   const [weekMetric, setWeekMetric] = useState<"tasks_completed" | "habits_done" | "expenses">("tasks_completed");
+  const [suggestedTaskId, setSuggestedTaskId] = useState<string | null>(null);
   const [heatMonthOffset, setHeatMonthOffset] = useState(0);
   const heatMonth = new Date(new Date().getFullYear(), new Date().getMonth() - heatMonthOffset, 1);
   const heatDays = new Date(heatMonth.getFullYear(), heatMonth.getMonth() + 1, 0).getDate();
@@ -88,7 +89,18 @@ export default function Dashboard() {
   const spend = spendingByCategory(summary.data, 5);
   const spendTotal = spend.reduce((a, s) => a + s.value, 0);
   const todayEvents = (events.data ?? []).filter((e) => new Date(e.end_at) >= new Date()).slice(0, 4);
-  const best = overdue[0] ?? today[0] ?? open.find((x) => x.priority === "high" || x.priority === "urgent") ?? open[0];
+  const seenSuggestions = new Set<string>();
+  const upcoming = open.filter(task => task.due_at && !isOverdue(task) && !isToday(task))
+    .sort((a, b) => Date.parse(a.due_at!) - Date.parse(b.due_at!));
+  const suggestions = [...overdue, ...today, ...upcoming,
+    ...open.filter(task => task.priority === "high" || task.priority === "urgent"), ...open]
+    .filter(task => {
+      if (seenSuggestions.has(task.id)) return false;
+      seenSuggestions.add(task.id);
+      return true;
+    });
+  const suggestionIndex = Math.max(0, suggestions.findIndex(task => task.id === suggestedTaskId));
+  const best = suggestions[suggestionIndex];
   const name = (profile.data?.username || profile.data?.display_name || "there").split(" ")[0];
 
   const heat = useMemo(() => {
@@ -138,7 +150,16 @@ export default function Dashboard() {
       </Card>
 
       <Card tone="acc" className="s4 nba" i={3}>
-        <div className="mono"><Sparkles className="ic" style={{ display: "inline", width: 14, height: 14 }} /> Next best action</div>
+        <div className="nba-top">
+          <div className="mono"><Sparkles className="ic" size={14} aria-hidden="true" /> Next best action</div>
+          {suggestions.length > 1 && <div className="nba-arrows" role="group" aria-label="Browse suggested tasks">
+            <button type="button" className="iconbtn" aria-label="Previous suggested task" disabled={suggestionIndex === 0}
+              onClick={() => setSuggestedTaskId(suggestions[suggestionIndex - 1].id)}><ChevronLeft size={16} aria-hidden="true"/></button>
+            <span aria-live="polite">{suggestionIndex + 1}/{suggestions.length}</span>
+            <button type="button" className="iconbtn" aria-label="Next suggested task" disabled={suggestionIndex + 1 === suggestions.length}
+              onClick={() => setSuggestedTaskId(suggestions[suggestionIndex + 1].id)}><ChevronRight size={16} aria-hidden="true"/></button>
+          </div>}
+        </div>
         {best ? (
           <>
             <h3>{best.title}</h3>

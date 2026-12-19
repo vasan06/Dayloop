@@ -3,7 +3,7 @@ import "../styles/chrome-actions.css";
 import "../styles/focus-streak.css";
 import DayLoopMark from "./DayLoopMark";
 import { Capacitor, SystemBars, SystemBarsStyle } from "@capacitor/core";
-import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from "react";
 import { createPortal } from "react-dom";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -14,7 +14,6 @@ import { useDismissNotification, useMarkAllNotificationsRead, useNotificationCen
 import { toast } from "../lib/toast";
 import { setTheme, useTheme } from "../hooks/useTheme";
 import { Modal, Toaster } from "./ui";
-import StreakHistoryContent from "./StreakHistoryContent";
 import { habitToday } from "../lib/habitStatus";
 import { calculateFocusStreak, loadFocusSelection, saveFocusSelection } from "../lib/focusStreak";
 import { apiRequest } from "../lib/api";
@@ -26,7 +25,7 @@ import ReleaseInfo from "./ReleaseInfo";
 import IdentityAvatar from "./IdentityAvatar";
 import { savedAccounts, switchAccount } from "../lib/accounts";
 import { clearAccountAlerts } from "../lib/notifications";
-import { flushNoteDrafts } from "../pages/Notes";
+const StreakHistoryContent = lazy(() => import("./StreakHistoryContent"));
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -531,7 +530,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
         </footer>
       </Modal>}
       {streakOpen && <Modal title="Streak overview" onClose={() => setStreakOpen(false)}>
-        <StreakHistoryContent />
+        <Suspense fallback={<p role="status">Loading streak history…</p>}><StreakHistoryContent /></Suspense>
       </Modal>}
       {paletteOpen && <Palette onClose={() => setPaletteOpen(false)} />}
       <Toaster />

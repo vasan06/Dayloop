@@ -29,7 +29,7 @@ test("Drive copies run only on request and an import preserves the local origina
     }
     return route.fulfill({json:{items:[]}});
   });
-  await page.goto("/notes");
+  await page.goto("/e2e/media-component-fixture.html");
   await page.getByRole("button",{name:"Media library",exact:true}).click();
   const gallery=page.getByRole("dialog",{name:"Media library"});
   await gallery.getByLabel("Import original files").setInputFiles({name:"Original.txt",mimeType:"text/plain",buffer:original});
@@ -140,7 +140,7 @@ test("a partial Drive acknowledgment resends just unconfirmed bytes",async({page
 });
 
 
-test("optional Drive connects only in Storage settings",async({page})=>{
+test("Drive connection controls are hidden while media is paused",async({page})=>{
   await page.addInitScript(()=>{
     localStorage.setItem("dayloop:local-access","true");
     Object.defineProperty(window,"showDirectoryPicker",{configurable:true,value:undefined});
@@ -151,13 +151,15 @@ test("optional Drive connects only in Storage settings",async({page})=>{
     if(path.endsWith("/drive/status"))return route.fulfill({json:{available:true,connected:false}});
     return route.fulfill({json:{items:[]}});
   });
-  await page.goto("/notes");
+  await page.goto("/e2e/media-component-fixture.html");
   await page.getByRole("button",{name:"Media library",exact:true}).click();
   const gallery=page.getByRole("dialog",{name:"Media library"});
   await gallery.getByRole("button",{name:"Import from Drive",exact:true}).click();
   await expect(gallery.getByRole("button",{name:"Connect your Drive"})).toHaveCount(0);
-  await gallery.getByRole("link",{name:"Open Storage settings"}).click();
+  await expect(gallery.getByRole("link",{name:"Open Storage settings"})).toHaveAttribute("href","/settings#storage");
+  await page.goto("/settings#storage");
   await page.getByText("Local media and backups",{exact:true}).click();
-  await page.getByText("Optional Google Drive",{exact:true}).click();
-  await expect(page.getByRole("button",{name:"Connect your Drive"})).toBeVisible();
+  await expect(page.getByText("Optional Google Drive",{exact:true})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Connect your Drive"})).toHaveCount(0);
+  await expect(page.getByText("Local media backup",{exact:true})).toBeVisible();
 });

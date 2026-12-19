@@ -14,7 +14,7 @@ const step = (day: string, n: number) => new Date(Date.parse(day+"T00:00:00Z")+n
 const fmt = (day: string) => new Date(day+"T00:00:00Z").toLocaleDateString(undefined,{day:"numeric",month:"short",timeZone:"UTC"});
 const iso = () => new Date().toLocaleDateString("en-CA",{timeZone:"Asia/Kolkata"});
 const marks: Record<Status,string> = {completed:"\u2713",failed:"\u00d7",missed:"\u25cb",skipped:"/",unscheduled:"",future:"",pending:"\u00b7"};
-const labels: Record<Status,string> = {completed:"Completed",failed:"Failed",missed:"Missed",skipped:"Skipped",unscheduled:"Not scheduled",future:"Future",pending:"Pending today"};
+const labels: Record<Status,string> = {completed:"Completed",failed:"Failed",missed:"Declined",skipped:"Skipped",unscheduled:"Not scheduled",future:"Future",pending:"Pending today"};
 function status(habit: Habit, day: string, today: string, entry?: Event): Status {
   if(day>today) return "future";
   if(entry) return completed(entry) ? "completed" : entry.event_type==="skipped" ? "skipped" : entry.event_type==="failed" ? "failed" : "missed";
