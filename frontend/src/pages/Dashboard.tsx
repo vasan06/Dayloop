@@ -18,7 +18,16 @@ function Count({ value, money: asMoney }: { value: number; money?: boolean }) {
 export default function Dashboard() {
   const navigate = useNavigate();
   const showShortcutGuide = useShortcutGuide();
-  const [range, setRange] = useState<"7" | "30">("7");
+  const [ranges, setRanges] = useState<Partial<Record<string, 7 | 30>>>({});
+  const rangeFor = (chart: string) => ranges[chart] ?? 7;
+  const control = (chart: string) => (
+    <div className="seg dashboard-range-control" role="group" aria-label={chart + " range"}>
+      {([7, 30] as const).map(days => <button key={days} type="button"
+        className={rangeFor(chart) === days ? "on" : ""}
+        aria-pressed={rangeFor(chart) === days}
+        onClick={() => setRanges(previous => ({ ...previous, [chart]: days }))}>{days} days</button>)}
+    </div>
+  );
   const [activityMetric, setActivityMetric] = useState<"tasks_completed" | "habits_done" | "expenses">("tasks_completed");
   const [suggestedTaskId, setSuggestedTaskId] = useState<string | null>(null);
   const profile = useProfile();
@@ -41,13 +50,21 @@ export default function Dashboard() {
   const dueTodayTotal = today.length + doneToday;
   const habitsDone = h.filter((x) => x.completed_today).length;
   const series = insights.data?.series ?? [];
-  const days = Number(range);
-  const rangeLabel = `Last ${days} days`;
-  const windowed = series.slice(-days);
-  const labels = windowed.map((d) => shortDate(d.day));
+  const viewFor = (chart: string) => {
+    const range = rangeFor(chart);
+    const windowed = series.slice(-range);
+    return { range, windowed, labels: windowed.map(d => shortDate(d.day)), rangeLabel: "Last " + range + " days" };
+  };
+  const productivity = viewFor("Tasks & habits completed");
+  const activity = viewFor("Daily activity");
+  const consistency = viewFor("Habit activity");
+  const spending = viewFor("Spending by category");
+  const cash = viewFor("Income vs expenses");
+  const taskFlow = viewFor("Task flow");
+  const { range: days, windowed, rangeLabel } = viewFor("Period comparison");
   const previousPeriod = series.slice(-days * 2, -days);
-  const earlierPeriod = range === "7" ? series.slice(-35, -28) : series.slice(-90, -60);
-  const earlierLabel = range === "7" ? "4 weeks earlier" : "60–89 days ago";
+  const earlierPeriod = days === 7 ? series.slice(-35, -28) : series.slice(-90, -60);
+  const earlierLabel = days === 7 ? "4 weeks earlier" : "60–89 days ago";
   const periodTotal = (days: typeof series, key: "tasks_completed" | "tasks_created" | "habits_done" | "income" | "expenses") =>
     days.reduce((total, day) => total + num(day[key]), 0);
   const percentChange = (current: number, previous: number, hasPrevious: boolean) => {
@@ -80,12 +97,12 @@ export default function Dashboard() {
     };
   });
   const gauge = dueTodayTotal ? (doneToday / dueTodayTotal) * 100 : 0;
-  const periodDone = periodTotal(windowed, "tasks_completed");
-  const periodCreated = periodTotal(windowed, "tasks_created");
+  const periodDone = periodTotal(taskFlow.windowed, "tasks_completed");
+  const periodCreated = periodTotal(taskFlow.windowed, "tasks_created");
   const net = num(summary.data?.net);
   const progress = useMemo(() => projectProgress(t), [t]);
   const categoryTotals = new Map<string, number>();
-  for (const day of windowed) {
+  for (const day of spending.windowed) {
     // Keep totals intact during a staggered deploy without inventing category labels.
     const categories = day.spending_by_category ?? [{ label: "Category unavailable", value: day.expenses }];
     for (const { label, value } of categories) {
@@ -115,11 +132,11 @@ export default function Dashboard() {
   const best = suggestions[suggestionIndex];
   const name = (profile.data?.username || profile.data?.display_name || "there").split(" ")[0];
 
-  const heat = windowed.map((d) => {
+  const heat = consistency.windowed.map((d) => {
     const ratio = d.habits_done / Math.max(1, h.length);
     return d.habits_done === 0 ? 0 : ratio > 0.99 ? 4 : ratio > 0.66 ? 3 : ratio > 0.33 ? 2 : 1;
   });
-  const heatTips = windowed.map((d) => `${shortDate(d.day)}\n${d.habits_done} habit${d.habits_done === 1 ? "" : "s"} done`);
+  const heatTips = consistency.windowed.map((d) => `${shortDate(d.day)}\n${d.habits_done} habit${d.habits_done === 1 ? "" : "s"} done`);
   const loading = tasks.isLoading || habits.isLoading || insights.isLoading;
   const toggle = (id: string, done: boolean, el: HTMLElement) => { update.mutate({ id, status: done ? "not_started" : "completed" }, { onSuccess: () => { if (!done) confetti(el); } }); };
 
@@ -141,17 +158,9 @@ export default function Dashboard() {
           <Rings rings={[
             { value: gauge, color: "var(--acc)", label: "Tasks", detail: `${doneToday} of ${dueTodayTotal} tasks done today.` },
             { value: h.length ? habitsDone / h.length * 100 : 0, color: "var(--amber)", label: "Habits", detail: `${habitsDone} of ${h.length} habits completed today.` },
-            { value: periodCreated ? Math.min(100, periodDone / periodCreated * 100) : 0, color: "var(--green)", label: "Task flow", detail: `${periodDone} tasks completed and ${periodCreated} created in the last ${days} days.` },
+            { value: periodCreated ? Math.min(100, periodDone / periodCreated * 100) : 0, color: "var(--green)", label: "Task flow", detail: `${periodDone} tasks completed and ${periodCreated} created in the last ${taskFlow.range} days.` },
           ]} />
-        </div>
-      </section>
-
-      <section className="s12 dashboard-range" aria-label="Activity charts">
-        <div><h2>Chart range</h2><p className="sm mute">Activity trends and spending. Today’s snapshots stay the same.</p></div>
-        <div className="seg dashboard-range-control" role="group" aria-label="Dashboard chart range">
-          {(["7", "30"] as const).map(value =>
-            <button key={value} className={range === value ? "on" : ""} type="button"
-              aria-pressed={range === value} onClick={() => setRange(value)}>{value} days</button>)}
+          {control("Task flow")}
         </div>
       </section>
 
@@ -206,33 +215,38 @@ export default function Dashboard() {
       </Card>
 
       {([
-        { label: "Open tasks", seriesName: "Tasks created", v: open.length, tone: "butter", spark: windowed.map((d) => d.tasks_created), to: "/tasks" },
-        { label: "All-habits streak", seriesName: "Habit check-ins", v: streakOverview.data?.combined?.current ?? 0, tone: "mint", spark: windowed.map((d) => d.habits_done), to: "/habits", suffix: " d" },
-        { label: "Net this month", seriesName: "Daily net cash", v: net, tone: "sky", money: true, spark: windowed.map((d) => num(d.income) - num(d.expenses)), to: "/finance" },
+        { label: "Open tasks", seriesName: "Tasks created", v: open.length, tone: "butter", spark: (d: (typeof series)[number]) => d.tasks_created, to: "/tasks" },
+        { label: "All-habits streak", seriesName: "Habit check-ins", v: streakOverview.data?.combined?.current ?? 0, tone: "mint", spark: (d: (typeof series)[number]) => d.habits_done, to: "/habits", suffix: " d" },
+        { label: "Net this month", seriesName: "Daily net cash", v: net, tone: "sky", money: true, spark: (d: (typeof series)[number]) => num(d.income) - num(d.expenses), to: "/finance" },
         { label: "Overdue", v: overdue.length, tone: "blush", to: "/tasks" },
-      ] as const).map((s, i) => (
+      ] as const).map((s, i) => {
+        const trend = viewFor(s.label);
+        return (
         <Card key={s.label} tone={s.tone} className="s3 stat" i={i + 2}>
           <Link to={s.to} className="lbl"><span className="mono">{s.label}</span><ArrowUpRight className="ic" style={{ width: 14, height: 14 }} /></Link>
           <div className="big" style={{ margin: "10px 0 6px", fontSize: "money" in s ? 22 : 30 }}>{loading || (s.label === "All-habits streak" && !streakOverview.data?.combined) ? "—" : <Count value={s.v} money={"money" in s} />}{"suffix" in s ? s.suffix : ""}</div>
-          {"spark" in s && s.spark.length > 0 && <><span className="sm mute">{s.seriesName} · last {days} days</span><Spark key={range} name={s.seriesName} labels={windowed.map(d => shortDate(d.day))} values={s.spark}
+          {"spark" in s && trend.windowed.length > 0 && <><span className="sm mute">{s.seriesName} · last {trend.range} days</span>{control(s.label)}<Spark key={trend.range} name={s.seriesName} labels={trend.labels} values={trend.windowed.map(s.spark)}
             format={"money" in s ? money : undefined}
-            details={"money" in s ? windowed.map(d => `${money(d.income)} income less ${money(d.expenses)} expenses.`) : undefined} /></>}
+            details={"money" in s ? trend.windowed.map(d => `${money(d.income)} income less ${money(d.expenses)} expenses.`) : undefined} /></>}
           {!("spark" in s) && <span className="sm mute">{overdue.length ? `Oldest due ${shortDate(overdue.reduce((a, b) => (a.due_at || "") < (b.due_at || "") ? a : b).due_at)}` : "All tasks on time"}</span>}
         </Card>
-      ))}
+      ); })}
 
       <Card className="s8" i={6}>
-        <CardHead mono={`Productivity · ${rangeLabel}`} title="Tasks & habits completed" />
-        {insights.isLoading ? <Skeleton rows={5} /> : windowed.length ? <LineChart key={range} labels={labels} series={[{ name: "Tasks done", values: windowed.map((d) => d.tasks_completed), details: windowed.map(d => includesRecord(d.completed_task)), color: "var(--acc)" }, { name: "Habits done", values: windowed.map((d) => d.habits_done), details: windowed.map(d => includesRecord(d.completed_habit)), color: "var(--amber)" }]} /> : <Empty title="No chart data" hint="Activity for this range is not available yet." />}
+        <CardHead mono={`Productivity · ${productivity.rangeLabel}`} title="Tasks & habits completed" />
+        {control("Tasks & habits completed")}
+        {insights.isLoading ? <Skeleton rows={5} /> : productivity.windowed.length ? <LineChart key={productivity.range} labels={productivity.labels} series={[{ name: "Tasks done", values: productivity.windowed.map((d) => d.tasks_completed), details: productivity.windowed.map(d => includesRecord(d.completed_task)), color: "var(--acc)" }, { name: "Habits done", values: productivity.windowed.map((d) => d.habits_done), details: productivity.windowed.map(d => includesRecord(d.completed_habit)), color: "var(--amber)" }]} /> : <Empty title="No chart data" hint="Activity for this range is not available yet." />}
       </Card>
       <Card className="s4 dashboard-week-chart-card" i={8}>
-        <CardHead mono={rangeLabel} title="Daily activity" right={<select aria-label="Daily activity metric" value={activityMetric} onChange={(event) => setActivityMetric(event.target.value as typeof activityMetric)}><option value="tasks_completed">Tasks done</option><option value="habits_done">Habits done</option><option value="expenses">Expenses</option></select>} />
-        {windowed.length ? <Bars key={range} height={260} xLabel="Day" yLabel={activityMetric === "tasks_completed" ? "Tasks" : activityMetric === "habits_done" ? "Habits" : "Expenses"} labels={labels} format={activityMetric === "expenses" ? money : undefined} axisFormat={activityMetric === "expenses" ? compact : undefined} values={windowed.map((d) => num(d[activityMetric]))} details={activityMetric === "tasks_completed" ? windowed.map(d => includesRecord(d.completed_task)) : undefined} /> : insights.isLoading ? <Skeleton /> : <Empty title="No chart data" hint="Activity for this range is not available yet." />}
+        <CardHead mono={activity.rangeLabel} title="Daily activity" right={<select aria-label="Daily activity metric" value={activityMetric} onChange={(event) => setActivityMetric(event.target.value as typeof activityMetric)}><option value="tasks_completed">Tasks done</option><option value="habits_done">Habits done</option><option value="expenses">Expenses</option></select>} />
+        {control("Daily activity")}
+        {activity.windowed.length ? <Bars key={activity.range} height={260} xLabel="Day" yLabel={activityMetric === "tasks_completed" ? "Tasks" : activityMetric === "habits_done" ? "Habits" : "Expenses"} labels={activity.labels} format={activityMetric === "expenses" ? money : undefined} axisFormat={activityMetric === "expenses" ? compact : undefined} values={activity.windowed.map((d) => num(d[activityMetric]))} details={activityMetric === "tasks_completed" ? activity.windowed.map(d => includesRecord(d.completed_task)) : undefined} /> : insights.isLoading ? <Skeleton /> : <Empty title="No chart data" hint="Activity for this range is not available yet." />}
       </Card>
       <Card className="s6 dashboard-compact-card dashboard-heat-card" i={9}>
-        <CardHead mono={`Consistency · ${rangeLabel}`} title="Habit activity" />
-        {insights.isLoading ? <Skeleton /> : h.length && windowed.length ?
-          <div className="dashboard-heat-wrap"><Heatmap key={range} cells={heat} startWeekday={new Date(windowed[0].day + "T12:00").getDay()} tips={heatTips} values={windowed.map(d => d.habits_done)} currentIndex={windowed.findIndex(d => d.day === (streakOverview.data?.today ?? isoDate()))} /></div>
+        <CardHead mono={`Consistency · ${consistency.rangeLabel}`} title="Habit activity" />
+        {control("Habit activity")}
+        {insights.isLoading ? <Skeleton /> : h.length && consistency.windowed.length ?
+          <div className="dashboard-heat-wrap"><Heatmap key={consistency.range} cells={heat} startWeekday={new Date(consistency.windowed[0].day + "T12:00").getDay()} tips={heatTips} values={consistency.windowed.map(d => d.habits_done)} currentIndex={consistency.windowed.findIndex(d => d.day === (streakOverview.data?.today ?? isoDate()))} /></div>
           : h.length ? <Empty title="No chart data" hint="Habit activity for this range is not available yet." /> : <Empty title="No habits yet" hint="Build a streak." action={<button className="btn sm" onClick={() => navigate("/habits?new=1")}>Add habit</button>} />}
       </Card>
       <Card className="s6 dashboard-compact-card" i={10}>
@@ -250,8 +264,9 @@ export default function Dashboard() {
         ))}{!open.length && <Empty title="All clear" hint="No open tasks. Enjoy it — or plan the next one." />}</div>}
       </Card>
       <Card className="s6" i={12}>
-        <CardHead mono={`Spending · ${rangeLabel}`} title="Spending by category" right={<Link className="lnk acc sm" to="/finance">Finance</Link>} />
-        {insights.isLoading ? <Skeleton /> : spend.length ? <Donut key={range} periodLabel={`in the last ${days} days`} size={160} slices={spend.map((s, i) => ({ ...s, color: PALETTE[i % PALETTE.length] }))} center={money(spendTotal)} sub="spent" /> : <Empty title="No spending yet" hint="Log an expense to see the breakdown." action={<button className="btn sm" onClick={() => navigate("/finance?new=1")}>Add transaction</button>} />}
+        <CardHead mono={`Spending · ${spending.rangeLabel}`} title="Spending by category" right={<Link className="lnk acc sm" to="/finance">Finance</Link>} />
+        {control("Spending by category")}
+        {insights.isLoading ? <Skeleton /> : spend.length ? <Donut key={spending.range} periodLabel={`in the last ${spending.range} days`} size={160} slices={spend.map((s, i) => ({ ...s, color: PALETTE[i % PALETTE.length] }))} center={money(spendTotal)} sub="spent" /> : <Empty title="No spending yet" hint="Log an expense to see the breakdown." action={<button className="btn sm" onClick={() => navigate("/finance?new=1")}>Add transaction</button>} />}
       </Card>
 
       <Card className="s6" i={13}>
@@ -259,9 +274,10 @@ export default function Dashboard() {
         {todayEvents.length ? <div className="tl">{todayEvents.map((e) => <div className="ev" key={e.id}><b>{e.title}</b><div className="mono">{shortDate(e.start_at)} · {timeOf(e.start_at)}</div></div>)}</div> : <Empty title="Nothing scheduled" hint="Add an event to your calendar." action={<button className="btn sm" onClick={() => navigate("/calendar?new=1")}><CalendarDays className="ic" />Add event</button>} />}
       </Card>
       <Card className="s6" i={14}>
-        <CardHead mono={`Cash flow · ${rangeLabel}`} title="Income vs expenses" />
-        {windowed.length ? <LineChart key={range} height={190} labels={labels} format={money} axisFormat={compact} series={[{ name: "Income", values: windowed.map((d) => num(d.income)), details: windowed.map(d => largestTransaction(d, "income")), color: "var(--green)" }, { name: "Expenses", values: windowed.map((d) => num(d.expenses)), details: windowed.map(d => largestTransaction(d, "expense")), color: "var(--rose)" }]} /> : insights.isLoading ? <Skeleton /> : <Empty title="No chart data" hint="Cash flow for this range is not available yet." />}
-        <div className="row sb sm mute" style={{ marginTop: 8 }}><span><Flame className="ic" style={{ display: "inline", width: 13, height: 13 }} /> Range: {money(periodTotal(windowed, "income"))} in</span><span>{money(periodTotal(windowed, "expenses"))} out</span></div>
+        <CardHead mono={`Cash flow · ${cash.rangeLabel}`} title="Income vs expenses" />
+        {control("Income vs expenses")}
+        {cash.windowed.length ? <LineChart key={cash.range} height={190} labels={cash.labels} format={money} axisFormat={compact} series={[{ name: "Income", values: cash.windowed.map((d) => num(d.income)), details: cash.windowed.map(d => largestTransaction(d, "income")), color: "var(--green)" }, { name: "Expenses", values: cash.windowed.map((d) => num(d.expenses)), details: cash.windowed.map(d => largestTransaction(d, "expense")), color: "var(--rose)" }]} /> : insights.isLoading ? <Skeleton /> : <Empty title="No chart data" hint="Cash flow for this range is not available yet." />}
+        <div className="row sb sm mute" style={{ marginTop: 8 }}><span><Flame className="ic" style={{ display: "inline", width: 13, height: 13 }} /> Range: {money(periodTotal(cash.windowed, "income"))} in</span><span>{money(periodTotal(cash.windowed, "expenses"))} out</span></div>
       </Card>
 
       <Card className="s6" i={15}>
@@ -307,7 +323,7 @@ export default function Dashboard() {
       </Card>}
 
       <Card className="s12" i={17}>
-        <CardHead mono="Review" title="Period comparison" right={<span className="sm mute">Rolling {days}-day windows</span>} />
+        <CardHead mono="Review" title="Period comparison" right={control("Period comparison")} />
         <div className="tw">
           <table>
             <thead>
@@ -327,7 +343,7 @@ export default function Dashboard() {
                   <td className="num">{r.current}</td>
                   <td className="num mute">{r.previous}</td>
                   <td className="num mute">{r.earlier}</td>
-                  <td style={{ width: 120 }}><Spark key={range} name={r.name} labels={r.spark.map(p => p.label)} values={r.spark.map(p => p.value)} format={r.format} color="var(--acc)" /></td>
+                  <td style={{ width: 120 }}><Spark key={days} name={r.name} labels={r.spark.map(p => p.label)} values={r.spark.map(p => p.value)} format={r.format} color="var(--acc)" /></td>
                   <td><span className="pill">{r.change}</span></td>
                 </tr>
               ))}
