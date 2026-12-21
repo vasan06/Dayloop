@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("one dashboard date range updates historical charts without changing today's snapshots", async ({ page }) => {
+test("dashboard chart ranges are compact and independent on mobile", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 320, height: 820 });
   await page.clock.setFixedTime(new Date("2026-12-21T12:00:00Z"));
@@ -30,6 +30,33 @@ test("one dashboard date range updates historical charts without changing today'
   const heat = page.locator(".dashboard-heat-card .heat-cell");
   const comparison = page.getByRole("row", { name: /Tasks completed/ });
   await expect(range("Tasks & habits completed").getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 25_000 });
+  const controls = page.locator(".dashboard-range-control");
+  await expect(controls).toHaveCount(10);
+  for (const control of await controls.all()) {
+    const sizes = await control.evaluate((group) => {
+      const panel = group.closest(".card, .dashboard-rings-card")!;
+      const parent = panel.getBoundingClientRect();
+      const bounds = group.getBoundingClientRect();
+      return {
+        width: bounds.width,
+        top: bounds.top - parent.top,
+        right: parent.right - bounds.right,
+        buttons: [...group.querySelectorAll("button")].map((button) => {
+          const rect = button.getBoundingClientRect();
+          const style = getComputedStyle(button);
+          return { text: button.textContent, width: rect.width, height: rect.height,
+            background: style.backgroundColor, underline: style.textDecorationLine };
+        }),
+      };
+    });
+    expect(sizes.width).toBeLessThanOrEqual(96);
+    expect(sizes.top).toBeLessThanOrEqual(32);
+    expect(sizes.right).toBeGreaterThanOrEqual(0);
+    expect(sizes.right).toBeLessThanOrEqual(32);
+    expect(sizes.buttons.map(({ text, background, underline }) => [text, background, underline]))
+      .toEqual([["7d", "rgba(0, 0, 0, 0)", "underline"], ["30d", "rgba(0, 0, 0, 0)", "none"]]);
+    expect(sizes.buttons.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true);
+  }
   await expect(heat).toHaveCount(7);
   await range("Tasks & habits completed").getByRole("button", { name: "30 days" }).click();
   await expect(chart.nth(0)).toHaveAttribute("aria-valuemax", "30");
