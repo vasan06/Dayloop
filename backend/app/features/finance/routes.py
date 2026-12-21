@@ -493,3 +493,109 @@ def void_transaction(transaction_id: UUID, user: dict = Depends(get_current_user
     if not row:
         raise HTTPException(status_code=404, detail="Transaction not found.")
     return Response(status_code=204)
+
+
+_SAVINGS_FIELDS = "id,entry_type,amount,currency,entry_date,note,created_at"
+_SAVINGS_PAGE_SIZE = 20
+
+
+def _savings_entry(row: dict) -> dict:
+    return {key: f"{row[key]:.2f}" if key == "amount" else row[key] for key in _SAVINGS_FIELDS.split(",")}
+
+
+@router.get("/savings-ledger")
+def get_savings_ledger(
+    response: Response, currency: str = "INR", cursor: str | None = None, user: dict = Depends(get_current_user),
+) -> dict:
+    currency = currency_code(currency)
+    scope = (user["id"], currency)
+    boundary = ()
+    cursor_clause = ""
+    if cursor is not None:
+        try:
+            if len(cursor) > 100:
+                raise ValueError
+            day, created, entry_id = cursor.split("|")
+            stamp = datetime.fromisoformat(created)
+            if stamp.tzinfo is None:
+                raise ValueError
+            boundary = (date.fromisoformat(day), stamp, UUID(entry_id))
+        except ValueError as error:
+            raise HTTPException(422, "Invalid savings page cursor.") from error
+        cursor_clause = "AND (entry_date,created_at,id) < (%s,%s,%s) "
+    # Balance and page use the same SQL snapshot; paging cannot change the balance.
+    rows = fetch_all(
+        """SELECT total.balance, page.*
+        FROM (
+            SELECT COALESCE(SUM(CASE WHEN entry_type='deposit' THEN amount ELSE -amount END),0) AS balance
+            FROM finance_savings_entries WHERE user_id=%s AND currency=%s AND voided_at IS NULL
+        ) AS total
+        LEFT JOIN LATERAL (
+            SELECT """ + _SAVINGS_FIELDS + """
+            FROM finance_savings_entries WHERE user_id=%s AND currency=%s AND voided_at IS NULL
+            """ + cursor_clause + """
+            ORDER BY entry_date DESC,created_at DESC,id DESC LIMIT %s
+        ) AS page ON TRUE ORDER BY page.entry_date DESC,page.created_at DESC,page.id DESC
+        """, (*scope, *scope, *boundary, _SAVINGS_PAGE_SIZE + 1),
+    )
+    last = rows[_SAVINGS_PAGE_SIZE - 1] if len(rows) > _SAVINGS_PAGE_SIZE else None
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        "balance": f"{rows[0]['balance']:.2f}",
+        "items": [_savings_entry(row) for row in rows[:_SAVINGS_PAGE_SIZE] if row["id"] is not None],
+        "next_cursor": "|".join((last["entry_date"].isoformat(), last["created_at"].isoformat(), str(last["id"]))) if last else None,
+    }
+
+
+@router.post("/savings-ledger", status_code=201)
+def create_savings_entry(payload: dict, response: Response, user: dict = Depends(get_current_user)) -> dict:
+    if payload.keys() - {"id", "entry_type", "amount", "currency", "entry_date", "note"}:
+        raise HTTPException(422, "Provide supported savings entry fields.")
+    kind = payload.get("entry_type")
+    if kind not in ("deposit", "withdrawal"):
+        raise HTTPException(422, "Select Deposit or Withdrawal.")
+    amount = parse_amount(payload.get("amount"))
+    currency = currency_code(payload.get("currency", "INR"))
+    note = payload.get("note", "")
+    if not isinstance(note, str) or len(note) > 240 or "\x00" in note:
+        raise HTTPException(422, "Note may contain up to 240 characters.")
+    note = note.strip()
+    try:
+        entry_id = UUID(str(payload.get("id")))
+    except ValueError as error:
+        raise HTTPException(422, "Invalid savings entry ID.") from error
+    try:
+        day = payload.get("entry_date")
+        if not isinstance(day, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+            raise ValueError
+        entry_date = date.fromisoformat(day)
+    except ValueError as error:
+        raise HTTPException(422, "Savings date must use YYYY-MM-DD.") from error
+    owner = user["id"]
+    fields = (kind, amount, currency, entry_date, note)
+    with get_connection() as db:
+        row = db.execute(
+            "INSERT INTO finance_savings_entries(user_id,id,entry_type,amount,currency,entry_date,note) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (user_id,id) DO NOTHING RETURNING " + _SAVINGS_FIELDS,
+            (owner, entry_id, *fields),
+        ).fetchone()
+        if not row:
+            row = db.execute(
+                "SELECT " + _SAVINGS_FIELDS + " FROM finance_savings_entries WHERE user_id=%s AND id=%s AND voided_at IS NULL",
+                (owner, entry_id),
+            ).fetchone()
+            # A retry is safe even if the client lost the first success response.
+            if not row or tuple(row[key] for key in ("entry_type", "amount", "currency", "entry_date", "note")) != fields:
+                raise HTTPException(409, "This savings request was already processed with different or removed details.")
+    response.headers["Cache-Control"] = "no-store"
+    return {"item": _savings_entry(row)}
+
+
+@router.delete("/savings-ledger/{entry_id}", status_code=204)
+def remove_savings_entry(entry_id: UUID, user: dict = Depends(get_current_user)) -> Response:
+    if not fetch_one(
+        "UPDATE finance_savings_entries SET voided_at=COALESCE(voided_at,now()) WHERE user_id=%s AND id=%s RETURNING id",
+        (user["id"], entry_id),
+    ):
+        raise HTTPException(404, "Savings entry unavailable.")
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})

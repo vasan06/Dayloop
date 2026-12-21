@@ -7,6 +7,7 @@ import FinanceTransactions from "../components/FinanceTransactions";
 import FinanceBudgets from "../components/FinanceBudgets";
 import TransactionForm from "../components/TransactionForm";
 import FinanceSpending from "../components/FinanceSpending";
+import SavingsLedger from "../components/SavingsLedger";
 import UpiPassbook from "../components/UpiPassbook";
 import { useCreateSavings, useSavings, useSummary } from "../hooks/data";
 import { useNewParam } from "../hooks/useNewParam";
@@ -56,6 +57,7 @@ export default function Finance() {
         </section>
 
         <FinanceTransactions month={period.key} currency={currency} setCurrency={setCurrency} showNew={showNew} />
+        <SavingsLedger key={currency} currency={currency} />
         <UpiPassbook key={currency} month={period.key} monthLabel={period.label} currency={currency} />
         <section className="s12 g finance-section finance-spending" id="spending" aria-label="Spending">
           <FinanceSpending month={period.key} monthLabel={period.label} currency={currency} />

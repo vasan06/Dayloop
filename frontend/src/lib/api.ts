@@ -128,6 +128,8 @@ async function directApiRequest<T>(path: string, options: RequestInit, user: Use
 
 export async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const user = firebaseAuth?.currentUser ?? null;
+  // Keep revealed savings off the native offline cache and mutation queue.
+  if (/^\/finance\/savings-ledger(?:[/?]|$)/.test(path)) return directApiRequest<T>(path, options, user);
   if (!isNativeMobile || path === "/attachments/legacy-drive" || (path === "/profile/account-deletion" || path === "/profile/shortcut-guide-open") || path.startsWith("/drive/") || path.startsWith("/admin/") || path.startsWith("/notifications/native-")) return directApiRequest<T>(path, options, user);
   return mobileRequest<T>(path, options, (url, init = {}) => directApiRequest(url, init, user));
 }
