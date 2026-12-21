@@ -219,7 +219,11 @@ export async function openMediaExternally(scope:string,entry:MediaEntry) {
 export type ImportItem={name:string;mime:string;targets:string[];blob:Blob;folder?:string};
 async function storeOriginal(scope:string,entry:MediaEntry,source:Blob|ReadableStream<Bytes>) {
   if(entry.where==="browser"){
-    const blob=source instanceof Blob?source:await new Response(source).blob();
+    // A picker File can retain a handle to the source on disk. Persist independent
+    // bytes before publishing a catalog entry; changing that source must not break this copy.
+    const blob = source instanceof File
+      ? await new Response(source.stream(), {headers: {"Content-Type": entry.mime}}).blob()
+      : source instanceof Blob ? source : await new Response(source).blob();
     if(entry.size!==blob.size)throw new Error("The source changed while copying.");
     await set(binary(scope,diskId(entry)),blob);
   } else await writeMediaStream(scope,diskName(entry),source instanceof Blob?source.stream():source,entry.size);

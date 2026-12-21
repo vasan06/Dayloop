@@ -1,6 +1,8 @@
 import {expect,test} from "playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 
-test("Drive copies run only on request and an import preserves the local original",async({page})=>{
+test("Drive copies run only on request and an import preserves the local original",async({page},testInfo)=>{
   await page.setViewportSize({width:320,height:770});
   await page.addInitScript(()=>{
     localStorage.setItem("dayloop:local-access","true");
@@ -32,7 +34,13 @@ test("Drive copies run only on request and an import preserves the local origina
   await page.goto("/e2e/media-component-fixture.html");
   await page.getByRole("button",{name:"Media library",exact:true}).click();
   const gallery=page.getByRole("dialog",{name:"Media library"});
-  await gallery.getByLabel("Import original files").setInputFiles({name:"Original.txt",mimeType:"text/plain",buffer:original});
+  const selectedFile = testInfo.outputPath("Original.txt");
+  await mkdir(dirname(selectedFile), { recursive: true });
+  await writeFile(selectedFile, original);
+  await gallery.getByLabel("Import original files").setInputFiles(selectedFile);
+  await expect(gallery.getByText("1 original(s) saved locally.")).toBeVisible();
+  // A device-local library must keep its own bytes, even if the picker source is changed.
+  await writeFile(selectedFile, "outside the library");
   await gallery.getByRole("button",{name:"Actions for Original.txt"}).click();
   await expect(gallery.getByRole("button",{name:"Copy to Drive",exact:true})).toBeVisible({timeout:2000});
   await gallery.getByRole("button",{name:"Copy to Drive",exact:true}).click();
