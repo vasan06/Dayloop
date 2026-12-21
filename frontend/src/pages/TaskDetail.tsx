@@ -124,7 +124,7 @@ export default function TaskDetail() {
       half: true,
     },
     { name: "due", label: "Due date", type: "date", half: true },
-    { name: "due_time", label: "Due time", type: "time", half: true },
+    { name: "due_time", label: "Due time", type: "time", half: true, visibleWhen: v => !!v.due },
     {
       name: "status",
       label: "Status",

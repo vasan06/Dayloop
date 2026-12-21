@@ -130,7 +130,7 @@ test("changing transaction currency uses the matching Finance summary and list",
   await page.getByLabel("Transaction currency").selectOption("USD");
   await expect(page.getByText("US invoice")).toBeVisible();
   await expect(page.getByText("Indian salary")).toHaveCount(0);
-  await expect(page.getByText("Income · USD")).toBeVisible();
+  await expect(page.getByRole("region", {name:"Monthly totals"}).locator('[data-metric="income"] dd')).toHaveText("$150");
   await expect.poll(() => requestedCurrency).toBe("USD");
 });
 
@@ -241,12 +241,29 @@ test("ledger keeps all four columns aligned on phones and desktop", async ({ pag
   expect(entranceHeight).toBeGreaterThanOrEqual(44);
   for (const width of [320, 360, 412, 768, 1280]) {
     await page.setViewportSize({width,height:720});
-    await expect(search).toHaveAttribute("placeholder", "Search transactions");
-    if (width <= 480) {
-      const box = (await search.boundingBox())!;
-      expect(box.width).toBeGreaterThan(170);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-    }
+    await expect(search).toHaveAttribute("placeholder", "Search entries");
+    const controls = page.getByRole("region", {name:"Transactions", exact:true});
+    const filterButton = controls.getByRole("button", {name:"Filters", exact:true});
+    const searchBox = (await search.boundingBox())!;
+    const filterBox = (await filterButton.boundingBox())!;
+    expect(searchBox.width).toBeGreaterThan(100);
+    expect(searchBox.height).toBeGreaterThanOrEqual(44);
+    expect(filterBox.height).toBeGreaterThanOrEqual(44);
+    expect(filterBox.x).toBeGreaterThan(searchBox.x + searchBox.width);
+    expect(Math.abs(searchBox.y - filterBox.y)).toBeLessThanOrEqual(2);
+    const chrome = await table.evaluate(el => {
+      const frame = el.parentElement!;
+      const style = getComputedStyle(frame);
+      const cell = el.querySelector("th")!;
+      return {
+        border: style.borderLeftStyle,
+        inset: cell.getBoundingClientRect().left - el.closest(".finance-ledger-card")!.getBoundingClientRect().left,
+        headerBackground: getComputedStyle(cell).backgroundColor,
+      };
+    });
+    expect(chrome.border).toBe("solid");
+    expect(chrome.inset).toBeGreaterThanOrEqual(12);
+    expect(chrome.headerBackground).toBe("rgba(0, 0, 0, 0)");
     for (const name of ["Date","Entry","Category","Amount"]) {
       await expect(table.getByRole("columnheader",{name,exact:true})).toBeVisible({timeout:3000});
     }
@@ -268,7 +285,7 @@ test("ledger keeps all four columns aligned on phones and desktop", async ({ pag
   }
 });
 
-test("ledger uses the workspace table style without a boxed grid", async ({ page }) => {
+test("ledger uses an inset frame and horizontal rules without a boxed grid", async ({ page }) => {
   await page.setViewportSize({width:320,height:720});
   await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({json:{items:[
     {id:"sample",transaction_type:"expense",transaction_date:"2026-12-11",currency:"INR",amount:123456.78,description:"A long transaction description with a very long reference string Reference1234567890"},
@@ -286,13 +303,15 @@ test("ledger uses the workspace table style without a boxed grid", async ({ page
       const cells = [...el.querySelectorAll("td")].map(cell => getComputedStyle(cell));
       return {
         edges: cells.map(cell => [cell.borderInlineStartWidth, cell.borderInlineEndWidth]),
-        rowRule: cells[4].borderTopStyle,
+        rowRule: cells.slice(0, 4).every(cell => cell.borderBottomStyle === "solid" && parseFloat(cell.borderBottomWidth) > 0),
+        frame: getComputedStyle(el.closest(".finance-table-frame")!).borderTopStyle,
         fits: el.scrollWidth <= el.parentElement!.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1,
         scroll: getComputedStyle(el.parentElement!).overflowX,
       };
     });
     expect(styles.edges.every(([start,end]) => start === "0px" && end === "0px")).toBe(true);
-    expect(styles.rowRule).toBe("solid");
+    expect(styles.rowRule).toBe(true);
+    expect(styles.frame).toBe("solid");
     expect(styles.fits).toBe(true);
     expect(styles.scroll).toBe("visible");
   }
@@ -354,12 +373,27 @@ test("ledger groups dates and keeps type and category filters behind Filters", a
   await expect(table.locator(".finance-date-repeat")).toHaveCount(1);
   await expect(table.getByRole("columnheader",{name:"Actions"})).toHaveCount(0);
   const filters=page.getByRole("button",{name:"Filters",exact:true});
-  await expect(filters).toHaveAttribute("aria-expanded","false");
+  await expect(filters).toHaveAttribute("aria-haspopup", "dialog");
   await filters.click();
-  await page.getByRole("combobox",{name:"Filter by type"}).selectOption("expense");
-  await page.getByRole("combobox",{name:"Filter by category"}).selectOption("travel");
+  const dialog = page.getByRole("dialog", {name:"Filter transactions"});
+  await expect(dialog.getByRole("button", {name:"All types"})).toBeFocused();
+  await dialog.getByRole("button", {name:"Income", exact:true}).click();
+  await page.keyboard.press("Escape");
+  await expect(filters).toBeFocused();
+  await expect(table.getByRole("row")).toHaveCount(3);
+  await filters.click();
+  await dialog.getByRole("group",{name:"Type"}).getByRole("button",{name:"Expenses",exact:true}).click();
+  await dialog.getByRole("group",{name:"Category"}).getByRole("button",{name:"Travel",exact:true}).click();
+  await dialog.getByRole("button",{name:"Apply filters"}).click();
+  const activeFilters = page.getByRole("button",{name:"Filters: 2 active"});
+  await expect(activeFilters).toBeFocused();
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(table.getByRole("button",{name:"Bus ticket"})).toBeVisible();
+  await activeFilters.click();
+  await expect(dialog.getByRole("button",{name:"Travel",exact:true})).toHaveAttribute("aria-pressed","true");
+  await dialog.getByRole("button",{name:"Reset"}).click();
+  await dialog.getByRole("button",{name:"Apply filters"}).click();
+  await expect(table.getByRole("row")).toHaveCount(3);
 });
 
 test("cursor pages feed the phone ledger and full UPI totals; filters reset the page", async ({ page }) => {
@@ -408,6 +442,8 @@ test("UPI passbook follows month and account; manual allocation stays separate",
   });
   await page.goto("/finance");
   await expect(page.getByText("Deficit carried forward")).toBeVisible();
+  await expect(page.getByRole("combobox", {name:"UPI account"}).getByRole("option", {name:"All accounts",exact:true})).toHaveCount(1);
+  await expect(page.getByText(/pooled view/i)).toHaveCount(0);
   const initial = lookups.at(-1)?.month;
   await page.getByRole("button", { name: "Previous finance month" }).click();
   await expect.poll(() => lookups.at(-1)?.month).not.toBe(initial);

@@ -59,7 +59,7 @@ export default function Tasks() {
     { name: "project_id", label: "Project", type: "select", options: [["", "No project"], ...(projects.data ?? []).map((p) => [p.id, p.name] as [string, string])], half: true },
     { name: "priority", label: "Priority", type: "select", options: Object.entries(priorityLabel), half: true },
     { name: "due", label: "Due date", type: "date", half: true },
-    { name: "due_time", label: "Due time", type: "time", half: true },
+    { name: "due_time", label: "Due time", type: "time", half: true, visibleWhen: v => !!v.due },
     { name: "status", label: "Status", type: "select", options: Object.entries(statusLabel), half: true },
   ];
   const payload = (v: Record<string, string>) => ({ title: v.title.trim(), project_id: v.project_id || null, priority: v.priority as TaskPriority, status: v.status as TaskStatus, due_at: toIso(v.due, v.due_time) });

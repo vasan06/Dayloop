@@ -103,7 +103,7 @@ export function HabitProgressChart({ points, height = 310 }: { points: HabitActi
 }
 
 export type Slice = { label: string; value: number; color: string };
-export function Donut({ slices, center, sub, size = 170 }: { slices: Slice[]; center: string; sub: string; size?: number }) {
+export function Donut({ slices, center, sub, size = 170, periodLabel = "this month" }: { slices: Slice[]; center: string; sub: string; size?: number; periodLabel?: string }) {
   const [label, setLabel] = useState<string | null>(null);
   const total = slices.reduce((sum, s) => sum + s.value, 0);
   const selected = slices.find(s => s.label === label);
@@ -124,7 +124,7 @@ export function Donut({ slices, center, sub, size = 170 }: { slices: Slice[]; ce
       <text x="85" y="84" textAnchor="middle" fontSize="18" fontWeight="600" fill="var(--ink)">{selected ? percent(selected.value) + "%" : center}</text>
       <text x="85" y="102" textAnchor="middle" fontSize="10" fill="var(--mute)">{selected ? "of spending" : sub}</text>
     </svg><ChartLegend active={selected?.label ?? null} onToggle={toggle} items={slices.map(s => ({ name: s.label, value: money(s.value), color: s.color }))} /></div>
-    {selected && <ChartDetail title={selected.label} clear={() => setLabel(null)}><p>{money(selected.value)} of {center} spent this month ({percent(selected.value)}%).</p></ChartDetail>}
+    {selected && <ChartDetail title={selected.label} clear={() => setLabel(null)}><p>{money(selected.value)} of {center} spent {periodLabel} ({percent(selected.value)}%).</p></ChartDetail>}
   </div>;
 }
 

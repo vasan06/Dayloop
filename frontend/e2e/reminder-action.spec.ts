@@ -25,7 +25,8 @@ test("a legacy habit notification opens its habit and requires progress and note
   await expect(page).toHaveURL(/\/habits\?highlight=habit-test$/);
   const habit = page.locator(".notification-highlight");
   await expect(habit.getByRole("heading", { name: "Walk" })).toBeVisible();
-  await habit.getByRole("button", { name: "Input", exact: true }).click();
+  await habit.getByRole("button", { name: "Check in", exact: true }).click();
+  await page.getByRole("dialog",{name:"Log Walk"}).getByRole("button",{name:/^Input/}).click();
   await expect(page.getByLabel("Amount (steps)")).toHaveAttribute("required", "");
   await expect(page.getByLabel("What did you do?")).toHaveAttribute("required", "");
   await page.getByRole("button", { name: "Save" }).click();

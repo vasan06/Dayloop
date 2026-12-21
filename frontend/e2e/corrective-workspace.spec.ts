@@ -31,8 +31,15 @@ test("advanced tracker creation exposes duration frequency unit and target",asyn
   await page.getByRole("button",{name:"New tracker",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"New tracker"});
   await dialog.getByLabel("Name").fill("Reading");
-  await dialog.getByLabel("Type",{exact:true}).selectOption("duration");
-  await dialog.getByLabel("Frequency").selectOption("weekly");
+  await dialog.getByRole("button", { name: /^Type:/ }).click();
+  await dialog.getByRole("button", { name: "Yes / No", exact: true }).click();
+  await expect(dialog.getByLabel("Unit")).toHaveCount(0);
+  await expect(dialog.getByLabel("Target")).toHaveCount(0);
+  await dialog.getByRole("button", { name: /^Type:/ }).click();
+  await dialog.getByRole("button", { name: "Duration", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Type: Duration" })).toBeFocused();
+  await dialog.getByRole("button", { name: /^Frequency:/ }).click();
+  await dialog.getByRole("button", { name: "Weekly", exact: true }).click();
   await dialog.getByLabel("Unit").fill("minutes");
   await dialog.getByLabel("Target").fill("90");
   await expect(dialog.getByLabel("Target")).toHaveValue("90");

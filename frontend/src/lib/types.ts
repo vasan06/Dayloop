@@ -167,6 +167,7 @@ export type InsightDay = {
   income_description?: string | null;
   largest_expense?: number | string | null;
   expense_description?: string | null;
+  spending_by_category?: FinanceSummary["spending_by_category"];
 };
 export type Insights = {
   days: number;

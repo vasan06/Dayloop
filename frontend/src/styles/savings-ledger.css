@@ -1,0 +1,28 @@
+.savings-ledger { min-width: 0; }
+.savings-ledger-head { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.savings-ledger-head h2 { margin: 0; }
+.savings-ledger-head p { margin: .25rem 0 0; font-size: .82rem; }
+.savings-ledger .btn, .savings-dialog .btn { min-block-size: 44px; gap: .4rem; }
+.savings-visibility { flex: none; }
+.savings-details { display: grid; gap: .85rem; padding-block-start: 1rem; }
+.savings-balance { display: grid; gap: .31rem; border: 1px solid var(--line); border-inline-start: 3px solid var(--acc); border-radius: .65rem; padding: .85rem 1rem; }
+.savings-balance strong { font-size: clamp(1.45rem, 5vw, 2rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.savings-quick-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; }
+.savings-quick-actions .btn { padding-inline: .45rem; justify-content: center; }
+.savings-quick-actions svg { flex: none; }
+.savings-details h3 { margin: .3rem 0 0; font-size: .94rem; }
+.savings-history { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: .65rem; }
+.savings-history li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: .55rem; padding: .45rem .55rem; min-width: 0; }
+.savings-history li + li { border-block-start: 1px solid var(--line); }
+.savings-history-name { display: grid; gap: .1rem; font-size: .83rem; overflow-wrap: anywhere; }
+.savings-history-name time { font-size: .75rem; }
+.savings-entry-amount { font-variant-numeric: tabular-nums; text-align: end; overflow-wrap: anywhere; font-size: .85rem; }
+.savings-ledger .savings-remove { inline-size: 44px; padding: 0; justify-content: center; }
+.savings-more { justify-self: start; }
+.savings-empty { margin: 0; }
+.savings-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; padding: 0; margin: 0; border: 0; min-inline-size: 0; }
+.savings-fields .field { min-width: 0; margin: 0; }
+.savings-fields .field input { min-width: 0; width: 100%; }
+.savings-note { grid-column: 1 / -1; }
+.savings-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-block-start: 1rem; }
+@media (max-width: 374px) { .savings-fields { grid-template-columns: 1fr; } }

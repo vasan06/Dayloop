@@ -98,6 +98,8 @@ test("Finance places income and expenses side by side without losing amounts at 
   await page.goto("/finance");
   const metrics=page.getByRole("region",{name:"Monthly totals"}).locator(".finance-summary-card");
   await expect(metrics).toHaveCount(3);
+  await expect(metrics.locator("dt")).toHaveText(["Income", "Expenses", "Balance"]);
+  await expect(metrics.locator("dd")).toHaveText(["₹99,99,99,999.99", "₹12,34,567.89", "₹99,87,65,432.1"]);
   expect(await metrics.evaluateAll(parts=>parts.map(part=>Math.round(part.getBoundingClientRect().top))).then(([income,expenses,net])=>income===expenses&&net>expenses)).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });

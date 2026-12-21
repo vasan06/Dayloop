@@ -1,0 +1,14 @@
+.streak-history-page,.streak-history-surface{min-width:0}
+.streak-history-surface{background:var(--card);border:1px solid var(--line)}
+.streak-history-surface .streak-stat-row>div{
+ background:color-mix(in srgb,var(--card) 91%,var(--acc) 9%);
+ border-radius:12px;padding:12px 10px
+}
+.streak-history-surface .streak-combined-chart{
+ border:1px solid var(--line);border-radius:14px;
+ background:color-mix(in srgb,var(--card) 95%,var(--acc) 5%);
+ padding:12px 8px 2px
+}
+.streak-history-surface .streak-combined-chart h3{margin-inline:4px}
+.streak-history-surface .habit-view-controls button{min-height:44px}
+@media(max-width:400px){.streak-history-surface{padding:12px}.streak-history-surface .streak-stat-row>div{padding:9px 7px}}

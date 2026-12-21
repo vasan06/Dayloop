@@ -17,14 +17,14 @@ export default function UpiPassbook({ month, monthLabel, currency }: { month: st
   return <Card className="s12 upi-passbook">
     <CardHead mono={monthLabel} title="UPI passbook" right={<label className="passbook-filter">
       <span>UPI account</span><select value={account} onChange={event => setAccount(event.target.value)}>
-        <option value="">All accounts (pooled)</option>
+        <option value="">All accounts</option>
         {(accounts.data ?? []).map(item => <option key={item.id} value={item.id}>{item.name}{item.archived ? " (archived)" : ""}</option>)}
       </select>
     </label>} />
-    <p className="mute sm">Manual allocations and recorded UPI expenses. Not a bank balance.</p>
+    <p className="mute sm">Track your budget and recorded UPI spending. This is not a bank balance.</p>
     {accounts.isError && <ErrorBox error={accounts.error} retry={() => void accounts.refetch()} />}
     {passbook.isError ? <ErrorBox error={passbook.error} retry={() => void passbook.refetch()} /> : !data ? <Skeleton rows={2} /> : <>
-      {beforeStart ? <p className="mute sm">Start in this month by saving an allocation, even zero. Earlier spending won’t carry forward.</p> : <dl className="passbook-totals">
+      {beforeStart ? <p className="mute sm">Set this month’s allocation to start. Earlier spending is not included.</p> : <dl className="passbook-totals">
         <div><dt>Brought forward</dt><dd>{money(data.opening, currency)}</dd></div>
         <div><dt>Allocated this month</dt><dd>{money(data.deposit, currency)}</dd></div>
         <div><dt>UPI spent</dt><dd>{money(data.spending, currency)}</dd></div>
@@ -33,7 +33,6 @@ export default function UpiPassbook({ month, monthLabel, currency }: { month: st
       <button type="button" className="btn sm" onClick={() => {
         save.reset(); setEditing({ month, currency, account, amount: data.editable_deposit });
       }}>{beforeStart ? "Start passbook this month" : account ? "Edit account allocation" : "Edit general allocation"}</button>
-      {!account && <p className="mute sm">The pooled view starts at the earliest allocation and counts all UPI spending after that. Each account view starts at its own first allocation. Allocate each amount only once.</p>}
     </>}
     {editing && <FormModal title={editing.account ? "Account allocation" : "General UPI allocation"}
       initial={{ amount: editing.amount }} fields={[{ name: "amount", label: `Monthly allocation (${editing.currency})`,

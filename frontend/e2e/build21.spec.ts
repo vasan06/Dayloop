@@ -31,7 +31,22 @@ for (const entity of ["task","habit"] as const) test(entity + " creation retains
   await dialog.getByLabel("Title").fill("Reading");
   if (entity === "habit") {
     await dialog.getByLabel("Question").fill("Read today?");
-    await dialog.getByLabel("Habit icon").selectOption("book");
+    await dialog.getByRole("button", {name:/^Habit icon:/}).click();
+    await dialog.getByRole("button", {name:"Reading", exact:true}).click();
+    await expect(dialog.getByLabel("Target value")).toHaveCount(0);
+    await dialog.getByRole("button", {name:/^Type:/}).click();
+    await dialog.getByRole("button", {name:"Measurable", exact:true}).click();
+    await dialog.getByLabel("Target value").fill("3");
+    await dialog.getByRole("button", {name:/^Type:/}).click();
+    await dialog.getByRole("button", {name:"Checklist / Yes–No", exact:true}).click();
+    await expect(dialog.getByLabel("Target value")).toHaveCount(0);
+    await dialog.getByRole("button", {name:/^Reminder:/}).click();
+    await dialog.getByRole("button", {name:"Monthly once", exact:true}).click();
+    await expect(dialog.getByLabel("Reminder time")).toBeVisible();
+    await dialog.getByLabel("Monthly day(s)").fill("15");
+    await dialog.getByRole("button", {name:/^Reminder:/}).click();
+    await dialog.getByRole("button", {name:"None", exact:true}).click();
+    await expect(dialog.getByLabel("Monthly day(s)")).toHaveCount(0);
   }
   await save.click();
   await expect(dialog.getByRole("alert")).toContainText("Choose another title");
@@ -45,7 +60,8 @@ for (const entity of ["task","habit"] as const) test(entity + " creation retains
   if (entity === "habit") {
     await expect(page.locator('[data-icon="book"]')).toBeVisible();
     await page.getByRole("button",{name:"Edit Reading"}).click();
-    await expect(page.getByLabel("Habit icon")).toHaveValue("book");
+    expect(records[0]).toMatchObject({target_value:null,unit:null,reminder_config:{type:"none"}});
+    await expect(page.getByRole("button", {name:"Habit icon: Reading"})).toBeVisible();
   }
 });
 
@@ -127,7 +143,8 @@ test("today's habits sort pending, unsuccessful, then completed; undo brings it 
   const order=()=>cards.evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-habit-id")));
   await expect.poll(order).toEqual(["a","b","c","d","e"]);
   const card=page.locator('[data-habit-id="a"]');
-  await card.getByRole("button",{name:"Input",exact:true}).click();
+  await card.getByRole("button",{name:"Check in",exact:true}).click();
+  await page.getByRole("dialog",{name:"Log Morning walk"}).getByRole("button",{name:/^Input/}).click();
   const dialog=page.getByRole("dialog",{name:"Log Morning walk"});
   await dialog.getByRole("button",{name:"Save",exact:true}).click();
   await expect(dialog).toHaveCount(0);

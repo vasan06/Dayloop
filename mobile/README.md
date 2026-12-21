@@ -1,6 +1,6 @@
 # DayLoop Android (Capacitor)
 
-The canonical logo is the SVG geometry from the supplied DayLoop.html prototype, stored at `frontend/public/dayloop-mark.svg`. It is shared by the website, loading screen, and Android launcher/native splash. The in-app logo keeps its 5.5-second, linear, infinite CSS rotation. To regenerate icons after changing the source, run `powershell.exe -ExecutionPolicy Bypass -File mobile/scripts/generate-icons.ps1` from the repository root on Windows, then rebuild the React bundle and run `npx cap sync android` from `mobile/`.
+The canonical logo is the SVG geometry from the supplied DayLoop.html prototype, stored at `frontend/public/dayloop-mark.svg`. The website and loading screen use this geometry. Android launcher resources are vectors with the same geometry; keep them in sync if you change the mark. The in-app logo keeps its 5.5-second, linear, infinite CSS rotation. To regenerate icons after changing the source, run `powershell.exe -ExecutionPolicy Bypass -File mobile/scripts/generate-icons.ps1` from the repository root on Windows, then rebuild the React bundle and run `npx cap sync android` from `mobile/`.
 
 This directory wraps the **existing React frontend** in an Android app. All web routes and page logic are reused from `frontend/`; do not maintain a second copy.
 

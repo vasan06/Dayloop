@@ -1,9 +1,9 @@
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { FinancePager, useFinancePage } from "./FinancePager";
 import EditTransactionForm from "./EditTransactionForm";
-import { Edit2, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Check, Edit2, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import {
   Modal, Card,
   ConfirmModal,
@@ -21,13 +21,34 @@ import { money, shortDate } from "../lib/format";
 import type { Transaction } from "../lib/types";
 
 type TabType = "all" | "income" | "expense";
+const transactionTypes: ReadonlyArray<{ key: TabType; label: string }> = [
+  { key: "all", label: "All types" },
+  { key: "income", label: "Income" },
+  { key: "expense", label: "Expenses" },
+];
+
+function FilterChoices<T extends string>({ label, options, value, onSelect, autoFocus = false }: {
+  label: string; options: ReadonlyArray<{ key: T; label: string }>;
+  value: T; onSelect: (value: T) => void; autoFocus?: boolean;
+}) {
+  return <fieldset className="finance-filter-options">
+    <legend>{label}</legend>
+    <div className="finance-filter-choices">
+      {options.map(option => <button className="btn" key={option.key} type="button"
+        aria-pressed={value === option.key} data-initial-focus={autoFocus && value === option.key ? "" : undefined}
+        onClick={() => onSelect(option.key)}>
+        <span>{option.label}</span>
+        {value === option.key && <Check size={14} aria-hidden="true" />}
+      </button>)}
+    </div>
+  </fieldset>;
+}
 
 export default function FinanceTransactions({ month, currency, setCurrency, showNew }: {
   month: string; currency: string; setCurrency: (value: string) => void; showNew: () => void;
 }) {
   const [viewing, setViewing] = useState<Transaction | null>(null);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const filterId = useId();
+  const [filterDraft, setFilterDraft] = useState<{ type: TabType; category: string } | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const txs = useMonthlyTransactions(month);
   const cats = useCategories();
@@ -38,6 +59,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
   const [searchQuery, setSearchQuery] = useWorkspaceState("searchQuery", "");
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
 
+  const filterCount = Number(tab !== "all") + Number(selectedCat !== "all");
   const categories = cats.data ?? [];
   const allTxs = txs.data?.items ?? [];
 
@@ -72,7 +94,6 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
       .sort((a, b) => (b.transaction_date ?? "").localeCompare(a.transaction_date ?? ""));
   }, [allTxs, currency, tab, selectedCat, searchQuery, catMap]);
 
-
   const page = useFinancePage(filtered, JSON.stringify([month, currency, tab, selectedCat, searchQuery]));
 
   return (
@@ -85,27 +106,15 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
         <div className="finance-transaction-filters">
           <label className="search">
             <Search className="ic" aria-hidden="true"/>
-            <input type="search" placeholder="Search transactions" value={searchQuery}
+            <input type="search" placeholder="Search entries" value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)} aria-label="Search transactions" />
           </label>
-          <button className="btn" type="button" aria-expanded={filtersOpen} aria-controls={filterId}
-            onClick={() => setFiltersOpen(open => !open)}>
-            <SlidersHorizontal size={15} aria-hidden="true"/>
-            Filters{tab !== "all" || selectedCat !== "all" ? " •" : ""}
+          <button className="btn finance-filters-trigger" type="button" aria-haspopup="dialog"
+            aria-label={filterCount ? `Filters: ${filterCount} active` : "Filters"}
+            onClick={() => setFilterDraft({ type: tab, category: selectedCat })}>
+            <SlidersHorizontal size={15} aria-hidden="true" />
+            Filters{filterCount > 0 && <span className="finance-filter-count" aria-hidden="true">{filterCount}</span>}
           </button>
-        </div>
-        <div id={filterId} className="finance-filter-panel" hidden={!filtersOpen}>
-          <label>Type
-            <select className="btn" aria-label="Filter by type" value={tab} onChange={e => setTab(e.target.value as TabType)}>
-              <option value="all">All transactions</option><option value="income">Income</option><option value="expense">Expenses</option>
-            </select>
-          </label>
-          <label>Category
-            <select className="btn" value={selectedCat} onChange={e => setSelectedCat(e.target.value)} aria-label="Filter by category">
-              <option value="all">All categories</option>
-              {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </label>
         </div>
 
         {txs.data?.isPartial && <p className="mute sm">Only cached or recent transactions are available. Connect and refresh to see the full month.</p>}
@@ -118,7 +127,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
             title={allTxs.length ? "No matching transactions" : "No transactions recorded yet"}
             hint={
               allTxs.length
-                ? "Try adjusting your search query or category filter."
+                ? "Try a different search or reset your filters."
                 : "Record your first expense or income entry."
             }
             action={
@@ -131,6 +140,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
         ) : (
           <div className="finance-table">
             <div className="finance-ledger-caption" aria-live="polite">{filtered.length} {filtered.length === 1 ? "entry" : "entries"}</div>
+            <div className="finance-table-frame">
             <table aria-label="Monthly transactions">
               <thead>
                 <tr>
@@ -170,11 +180,27 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
                 })}
               </tbody>
             </table>
+            </div>
             <FinancePager label="Transaction pages" {...page} />
             <p className="finance-ledger-hint">Tap an entry for payment details and actions.</p>
           </div>
         )}
       </Card>
+
+      {filterDraft && <Modal title="Filter transactions" className="finance-filter-dialog" onClose={() => setFilterDraft(null)}>
+        <FilterChoices label="Type" options={transactionTypes} value={filterDraft.type}
+          onSelect={type => setFilterDraft({ ...filterDraft, type })} autoFocus />
+        <FilterChoices label="Category" options={[
+          { key: "all", label: "All categories" },
+          ...categories.map(category => ({ key: category.id, label: category.name })),
+        ]} value={filterDraft.category} onSelect={category => setFilterDraft({ ...filterDraft, category })} />
+        <div className="finance-filter-footer">
+          <button className="btn ghost" type="button" onClick={() => setFilterDraft({ type: "all", category: "all" })}>Reset</button>
+          <button className="btn pri" type="button" onClick={() => {
+            setTab(filterDraft.type); setSelectedCat(filterDraft.category); setFilterDraft(null);
+          }}>Apply filters</button>
+        </div>
+      </Modal>}
 
       {viewing && <Modal title="Transaction details" className="finance-entry-modal finance-receipt" onClose={() => setViewing(null)}>
         <section className="finance-receipt-total" aria-label="Transaction amount">
