@@ -1,0 +1,16 @@
+/* Shared mobile creation-choice treatment, using the workspace theme. */
+.form-section-title{font-size:13px;margin:12px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
+.form-choice{min-width:0}
+.form-choice-trigger,.form-choice-items>button{
+ width:100%;min-height:44px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;
+ border:1px solid var(--line);border-radius:11px;padding:8px 10px;background:var(--card);color:var(--ink);
+ text-align:start;font:inherit;cursor:pointer;overflow-wrap:anywhere
+}
+.form-choice-trigger svg,.form-choice-items>button svg{color:var(--acc)}
+.form-choice-trigger[aria-expanded=true]{border-color:var(--acc)}
+.form-choice-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
+.form-choice-items:not([hidden]){display:grid;gap:6px;padding:6px 2px 2px;max-height:230px;overflow:auto;overscroll-behavior:contain}
+.form-choice-items>button{background:color-mix(in srgb,var(--card) 94%,var(--acc) 6%)}
+.form-choice-items>button[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);font-weight:650}
+.form-choice button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.form-choice button:disabled{opacity:.65;cursor:default}

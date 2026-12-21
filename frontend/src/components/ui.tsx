@@ -1,8 +1,9 @@
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
 import { lazy, Suspense, useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
-import { Check, CircleAlert, X } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { ToastDetail } from "../lib/toast";
+import "../styles/form-choices.css";
 const ProjectBannerPicker = lazy(() => import("./ProjectAppearancePicker").then(m=>({default:m.ProjectBannerPicker})));
 const ProjectIconPicker = lazy(() => import("./ProjectAppearancePicker").then(m=>({default:m.ProjectIconPicker})));
 
@@ -106,6 +107,7 @@ export function Modal({ title, onClose, children, className = "" }: { title: str
 
 export type FieldDef = {
   name: string; label: string; type?: "text" | "number" | "date" | "time" | "datetime-local" | "textarea" | "select" | "banner" | "icon";
+  visibleWhen?: (values: Record<string, string>) => boolean; section?: string;
   required?: boolean; options?: [string, string][]; placeholder?: string; half?: boolean; step?: string; min?: number | string; max?: number | string;
 };
 
@@ -152,26 +154,33 @@ export function FormModal({ title, fields, initial = {}, submit = "Save", busy, 
   const close = () => { if (action.available()) { clearDraft(); onClose(); } };
   const set = (name: string, v: string) => setValues((cur) => ({ ...cur, [name]: v }));
   const handle = (e: FormEvent) => { e.preventDefault(); action.run(() => onSubmit(values)); };
+  const [openChoice, setOpenChoice] = useState<string | null>(null);
   const rows: FieldDef[][] = [];
-  for (const f of fields) {
+  for (const f of fields.filter(field => !field.visibleWhen || field.visibleWhen(values))) {
     const last = rows[rows.length - 1];
-    if (f.half && last && last.length === 1 && last[0].half) last.push(f); else rows.push([f]);
+    if (f.half && last && last.length === 1 && last[0].half && last[0].section === f.section) last.push(f);
+    else rows.push([f]);
   }
   return (
     <Modal title={title} onClose={close}>
       <form onSubmit={handle} aria-busy={action.pending}>
-        {rows.map((row) => (
-          <div key={row[0].name} className={row.length > 1 ? "fr" : ""}>
+        {rows.map((row, index) => (
+          <div key={row[0].name}>
+            {row[0].section && row[0].section !== rows[index - 1]?.[0].section && <h3 className="form-section-title">{row[0].section}</h3>}
+            <div className={row.length > 1 ? "fr" : ""}>
             {row.map((f) => (
               <div className="field" key={f.name}>
                 <label htmlFor={`f-${f.name}`}>{f.label}{f.required ? " *" : ""}</label>
                 {f.type === "textarea" ? <textarea id={`f-${f.name}`} required={f.required} placeholder={f.placeholder} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} />
-                  : f.type === "select" ? <select id={`f-${f.name}`} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)}>{f.options?.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                  : f.type === "select" ? <FormChoice id={`f-${f.name}`} label={f.label} value={values[f.name]} options={f.options ?? []}
+                    open={openChoice === f.name} disabled={action.pending} onOpen={open => setOpenChoice(open ? f.name : null)}
+                    onSelect={value => set(f.name, value)} />
                   : f.type === "banner" ? <Suspense fallback={<p role="status">Loading covers...</p>}><ProjectBannerPicker id={`f-${f.name}`} options={f.options ?? []} value={values[f.name]} onChange={v => set(f.name,v)} /></Suspense>
                   : f.type === "icon" ? <Suspense fallback={<p role="status">Loading icons...</p>}><ProjectIconPicker id={`f-${f.name}`} options={f.options ?? []} value={values[f.name]} onChange={v => set(f.name,v)} /></Suspense>
                   : <input id={`f-${f.name}`} type={f.type ?? "text"} required={f.required} placeholder={f.placeholder} step={f.step} min={f.min} max={f.max} value={values[f.name]} onChange={(e) => set(f.name, e.target.value)} />}
               </div>
             ))}
+            </div>
           </div>
         ))}
         {(action.failure ?? error) && <p role="alert" className="sm">{(action.failure ?? error)?.message}</p>}
@@ -182,6 +191,31 @@ export function FormModal({ title, fields, initial = {}, submit = "Save", busy, 
       </form>
     </Modal>
   );
+}
+
+function FormChoice({ id, label, value, options, open, disabled, onOpen, onSelect }: {
+  id: string; label: string; value: string; options: [string, string][]; open: boolean; disabled: boolean;
+  onOpen: (open: boolean) => void; onSelect: (value: string) => void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const optionId = useId();
+  const current = options.find(option => option[0] === value)?.[1] ?? "Choose an option";
+  const close = () => { onOpen(false); trigger.current?.focus({ preventScroll: true }); };
+  return <div className="form-choice" onKeyDown={event => {
+    if (event.key === "Escape" && open) { event.stopPropagation(); close(); }
+  }}>
+    <button id={id} type="button" className="form-choice-trigger" aria-label={`${label}: ${current}`}
+      aria-expanded={open} aria-controls={optionId} disabled={disabled || options.length === 0}
+      ref={trigger} onClick={() => onOpen(!open)}>
+      <span>{current}</span><ChevronDown size={16} aria-hidden="true" />
+    </button>
+    <div id={optionId} className="form-choice-items" role="group" aria-label={`${label} options`} hidden={!open}>
+      {open && options.map(([key, name]) => <button key={key} type="button" aria-pressed={key === value}
+        disabled={disabled} onClick={() => { onSelect(key); close(); }}>
+        <span>{name}</span>{key === value && <Check size={15} aria-hidden="true" />}
+      </button>)}
+    </div>
+  </div>;
 }
 
 export function ConfirmModal({ title, body, confirm = "Delete", onConfirm, onClose, busy, error }: {

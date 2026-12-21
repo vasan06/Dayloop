@@ -15,8 +15,8 @@ const fields: FieldDef[] = [
   { name: "name", label: "Name", required: true },
   { name: "metric_type", label: "Type", type: "select", options: Object.entries(typeLabels), half: true },
   { name: "frequency", label: "Frequency", type: "select", options: [["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]], half: true },
-  { name: "unit", label: "Unit", placeholder: "kg, L, hrs", half: true },
-  { name: "target_value", label: "Target", type: "number", step: "0.001", half: true },
+  { name: "unit", label: "Unit", placeholder: "kg, L, hrs", half: true, visibleWhen: v => v.metric_type !== "boolean" },
+  { name: "target_value", label: "Target", type: "number", step: "0.001", half: true, visibleWhen: v => v.metric_type !== "boolean" },
 ];
 
 type TrackerActions = { onEdit: (canChangeType: boolean) => void; onArchive: () => void; onRecord: () => void; onEditEntry: (entry: TrackerEntry) => void };
@@ -110,7 +110,7 @@ export default function Trackers() {
   const submit = (values: Record<string, string>) => {
     const data = {
       name: values.name.trim(), metric_type: values.metric_type ?? editing?.tracker.metric_type ?? "number",
-      frequency: values.frequency || "daily", unit: values.unit?.trim() || (values.metric_type === "duration" ? "min" : null), target_value: values.target_value || null,
+      frequency: values.frequency || "daily", unit: values.metric_type === "boolean" ? null : values.unit?.trim() || (values.metric_type === "duration" ? "min" : null), target_value: values.metric_type === "boolean" ? null : values.target_value || null,
     };
     if (editing) update.mutate({ id: editing.tracker.id, ...data }, { onSuccess: closeForm });
     else create.mutate(data, { onSuccess: closeForm });
