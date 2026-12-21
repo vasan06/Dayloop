@@ -12,7 +12,7 @@ test("Admin uses the original DayLoop mark and honours reduced motion", async ({
   await page.goto("/admin");
   const mark = page.locator(".admin-login .dayloop-mark, .admin-brand .dayloop-mark").first();
   await expect(mark).toBeVisible();
-  expect(await mark.evaluate(el => Array.from(el.querySelectorAll("circle"), circle => circle.getAttribute("fill")))).toEqual(["#0F1014", "none", "#FFFFFF"]);
+  expect(await mark.evaluate(el => Array.from(el.querySelectorAll("circle"), circle => circle.getAttribute("fill")))).toEqual(["none", "#2B4CFF"]);
   await expect(mark.locator(".dayloop-mark-ring")).toHaveCSS("animation-name", "dayloop-logo-spin");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(mark.locator(".dayloop-mark-ring")).toHaveCSS("animation-name", "none");

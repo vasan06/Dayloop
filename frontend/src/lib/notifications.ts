@@ -5,6 +5,7 @@ import { setActionOwner, clearActionAlerts, showActionAlert, replaceActionAlerts
 
 export type AlertPermission = "granted" | "denied" | "default";
 export const nativeAlerts = Capacitor.isNativePlatform();
+const webAlertIcon = "/dayloop-mark.png";
 // Serialize native scheduling with account cleanup. Never queue another
 // account's reminder after a session transition.
 let nativeQueue: Promise<unknown> = Promise.resolve();
@@ -46,21 +47,21 @@ export function notificationSound(): NotificationSound {
 export function setNotificationSound(value: NotificationSound): void {
   localStorage.setItem("dayloop:notification-sound", value);
 }
-async function soundSettings(): Promise<{ channelId?: string; sound?: string }> {
+async function soundSettings(): Promise<{ channelId?: string; sound?: string; smallIcon?: string }> {
   const choice = notificationSound();
   if (!nativeAlerts) return {};
   if (choice === "system") {
     await LocalNotifications.createChannel({ id: "dayloop-system-v2", name: "DayLoop alerts", importance: 4 });
-    return { channelId: "dayloop-system-v2" };
+    return { channelId: "dayloop-system-v2", smallIcon: "ic_dayloop_notification" };
   }
   if (choice === "silent") {
     await LocalNotifications.createChannel({ id: "dayloop-silent-v1", name: "DayLoop silent", importance: 2 });
-    return { channelId: "dayloop-silent-v1" };
+    return { channelId: "dayloop-silent-v1", smallIcon: "ic_dayloop_notification" };
   }
   // Android notification channel importance cannot be changed after creation;
   // use a new ID for heads-up alerts while retaining the existing chime.
   await LocalNotifications.createChannel({ id: "dayloop-chime-v2", name: "DayLoop reminders", importance: 4, sound: "dayloop_chime.wav" });
-  return { channelId: "dayloop-chime-v2", sound: "dayloop_chime.wav" };
+  return { channelId: "dayloop-chime-v2", sound: "dayloop_chime.wav", smallIcon: "ic_dayloop_notification" };
 }
 
 export async function alertPermission(): Promise<AlertPermission> {
@@ -109,11 +110,11 @@ export async function showAlert(title: string, body: string, key: string, target
   if ("serviceWorker" in navigator) {
     const worker = await navigator.serviceWorker.getRegistration("/");
     if (worker) {
-      await worker.showNotification(title, { body, tag: key });
+      await worker.showNotification(title, { body, tag: key, icon: webAlertIcon });
       return;
     }
   }
-  new Notification(title, { body, tag: key });
+  new Notification(title, { body, tag: key, icon: webAlertIcon });
 }
 
 export type UpcomingAlert = { key: string; title: string; body: string; when: number; notificationId?: string; sourceType?: "task" | "habit" | "event"; sourceId?: string; priority?:string };
