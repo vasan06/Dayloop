@@ -1,6 +1,7 @@
 import { expect, test } from "playwright/test";
 
 test("Savings is private until revealed and logs deposits and withdrawals separately at 320px", async ({ page }) => {
+  test.slow(); // Workspace boot and the lazy Finance route can both be cold.
   await page.setViewportSize({ width: 320, height: 740 });
   await page.clock.setFixedTime(new Date("2026-12-21T12:00:00Z"));
   await page.addInitScript(() => localStorage.setItem("dayloop:local-access", "true"));
@@ -39,7 +40,7 @@ test("Savings is private until revealed and logs deposits and withdrawals separa
   await page.goto("/finance");
   const savings = page.getByRole("region", { name: "Savings ledger" });
   const reveal = savings.getByRole("button", { name: "Show savings" });
-  await expect(reveal).toBeVisible();
+  await expect(reveal).toBeVisible({ timeout: 30_000 });
   await expect(savings.getByText("Savings balance")).toHaveCount(0);
   expect(reads).toBe(0);
   await reveal.click();
@@ -73,6 +74,6 @@ test("Savings is private until revealed and logs deposits and withdrawals separa
   await reveal.click();
   await expect(savings.getByText("Savings balance")).toBeVisible();
   await page.reload();
-  await expect(reveal).toBeVisible();
+  await expect(reveal).toBeVisible({ timeout: 30_000 });
   await expect(savings.getByText("Savings balance")).toHaveCount(0);
 });
