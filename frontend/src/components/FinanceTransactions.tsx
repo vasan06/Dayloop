@@ -106,7 +106,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
         <div className="finance-transaction-filters">
           <label className="search">
             <Search className="ic" aria-hidden="true"/>
-            <input type="search" placeholder="Search transactions" value={searchQuery}
+            <input type="search" placeholder="Search entries" value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)} aria-label="Search transactions" />
           </label>
           <button className="btn finance-filters-trigger" type="button" aria-haspopup="dialog"

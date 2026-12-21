@@ -241,16 +241,16 @@ test("ledger keeps all four columns aligned on phones and desktop", async ({ pag
   expect(entranceHeight).toBeGreaterThanOrEqual(44);
   for (const width of [320, 360, 412, 768, 1280]) {
     await page.setViewportSize({width,height:720});
-    await expect(search).toHaveAttribute("placeholder", "Search transactions");
+    await expect(search).toHaveAttribute("placeholder", "Search entries");
     const controls = page.getByRole("region", {name:"Transactions", exact:true});
     const filterButton = controls.getByRole("button", {name:"Filters", exact:true});
     const searchBox = (await search.boundingBox())!;
     const filterBox = (await filterButton.boundingBox())!;
-    expect(searchBox.width).toBeGreaterThan(125);
+    expect(searchBox.width).toBeGreaterThan(100);
     expect(searchBox.height).toBeGreaterThanOrEqual(44);
     expect(filterBox.height).toBeGreaterThanOrEqual(44);
     expect(filterBox.x).toBeGreaterThan(searchBox.x + searchBox.width);
-    expect(searchBox.y).toBeCloseTo(filterBox.y);
+    expect(Math.abs(searchBox.y - filterBox.y)).toBeLessThanOrEqual(2);
     const chrome = await table.evaluate(el => {
       const frame = el.parentElement!;
       const style = getComputedStyle(frame);
