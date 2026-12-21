@@ -20,16 +20,17 @@ function daysBack(count: number): string[] {
   return values;
 }
 async function metrics(days: number): Promise<object> {
-  const [tasks,habits,projects,notes,events,txs] = await Promise.all([
-    rows("/tasks"),rows("/habits"),rows("/projects"),rows("/notes"),rows("/calendar/events"),rows("/finance/transactions"),
+  const [tasks,habits,projects,notes,events,txs,categories] = await Promise.all([
+    rows("/tasks"),rows("/habits"),rows("/projects"),rows("/notes"),rows("/calendar/events"),rows("/finance/transactions"),rows("/finance/categories"),
   ]);
   const entries = await Promise.all(habits.map((h) => rows("/habits/"+str(h.id)+"/entries")));
+  const financeRows = txs.filter(t => !t.voided_at && (str(t.currency) || "INR") === "INR");
   const series = daysBack(Math.min(365,Math.max(1,days))).map((date) => {
     const created = tasks.filter((t) => day(t.created_at) === date);
     const completed = tasks.filter((t) => day(t.completed_at) === date);
     const habitCompleted = entries.flat().filter((e) => day(e.entry_date) === date && e.status === "completed");
-    const income = txs.filter((t) => day(t.transaction_date) === date && t.transaction_type === "income");
-    const expenses = txs.filter((t) => day(t.transaction_date) === date && t.transaction_type === "expense");
+    const income = financeRows.filter((t) => day(t.transaction_date) === date && t.transaction_type === "income");
+    const expenses = financeRows.filter((t) => day(t.transaction_date) === date && t.transaction_type === "expense");
     const p = projects.filter((v) => day(v.created_at) === date);
     const e = events.filter((v) => day(v.start_at) === date);
     const n = notes.filter((v) => day(v.created_at) === date);
@@ -37,7 +38,7 @@ async function metrics(days: number): Promise<object> {
     return {
       day:date, tasks_completed:completed.length, tasks_created:created.length,
       habits_done:habitCompleted.length, income:income.reduce((s,v)=>s+num(v.amount),0),
-      expenses:expenses.reduce((s,v)=>s+num(v.amount),0),
+      expenses:expenses.reduce((s,v)=>s+num(v.amount),0), spending_by_category: categoryBreakdown(expenses, categories),
       projects_created:p.length, events_count:e.length, notes_created:n.length,
       completed_task:str(completed[0]?.title)||null, created_task:str(created[0]?.title)||null,
       completed_habit:habits.find((h)=>h.id===habitCompleted[0]?.habit_id)?.name ?? null,
@@ -63,15 +64,20 @@ async function financeSummary(month = today().slice(0, 7), currency = "INR"): Pr
   const expenses = current.filter((t)=>t.transaction_type==="expense");
   const income = current.filter((t)=>t.transaction_type==="income").reduce((a,v)=>a+num(v.amount),0);
   const spent = expenses.reduce((a,v)=>a+num(v.amount),0);
+  return { month, currency, income, expenses:spent, net:income-spent,
+    spending_by_category: categoryBreakdown(expenses, categories) };
+}
+function categoryBreakdown(expenses: Row[], categories: Row[]) {
   const categoriesById = new Map(categories.map((c)=>[str(c.id),str(c.name)]));
   const sums = new Map<string,number>();
   for (const expense of expenses) {
     const name = categoriesById.get(str(expense.category_id)) || "Uncategorised";
     sums.set(name,(sums.get(name)??0)+num(expense.amount));
   }
-  return { month, currency, income, expenses:spent, net:income-spent,
-    spending_by_category:[...sums].sort(([labelA, valueA], [labelB, valueB]) => valueB - valueA || labelA.localeCompare(labelB)).map(([label,value])=>({label,value})) };
+  return [...sums].sort(([labelA, valueA], [labelB, valueB]) => valueB - valueA || labelA.localeCompare(labelB))
+    .map(([label,value])=>({label,value}));
 }
+
 async function habitInsights(days: number): Promise<object> {
   const habits = await rows("/habits");
   const entries = await Promise.all(habits.map((h) => rows("/habits/"+str(h.id)+"/entries")));

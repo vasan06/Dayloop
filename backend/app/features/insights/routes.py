@@ -70,13 +70,27 @@ def get_overview(
             WHERE n.user_id=%(u)s AND n.deleted_at IS NULL
                 AND n.created_at >= b.start_utc AND n.created_at < b.end_utc
             GROUP BY 1
-        ), finance AS (
-            SELECT f.transaction_date AS day, f.transaction_type, sum(f.amount) AS total, max(f.amount) AS largest,
-                   (array_agg(f.description ORDER BY f.amount DESC, f.id))[1] AS description
+        ), finance_rows AS (
+            SELECT f.id, f.transaction_date AS day, f.transaction_type, f.amount, f.description, f.category_id
             FROM finance_transactions f CROSS JOIN bounds b
             WHERE f.user_id=%(u)s AND f.currency='INR' AND f.voided_at IS NULL
                 AND f.transaction_date BETWEEN b.first_day AND b.last_day
+        ), finance AS (
+            SELECT f.day, f.transaction_type, sum(f.amount) AS total, max(f.amount) AS largest,
+                   (array_agg(f.description ORDER BY f.amount DESC, f.id))[1] AS description
+            FROM finance_rows f
             GROUP BY 1, 2
+        ), category_totals AS (
+            SELECT f.day, COALESCE(c.name, 'Uncategorised') AS label, sum(f.amount) AS value
+            FROM finance_rows f
+            LEFT JOIN finance_categories c ON c.id=f.category_id
+            WHERE f.transaction_type='expense'
+            GROUP BY 1, 2
+        ), spending AS (
+            SELECT day, jsonb_agg(jsonb_build_object('label', label, 'value', value::text)
+                                 ORDER BY value DESC, label) AS categories
+            FROM category_totals
+            GROUP BY 1
         )
         SELECT d.day, COALESCE(completed.n, 0) AS tasks_completed, COALESCE(created.n, 0) AS tasks_created,
                COALESCE(habits.n, 0) AS habits_done, COALESCE(projects.n, 0) AS projects_created,
@@ -85,7 +99,8 @@ def get_overview(
                completed.example AS completed_task, created.example AS created_task, habits.example AS completed_habit,
                projects.example AS created_project, events.example AS scheduled_event, notes.example AS created_note,
                income.largest AS largest_income, income.description AS income_description,
-               expenses.largest AS largest_expense, expenses.description AS expense_description
+               expenses.largest AS largest_expense, expenses.description AS expense_description,
+               COALESCE(spending.categories, '[]'::jsonb) AS spending_by_category
         FROM days d
         LEFT JOIN completed ON completed.day = d.day
         LEFT JOIN created ON created.day = d.day
@@ -95,6 +110,7 @@ def get_overview(
         LEFT JOIN notes ON notes.day = d.day
         LEFT JOIN finance income ON income.day = d.day AND income.transaction_type = 'income'
         LEFT JOIN finance expenses ON expenses.day = d.day AND expenses.transaction_type = 'expense'
+        LEFT JOIN spending ON spending.day = d.day
         ORDER BY d.day
         """,
         {"tz": timezone, "days": days, "u": owner, "end": end_date},
