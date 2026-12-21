@@ -408,6 +408,8 @@ test("UPI passbook follows month and account; manual allocation stays separate",
   });
   await page.goto("/finance");
   await expect(page.getByText("Deficit carried forward")).toBeVisible();
+  await expect(page.getByRole("combobox", {name:"UPI account"}).getByRole("option", {name:"All accounts",exact:true})).toHaveCount(1);
+  await expect(page.getByText(/pooled view/i)).toHaveCount(0);
   const initial = lookups.at(-1)?.month;
   await page.getByRole("button", { name: "Previous finance month" }).click();
   await expect.poll(() => lookups.at(-1)?.month).not.toBe(initial);
