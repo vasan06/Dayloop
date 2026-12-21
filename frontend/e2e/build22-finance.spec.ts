@@ -130,7 +130,7 @@ test("changing transaction currency uses the matching Finance summary and list",
   await page.getByLabel("Transaction currency").selectOption("USD");
   await expect(page.getByText("US invoice")).toBeVisible();
   await expect(page.getByText("Indian salary")).toHaveCount(0);
-  await expect(page.getByText("Income · USD")).toBeVisible();
+  await expect(page.getByRole("region", {name:"Monthly totals"}).locator('[data-metric="income"] dd')).toHaveText("$150");
   await expect.poll(() => requestedCurrency).toBe("USD");
 });
 
