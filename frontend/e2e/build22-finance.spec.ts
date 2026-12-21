@@ -285,7 +285,7 @@ test("ledger keeps all four columns aligned on phones and desktop", async ({ pag
   }
 });
 
-test("ledger uses the workspace table style without a boxed grid", async ({ page }) => {
+test("ledger uses an inset frame and horizontal rules without a boxed grid", async ({ page }) => {
   await page.setViewportSize({width:320,height:720});
   await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({json:{items:[
     {id:"sample",transaction_type:"expense",transaction_date:"2026-12-11",currency:"INR",amount:123456.78,description:"A long transaction description with a very long reference string Reference1234567890"},
@@ -303,13 +303,15 @@ test("ledger uses the workspace table style without a boxed grid", async ({ page
       const cells = [...el.querySelectorAll("td")].map(cell => getComputedStyle(cell));
       return {
         edges: cells.map(cell => [cell.borderInlineStartWidth, cell.borderInlineEndWidth]),
-        rowRule: cells[4].borderTopStyle,
+        rowRule: cells.slice(0, 4).every(cell => cell.borderBottomStyle === "solid" && parseFloat(cell.borderBottomWidth) > 0),
+        frame: getComputedStyle(el.closest(".finance-table-frame")!).borderTopStyle,
         fits: el.scrollWidth <= el.parentElement!.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1,
         scroll: getComputedStyle(el.parentElement!).overflowX,
       };
     });
     expect(styles.edges.every(([start,end]) => start === "0px" && end === "0px")).toBe(true);
-    expect(styles.rowRule).toBe("solid");
+    expect(styles.rowRule).toBe(true);
+    expect(styles.frame).toBe("solid");
     expect(styles.fits).toBe(true);
     expect(styles.scroll).toBe("visible");
   }
