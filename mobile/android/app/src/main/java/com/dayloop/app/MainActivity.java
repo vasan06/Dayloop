@@ -3,6 +3,7 @@ package com.dayloop.app;
 import android.os.Bundle;
 import android.content.Intent;
 import android.webkit.WebSettings;
+import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
 
 // Android back presses are handled by @capacitor/app in the React router.
@@ -13,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     }
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        SplashScreen.installSplashScreen(this);
         registerPlugin(DayLoopGoogleSignInPlugin.class);
         registerPlugin(DayLoopUpdaterPlugin.class);
         registerPlugin(DayLoopLocalMediaPlugin.class);

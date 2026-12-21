@@ -210,7 +210,7 @@ function FormChoice({ id, label, value, options, open, disabled, onOpen, onSelec
       <span>{current}</span><ChevronDown size={16} aria-hidden="true" />
     </button>
     <div id={optionId} className="form-choice-items" role="group" aria-label={`${label} options`} hidden={!open}>
-      {open && options.map(([key, name]) => <button key={key} type="button" aria-pressed={key === value}
+      {open && options.map(([key, name]) => <button key={key} type="button" className="form-choice-option" aria-pressed={key === value}
         disabled={disabled} onClick={() => { onSelect(key); close(); }}>
         <span>{name}</span>{key === value && <Check size={15} aria-hidden="true" />}
       </button>)}

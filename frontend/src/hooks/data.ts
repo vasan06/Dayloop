@@ -244,7 +244,7 @@ export const useUpiPassbookAccounts = () =>
   useQuery({ queryKey: [...passbookKey, "accounts"], queryFn: items<{ id: string; name: string; archived: boolean }>("/finance/upi-passbook-accounts") });
 export const useUpiPassbook = (month: string, currency: string, account: string) =>
   useQuery({ queryKey: [...passbookKey, month, currency, account],
-    queryFn: () => apiRequest<UpiPassbook>(passbookPath(month, currency, account)) });
+    queryFn: ({ signal }) => apiRequest<UpiPassbook>(passbookPath(month, currency, account), { signal }) });
 export const useSetUpiDeposit = () =>
   useAction(({ month, currency, account, amount }: { month: string; currency: string; account: string; amount: string }) =>
     apiRequest(passbookPath(month, currency, account), { method: "PUT", ...json({ currency, amount }) }),

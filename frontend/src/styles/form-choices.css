@@ -1,16 +1,42 @@
 /* Shared mobile creation-choice treatment, using the workspace theme. */
 .form-section-title{font-size:13px;margin:12px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
 .form-choice{min-width:0}
-.form-choice-trigger,.form-choice-items>button{
+.form-choice-trigger,.form-choice-items>.form-choice-option{
  width:100%;min-height:44px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;
  border:1px solid var(--line);border-radius:11px;padding:8px 10px;background:var(--card);color:var(--ink);
  text-align:start;font:inherit;cursor:pointer;overflow-wrap:anywhere
 }
-.form-choice-trigger svg,.form-choice-items>button svg{color:var(--acc)}
+.form-choice-trigger svg,.form-choice-items>.form-choice-option svg{color:var(--acc)}
 .form-choice-trigger[aria-expanded=true]{border-color:var(--acc)}
 .form-choice-trigger[aria-expanded=true] svg{transform:rotate(180deg)}
-.form-choice-items:not([hidden]){display:grid;gap:6px;padding:6px 2px 2px;max-height:230px;overflow:auto;overscroll-behavior:contain}
-.form-choice-items>button{background:color-mix(in srgb,var(--card) 94%,var(--acc) 6%)}
-.form-choice-items>button[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);font-weight:650}
+.form-choice-items:not([hidden]){display:grid;gap:7px;margin-top:7px;padding:7px;background:var(--bg);border:1px solid var(--line);border-radius:13px;max-height:min(255px,37dvh);overflow:auto;overscroll-behavior:contain}
+.form-choice-items>.form-choice-option{background:color-mix(in srgb,var(--card) 94%,var(--acc) 6%);border-color:color-mix(in srgb,var(--line) 83%,var(--ink) 17%)}
+.form-choice-items>.form-choice-option[aria-pressed=true]{background:var(--acc-soft);border-color:var(--acc);font-weight:650}
+.form-choice .form-choice-option:hover,.form-choice .form-choice-option:focus-visible{border-color:var(--acc)}
 .form-choice button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .form-choice button:disabled{opacity:.65;cursor:default}
+
+
+/* Native single-select controls keep their semantics and get the same choice-card
+   treatment on WebViews and browsers that support the customizable picker. */
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
+  select:not([multiple]):not([size])::picker-icon { color:var(--acc); }
+  select:not([multiple]):not([size])::picker(select) {
+    max-inline-size: min(28rem, calc(100vw - 24px));
+    max-block-size: min(23rem, 56dvh);
+    margin-block: 5px; padding: 7px; overflow: auto;
+    background: var(--card); color:var(--ink); border:1px solid var(--line); border-radius:13px;
+    box-shadow:0 14px 28px rgb(13 16 26 / .16);
+  }
+  select:not([multiple]):not([size]) option {
+    min-block-size:44px; padding:8px 10px; margin:0; border-radius:9px; white-space:normal;
+    border:1px solid color-mix(in srgb,var(--line) 83%,var(--ink) 17%);
+    background:color-mix(in srgb,var(--card) 94%,var(--acc) 6%);
+  }
+  select:not([multiple]):not([size]) option + option { margin-block-start: 6px; }
+  select:not([multiple]):not([size]) option:checked { background:var(--acc-soft); border-color:var(--acc); }
+  select:not([multiple]):not([size]) option:focus-visible,
+  select:not([multiple]):not([size]) option:hover { outline:1px solid var(--acc); outline-offset:-2px; }
+}

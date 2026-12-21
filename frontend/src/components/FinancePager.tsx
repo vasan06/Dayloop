@@ -1,8 +1,6 @@
 import { useState } from "react";
 
-const pageSize = 10;
-
-export function useFinancePage<T>(items: T[], scope: string) {
+export function useFinancePage<T>(items: T[], scope: string, pageSize = 10) {
   const [selection, setSelection] = useState({ scope, index: 0 });
   const last = Math.max(0, Math.ceil(items.length / pageSize) - 1);
   const current = selection.scope === scope ? Math.min(last, selection.index) : 0;

@@ -5,13 +5,13 @@
 .choice-trigger-compact{min-block-size:40px;padding:5px 7px;max-inline-size:145px}
 .choice-trigger-compact strong{font-size:11px}
 .choice-trigger:disabled{opacity:.6;cursor:wait}
-.choice-trigger:focus-visible,.choice-sheet-options button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.choice-trigger:focus-visible,.choice-sheet-options .choice-sheet-option:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .task-choice-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex:1;min-width:0}
 .task-filter-bar>.search{min-width:0}
 .choice-sheet-hint{margin:-6px 0 11px;color:var(--mute);font-size:12px}
 .choice-sheet-options{display:grid;gap:5px}
-.choice-sheet-options button{border:1px solid transparent;background:none;color:var(--ink);width:100%;min-height:44px;border-radius:9px;display:flex;align-items:center;justify-content:space-between;text-align:start;gap:8px;padding:7px 10px;font:inherit;cursor:pointer;overflow-wrap:anywhere}
-.choice-sheet-options button[aria-pressed=true]{background:var(--acc-soft);border-color:color-mix(in srgb,var(--acc) 42%,var(--line));font-weight:700}
+.choice-sheet-options .choice-sheet-option{border:1px solid transparent;background:none;color:var(--ink);width:100%;min-height:44px;border-radius:9px;display:flex;align-items:center;justify-content:space-between;text-align:start;gap:8px;padding:7px 10px;font:inherit;cursor:pointer;overflow-wrap:anywhere}
+.choice-sheet-options .choice-sheet-option[aria-pressed=true]{background:var(--acc-soft);border-color:color-mix(in srgb,var(--acc) 42%,var(--line));font-weight:700}
 .choice-sheet-detail{display:flex;align-items:center;gap:7px;color:var(--mute);font-size:12px}.choice-sheet-detail svg{color:var(--acc)}
 @media(max-width:560px){
  .task-choice-toolbar,.task-filter-bar>.search{flex:0 0 100%}
@@ -35,12 +35,12 @@
  }
 }
 .choice-sheet-options{gap:8px;padding:2px 2px 3px}
-.choice-sheet-options button{
- border:1px solid var(--line);min-height:46px;border-radius:12px;
+.choice-sheet-options .choice-sheet-option{
+ border:1px solid color-mix(in srgb,var(--line) 83%,var(--ink) 17%);min-height:46px;border-radius:12px;
  background:color-mix(in srgb,var(--card) 94%,var(--acc) 6%);
  transition:background-color 145ms ease,border-color 145ms ease,transform 125ms ease;
 }
-.choice-sheet-options button:hover{border-color:var(--acc)}
-.choice-sheet-options button:active{transform:scale(.984)}
-:root[data-motion="reduce"] .choice-sheet-options button{transition:none;transform:none}
-@media(prefers-reduced-motion:reduce){.choice-sheet-options button{transition:none;transform:none}}
+.choice-sheet-options .choice-sheet-option:hover{border-color:var(--acc)}
+.choice-sheet-options .choice-sheet-option:active{transform:scale(.984)}
+:root[data-motion="reduce"] .choice-sheet-options .choice-sheet-option{transition:none;transform:none}
+@media(prefers-reduced-motion:reduce){.choice-sheet-options .choice-sheet-option{transition:none;transform:none}}
