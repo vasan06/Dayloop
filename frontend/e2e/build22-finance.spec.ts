@@ -278,10 +278,12 @@ test("ledger keeps all four columns aligned on phones and desktop", async ({ pag
           return Math.abs(cell.x - header.x) < 1 && Math.abs(cell.width - header.width) < 1;
         });
       }),
+      widths:[...el.querySelectorAll("thead th")].map(node => node.getBoundingClientRect().width),
       viewportFits:document.documentElement.scrollWidth <= innerWidth + 1,
     }));
     expect(positions).toMatchObject({head:"table-header-group",table:"table",row:"table-row",viewportFits:true});
     expect(positions.columns).toEqual([true,true,true,true]);
+    expect(Math.max(...positions.widths) - Math.min(...positions.widths)).toBeLessThanOrEqual(1);
   }
 });
 

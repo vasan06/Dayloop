@@ -70,7 +70,7 @@
   border-radius: 12px;
 }
 .finance-table table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
-.finance-table :is(th,td) { box-sizing: border-box; padding-inline: 10px; overflow-wrap: anywhere; }
+.finance-table :is(th,td) { box-sizing: border-box; width: 25%; padding-inline: 10px; overflow-wrap: anywhere; }
 .finance-table th { background: transparent; color: var(--ink); font-weight: 700; text-transform: none; }
 .finance-table th, .finance-table td { border: 0; border-bottom: 1px solid var(--line); }
 .finance-table tbody tr:last-child td { border-bottom: 0; }
@@ -78,16 +78,13 @@
 .finance-table tbody tr:focus-within td { background: var(--bg); }
 @media (hover: hover) { .finance-table tbody tr:hover td { background: var(--bg); } }
 .finance-table td { height: 53px; padding-block: 6px; }
-.finance-table .finance-date { width: 14%; }
-.finance-table .finance-description { width: 37%; }
-.finance-table .finance-category { width: 22%; }
-.finance-table .finance-amount { width: 27%; text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
+.finance-table .finance-amount { text-align: right; font-variant-numeric: tabular-nums; font-weight: 650; }
 .finance-table td.finance-category, .finance-table time, .finance-ledger-caption, .finance-ledger-hint { color: var(--mute); }
 .finance-table time { font-size: 10px; }
 .finance-table time b { display: block; color: var(--ink); font-size: 14px; line-height: 1.2; }
 .finance-date-repeat { font-size: 16px; }
 .finance-table .finance-income { color: var(--green); }
-.finance-entry-trigger { background: transparent; border: 0; padding: 0; min-height: 44px; text-align: start; color: var(--ink); font: inherit; font-weight: 650; overflow-wrap: anywhere; cursor: pointer; }
+.finance-entry-trigger { background: transparent; border: 0; padding: 0; min-height: 44px; width: 100%; text-align: start; color: var(--ink); font: inherit; font-weight: 650; overflow-wrap: anywhere; cursor: pointer; }
 .finance-entry-trigger:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
 .finance-ledger-caption { text-align: end; font-size: 11px; margin-block: 0 8px; }
 .finance-ledger-hint { font-size: 11px; margin: 10px 0 0; }
