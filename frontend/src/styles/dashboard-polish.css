@@ -250,7 +250,49 @@ button:not([class]):focus-visible{outline:2px solid var(--acc);outline-offset:3p
 .nba-arrows>.iconbtn{min-width:44px;min-height:44px;color:inherit;background:transparent;border:1px solid currentColor}
 .nba-arrows>.iconbtn:disabled{opacity:.45;cursor:default}
 
-.dashboard-range-control > button { min-height: 44px; min-width: 66px; white-space: nowrap; }
 .dashboard-heat-card .dashboard-heat-wrap { min-height: 0 !important; padding-block: 12px 16px !important; }
 
-.dashboard-page .dashboard-range-control { width: max-content; max-width: 100%; margin-block: 6px 10px; }
+/* A text-only range switch at the top right, with full-size touch targets. */
+.dashboard-page .dashboard-range-control {
+  display: flex;
+  flex: none;
+  justify-self: end;
+  align-self: start;
+}
+.dashboard-page .dashboard-range-control > button {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: inherit;
+  font: 500 12px/1 var(--f-b, system-ui);
+  white-space: nowrap;
+}
+.dashboard-range-control > button[aria-pressed="true"] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+}
+.dashboard-range-control > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.dashboard-page .card > .hd:has(> .dashboard-range-control),
+.dashboard-stat-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 6px;
+}
+.dashboard-stat-head > .lbl { min-width: 0; align-self: center; justify-content: start; }
+.dashboard-stat-head > .lbl > .ic { flex: none; }
+.dashboard-rings-card { flex-direction: column; align-items: stretch; gap: 0; }
+.dashboard-rings-card > .dashboard-range-control { align-self: end; }
+.dashboard-activity-metric,
+.dashboard-spending-link { display: flex; justify-content: flex-end; margin-bottom: 8px; }

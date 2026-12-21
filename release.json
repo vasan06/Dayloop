@@ -1,7 +1,14 @@
 {
-  "version": "1.3.6",
+  "version": "1.3.7",
   "build": 38,
   "releases": [
+    {
+      "version": "1.3.7",
+      "status": "In development",
+      "changes": [
+        "Dashboard: Use compact, text-only 7d and 30d filters at the top right of each chart. The active range is underlined."
+      ]
+    },
     {
       "version": "1.3.6",
       "status": "In development",
@@ -319,5 +326,5 @@
       ]
     }
   ],
-  "androidVersionCode": 56
+  "androidVersionCode": 57
 }
