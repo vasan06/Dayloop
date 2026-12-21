@@ -94,12 +94,36 @@
 .finance-pager .num { white-space: nowrap; font-size: .8rem; }
 .finance-pager .btn { min-height: 44px; }
 
-.finance-month-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-width:0}
-.finance-month-summary .finance-summary-card{min-width:0}
-.finance-month-summary .big{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-@media(max-width:480px){
-  .finance-month-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .finance-month-summary .finance-summary-card{padding:12px}
-  .finance-month-summary .finance-summary-card:last-child{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:6px 8px;flex-wrap:wrap}
-  .finance-month-summary .big{font-size:clamp(18px,6vw,25px);min-width:0}
+.finance-month-summary { min-width: 0; }
+.finance-summary-metrics {
+  display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px;
+  margin: 0;
+}
+.finance-summary-card {
+  display: grid; align-content: start; gap: 8px; min-width: 0;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--card); padding: 12px;
+}
+.finance-summary-card dt {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+  font-size: 12px; font-weight: 650; color: var(--mute);
+}
+.finance-summary-icon {
+  display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 8px;
+  color: var(--metric-accent);
+  background: color-mix(in srgb, var(--metric-accent) 13%, transparent);
+}
+.finance-summary-card[data-metric="income"] { --metric-accent: var(--green); }
+.finance-summary-card[data-metric="expenses"] { --metric-accent: var(--rose); }
+.finance-summary-card[data-metric="net"] { --metric-accent: var(--acc); }
+.finance-summary-card dd {
+  margin: 0; min-width: 0; overflow-wrap: anywhere; color: var(--ink);
+  font-size: clamp(17px, 4.4vw, 25px); font-weight: 700; letter-spacing: -.025em;
+  line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .finance-summary-metrics { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .finance-summary-card[data-metric="net"] {
+    grid-column: 1/-1; display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center;
+  }
+  .finance-summary-card[data-metric="net"] dd { text-align: end; }
 }

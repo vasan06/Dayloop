@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Plus, Wallet } from "lucide-react";
 import { Card, CardHead, Empty, ErrorBox, FormModal, PageHead, Progress, Skeleton } from "../components/ui";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import FinanceTransactions from "../components/FinanceTransactions";
@@ -41,9 +41,18 @@ export default function Finance() {
       <div className="g">
         <Card className="s12"><MonthNavigation month={period} context="finance" /></Card>
         <section className="s12 finance-month-summary" aria-label="Monthly totals">
-        <Card tone="mint" className="finance-summary-card"><div className="mono">Income · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.income, currency)}</div></Card>
-        <Card tone="blush" className="finance-summary-card"><div className="mono">Expenses · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.expenses, currency)}</div></Card>
-        <Card tone="sky" className="finance-summary-card"><div className="mono">Net · {currency}</div><div className="big">{!summary.data ? "—" : money(summary.data.net, currency)}</div></Card>
+          <dl className="finance-summary-metrics">
+            {([
+              ["income", "Income", ArrowDownLeft],
+              ["expenses", "Expenses", ArrowUpRight],
+              ["net", "Balance", Wallet],
+            ] as const).map(([key, label, Icon]) => (
+              <div key={key} className="finance-summary-card" data-metric={key}>
+                <dt><span className="finance-summary-icon"><Icon size={17} aria-hidden="true" /></span>{label}</dt>
+                <dd aria-label={!summary.data ? "Unavailable" : undefined}>{summary.data ? money(summary.data[key], currency) : "—"}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
 
         <FinanceTransactions month={period.key} currency={currency} setCurrency={setCurrency} showNew={showNew} />
