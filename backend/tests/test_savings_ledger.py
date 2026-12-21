@@ -26,7 +26,7 @@ def api():
 def test_read_is_owner_and_currency_scoped_and_not_cacheable(api):
     client, owner = api
     row = {
-        "id": uuid4(), "entry_type": "deposit", "amount": Decimal("125.50"),
+        "id": uuid4(), "entry_type": "deposit", "amount": Decimal("125.50"), "currency": "INR",
         "entry_date": date(2026, 12, 21), "note": "Trip fund",
         "created_at": datetime(2026, 12, 21, tzinfo=timezone.utc),
         "balance": Decimal("100.01"),
@@ -107,7 +107,7 @@ def test_savings_cursor_tracks_last_visible_entry_not_the_lookahead(api):
     client, owner = api
     stamp = datetime(2026, 12, 21, tzinfo=timezone.utc)
     rows = [{
-        "id": uuid4(), "entry_type": "deposit", "amount": Decimal("1.00"),
+        "id": uuid4(), "entry_type": "deposit", "amount": Decimal("1.00"), "currency": "INR",
         "entry_date": stamp.date(), "note": "", "created_at": stamp,
         "balance": Decimal("21.00"),
     } for _ in range(21)]
