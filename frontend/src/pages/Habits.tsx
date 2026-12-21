@@ -347,7 +347,7 @@ export default function Habits() {
             <div className="row sb sm mute" style={{ margin: "8px 0 12px" }}><span>30-day consistency</span><b className="num">{h.consistency_30d}%</b></div></div>
             <div className="habit-actions habit-card-actions">
               <button type="button" className="btn pri" aria-haspopup="dialog" onClick={() => setLogging(h)}>
-                <CalendarCheck size={16} aria-hidden="true" />{h.today_status && h.today_status !== "pending" ? "Edit check-in" : "Check in"}
+                <CalendarCheck size={16} aria-hidden="true" />{h.today_status || h.completed_today ? "Edit check-in" : "Check in"}
               </button>
               <button type="button" className="btn habit-entries-trigger" aria-label="Entries &amp; comments" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>
                 <ClipboardList size={16} aria-hidden="true" />Entries
