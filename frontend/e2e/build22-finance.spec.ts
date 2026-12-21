@@ -446,17 +446,75 @@ test("UPI passbook follows month and account; manual allocation stays separate",
   await expect(page.getByText("Deficit carried forward")).toBeVisible();
   await expect(page.getByRole("combobox", {name:"UPI account"}).getByRole("option", {name:"All accounts",exact:true})).toHaveCount(1);
   await expect(page.getByText(/pooled view/i)).toHaveCount(0);
-  const initial = lookups.at(-1)?.month;
+  const initial = lookups.find(lookup => lookup.account === null)?.month;
   await page.getByRole("button", { name: "Previous finance month" }).click();
-  await expect.poll(() => lookups.at(-1)?.month).not.toBe(initial);
+  await expect.poll(() => lookups.some(lookup => lookup.account === null && lookup.month !== initial)).toBe(true);
   await page.getByRole("combobox", { name: "UPI account", exact: true }).selectOption("daily");
-  await expect.poll(() => lookups.at(-1)?.account).toBe("daily");
+  await expect.poll(() => lookups.some(lookup => lookup.account === "daily" && lookup.month !== initial)).toBe(true);
   await page.getByRole("button", { name: "Edit account allocation" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Monthly allocation (INR)").fill("100.10");
   await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => submitted).toEqual({ amount: "100.10", currency: "INR" });
   await expect(dialog).not.toBeVisible();
+});
+
+test("All accounts lists individual passbooks and keeps general allocations separate", async ({ page }) => {
+  await page.setViewportSize({width:320,height:720});
+  await page.clock.setFixedTime(new Date(2026, 11, 19, 12));
+  const requests: Array<{ id: string; month: string; currency: string }> = [];
+  await page.route("**/api/v1/finance/upi-passbook-accounts", route => route.fulfill({json:{items:[
+    {id:"daily",name:"Daily payment",archived:false},
+    ...Array.from({length:4}, (_, i) => ({id:`active-${i}`,name:`Account ${i + 2}`,archived:false})),
+    {id:"archived",name:"Old wallet",archived:true},
+  ]}}));
+  await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({json:{items:[
+    {id:"usd",transaction_type:"expense",transaction_date:"2026-12-11",currency:"USD",amount:1,description:"US expense"},
+  ]}}));
+  await page.route("**/api/v1/finance/upi-passbook/**", route => {
+    const url = new URL(route.request().url());
+    const id = url.searchParams.get("account") ?? "";
+    const month = url.pathname.split("/").at(-1)!;
+    const currency = url.searchParams.get("currency")!;
+    requests.push({id,month,currency});
+    return route.fulfill({json:{
+      started_month: id && id !== "daily" && id !== "archived" ? null : "2026-01",
+      opening: id === "daily" ? "55.00" : "0.00",
+      deposit: id === "daily" ? "12.00" : id ? "0.00" : "112.00",
+      editable_deposit: id === "daily" ? "12.00" : id ? "0.00" : "100.00",
+      spending: id === "daily" ? "25.00" : "0.00",
+      closing: id === "daily" ? "42.00" : "0.00",
+    }});
+  });
+  await page.goto("/finance");
+  const breakdown = page.getByRole("region", {name:"UPI account breakdown"});
+  const general = breakdown.getByText("General allocation this month");
+  await expect(general).toBeVisible();
+  await expect(general.locator("..")).toContainText("₹100");
+  const daily = breakdown.getByRole("listitem").filter({hasText:"Daily payment"});
+  await expect(daily).toContainText("₹42");
+  await expect(daily).toContainText("₹25");
+  await expect(daily).not.toContainText("₹100");
+  await expect(breakdown.getByRole("listitem")).toHaveCount(5);
+  await expect(breakdown.getByText("No allocation yet")).toHaveCount(4);
+  expect(requests.some(request => request.id === "archived")).toBe(false);
+  expect(await breakdown.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+
+  await breakdown.getByRole("button", {name:"Next",exact:true}).click();
+  const archived = breakdown.getByRole("button", {name:"Old wallet (archived)",exact:true});
+  await expect(archived).toBeVisible();
+  await archived.click();
+  await expect(breakdown).toHaveCount(0);
+  const scope = page.getByRole("combobox", {name:"UPI account",exact:true});
+  await expect(scope).toHaveValue("archived");
+  await expect(page.getByRole("button", {name:"Edit account allocation"})).toBeVisible();
+
+  await scope.selectOption("");
+  await page.getByRole("button", {name:"Previous finance month"}).click();
+  await expect.poll(() => requests.some(request => request.id === "daily" && request.month === "2026-11" && request.currency === "INR")).toBe(true);
+  await page.getByRole("combobox", {name:"Transaction currency"}).selectOption("USD");
+  await expect.poll(() => requests.some(request => request.id === "daily" && request.month === "2026-11" && request.currency === "USD")).toBe(true);
+  await expect(breakdown.getByRole("listitem").filter({hasText:"Daily payment"})).toContainText("$42");
 });
 
 test("a lost save response preserves the draft and retries with the same request ID", async ({ page }) => {
