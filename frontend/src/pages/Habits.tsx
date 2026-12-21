@@ -20,6 +20,12 @@ import type { Habit, HabitEntry } from "../lib/types";
 
 type CheckInOutcome = "completed" | "skipped" | "missed";
 
+// Some cached and older clients use "pending" for the absence of a check-in.
+function hasRecordedCheckIn(habit: Habit) {
+  const state = habit.today_status;
+  return Boolean(habit.completed_today || state === "completed" || state === "skipped" || state === "missed" || state === "failed");
+}
+
 type CheckInFormProps = { habit: Habit; entry?: HabitEntry; date?: string; onClose: () => void };
 function useCheckInActions() {
   return { check: useCheckHabit(), clearEntry: useClearHabitEntry() };
@@ -66,7 +72,7 @@ function CheckInForm({ habit, entry, date, onClose, check, clearEntry }:
         const active = outcome === key;
         return <div key={key} className="habit-check-in-option" data-active={active}>
           <button type="button" aria-expanded={active} aria-controls={fieldId + "-" + key}
-            aria-describedby={fieldId + "-" + key + "-hint"} disabled={busy || confirmClear}
+            aria-label={label} aria-describedby={fieldId + "-" + key + "-hint"} disabled={busy || confirmClear}
             className="habit-check-in-trigger" onClick={() => { check.reset(); setValidation(null); setOutcome(active ? null : key); }}>
             <Icon size={18} aria-hidden="true" />
             <span><strong>{label}</strong><small id={fieldId + "-" + key + "-hint"}>{hint}</small></span>
@@ -347,7 +353,7 @@ export default function Habits() {
             <div className="row sb sm mute" style={{ margin: "8px 0 12px" }}><span>30-day consistency</span><b className="num">{h.consistency_30d}%</b></div></div>
             <div className="habit-actions habit-card-actions">
               <button type="button" className="btn pri" aria-haspopup="dialog" onClick={() => setLogging(h)}>
-                <CalendarCheck size={16} aria-hidden="true" />{h.today_status || h.completed_today ? "Edit check-in" : "Check in"}
+                <CalendarCheck size={16} aria-hidden="true" />{hasRecordedCheckIn(h) ? "Edit check-in" : "Check in"}
               </button>
               <button type="button" className="btn habit-entries-trigger" aria-label="Entries &amp; comments" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>
                 <ClipboardList size={16} aria-hidden="true" />Entries
