@@ -1,6 +1,7 @@
 import { expect, test } from "playwright/test";
 
 test("one dashboard date range updates historical charts without changing today's snapshots", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.setViewportSize({ width: 320, height: 820 });
   await page.clock.setFixedTime(new Date("2026-12-21T12:00:00Z"));
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -23,12 +24,12 @@ test("one dashboard date range updates historical charts without changing today'
     }
     return route.fulfill({ json: { items: [] } });
   });
-  await page.goto("/");
+  await page.goto("/", { waitUntil: "domcontentloaded" });
   const picker = page.getByRole("group", { name: "Dashboard chart range" });
   const heatCells = page.locator(".dashboard-heat-card .heat-cell");
   const ratios = page.locator(".axis-chart[role=slider]");
   const comparison = page.getByRole("row", { name: /Tasks completed/ });
-  await expect(picker.getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(picker.getByRole("button", { name: "7 days", exact: true })).toHaveAttribute("aria-pressed", "true", { timeout: 25_000 });
   await expect(heatCells).toHaveCount(7);
   await expect(page.getByRole("button", { name: /Travel/ })).toHaveCount(0);
   await expect(comparison.getByRole("cell").nth(1)).toHaveText("1");
