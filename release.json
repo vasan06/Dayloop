@@ -1,7 +1,18 @@
 {
-  "version": "1.3.5",
-  "build": 37,
+  "version": "1.3.6",
+  "build": 38,
   "releases": [
+    {
+      "version": "1.3.6",
+      "status": "In development",
+      "changes": [
+        "Branding: The cobalt and amber DayLoop ring spins around its original ink centre and white dot. Reduced-motion preferences are respected in the app.",
+        "Dashboard: Switch between 7 and 30 days inside each historical chart without changing the others.",
+        "Calendar: A clearer Next 7 days list makes it easier to tap a date and see its scheduled items.",
+        "Finance: Transactions use four equal-width columns. The All UPI passbook shows each account separately, with general allocations kept distinct.",
+        "Menus: Dropdown options use individually bordered, theme-aware cards."
+      ]
+    },
     {
       "version": "1.3.5",
       "status": "In development",
@@ -308,5 +319,5 @@
       ]
     }
   ],
-  "androidVersionCode": 55
+  "androidVersionCode": 56
 }
