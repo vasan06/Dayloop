@@ -1,6 +1,6 @@
 # Generate raster assets from the exact LOGO SVG geometry in DayLoop.html.
 # Source: circle (16,16) radius 12.5, cobalt stroke 4.5;
-# amber upper-right arc from -90 to 0 degrees; cobalt center radius 3.5.
+# amber upper-right arc from -90 to 0 degrees; white center radius 3.5 on an ink inner disc.
 Add-Type -AssemblyName System.Drawing
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -23,7 +23,9 @@ function Save-Logo([string]$path, [int]$width, [int]$height, [double]$sizeFracti
   $amber=[System.Drawing.Pen]::new([System.Drawing.Color]::FromArgb(242,154,31),[float]4.5)
   $amber.StartCap=[System.Drawing.Drawing2D.LineCap]::Round
   $amber.EndCap=[System.Drawing.Drawing2D.LineCap]::Round
-  $center=[System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(43,76,255))
+  $center=[System.Drawing.SolidBrush]::new([System.Drawing.Color]::White)
+  $core=[System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(15,16,20))
+  $g.FillEllipse($core,[float]4,[float]4,[float]24,[float]24)
   $g.DrawEllipse($blue,[float]3.5,[float]3.5,[float]25,[float]25)
   $g.DrawArc($amber,[float]3.5,[float]3.5,[float]25,[float]25,[float]-90,[float]90)
   $g.FillEllipse($center,[float]12.5,[float]12.5,[float]7,[float]7)
@@ -31,7 +33,7 @@ function Save-Logo([string]$path, [int]$width, [int]$height, [double]$sizeFracti
   if (!(Test-Path $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
   $temp=$path+'.tmp'
   $bmp.Save($temp,[System.Drawing.Imaging.ImageFormat]::Png)
-  $center.Dispose();$blue.Dispose();$amber.Dispose();$g.Dispose();$bmp.Dispose()
+  $center.Dispose();$core.Dispose();$blue.Dispose();$amber.Dispose();$g.Dispose();$bmp.Dispose()
   Move-Item -Path $temp -Destination $path -Force
 }
 

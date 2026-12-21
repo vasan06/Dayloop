@@ -1,4 +1,5 @@
 import { ArrowDownToLine, ArrowRight, CircleAlert, CircleCheck, Download, ListChecks, PackageCheck, ShieldCheck } from "lucide-react";
+import DayLoopMark from "./DayLoopMark";
 import type { DownloadBytes } from "./AndroidUpdate";
 import "../styles/release-info.css";
 
@@ -42,7 +43,7 @@ export default function PendingUpdateNotes({
   const StateIcon = phase === "Verifying" ? ShieldCheck : ready && !busy ? CircleCheck : ArrowDownToLine;
   return <section className="release-entry pending-update" aria-label="DayLoop update">
     <header className="pending-update-heading">
-      <div className="pending-update-icon"><ArrowDownToLine size={20} aria-hidden="true"/></div>
+      <div className="pending-update-logo"><DayLoopMark size={32} /></div>
       <div>
         <h3>{required ? "Update required" : "Update available"}</h3>
         <p>{required ? "Install this update to continue. An in-place update keeps your workspace." : "See what’s changing before you install."}</p>

@@ -113,3 +113,5 @@
 .release-about p{margin:8px 0 12px}
 .release-pagination{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mute);font-size:12px}
 .release-pagination .btn{min-width:44px;min-height:44px;justify-content:center}
+
+.pending-update-logo{display:grid;place-items:center;flex:0 0 44px;min-height:44px}
