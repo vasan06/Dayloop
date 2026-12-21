@@ -30,13 +30,13 @@ for (const width of [320, 390]) test(`habit cards restore the full layout and eq
   );
   expect(layout.every(card=>!card.overflow),JSON.stringify(layout)).toBeTruthy();
   const commentBox=await cards.first().getByRole("button",{name:"Entries & comments"}).boundingBox();
-  for (const name of ["Input", "Skip", "Decline"]) {
+  for (const name of ["Check in"]) {
     const action = await cards.first().getByRole("button", { name, exact: true }).boundingBox();
     expect(action!.y).toBeCloseTo(commentBox!.y, 1);
   }
   const actionMetrics = await cards.first().locator(".habit-card-actions button").evaluateAll(buttons =>
     buttons.map(button => ({font: parseFloat(getComputedStyle(button).fontSize), fits: button.scrollWidth <= button.clientWidth})));
-  expect(actionMetrics).toHaveLength(4);
+  expect(actionMetrics).toHaveLength(2);
   expect(actionMetrics.every(({font, fits}) => font >= 12 && fits)).toBeTruthy();
   const progressBox=await cards.first().getByRole("button",{name:"View progress"}).boundingBox();
   expect(progressBox!.y).toBeGreaterThanOrEqual(commentBox!.y+commentBox!.height);

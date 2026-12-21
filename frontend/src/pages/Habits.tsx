@@ -7,7 +7,7 @@ import { useEffect as useNotificationEffect } from "react";
 import { useId, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../lib/api";
-import { Flame, Plus, Trash2, CheckCircle2, Circle, CalendarClock } from "lucide-react";
+import { Flame, Plus, Trash2, CheckCircle2, Circle, CalendarClock, CalendarCheck, ClipboardList, PencilLine, CircleMinus, CalendarX, ChevronRight, Check } from "lucide-react";
 import { Card, CardHead, ConfirmModal, Empty, ErrorBox, FormModal, Modal, PageHead, Progress, Skeleton, confetti, type FieldDef } from "../components/ui";
 import { HabitEntryNote } from "../components/HabitEntryNote";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
@@ -20,7 +20,7 @@ import type { Habit, HabitEntry } from "../lib/types";
 
 type CheckInOutcome = "completed" | "skipped" | "missed";
 
-type CheckInFormProps = { habit: Habit; entry?: HabitEntry; date?: string; initialOutcome?: CheckInOutcome; onClose: () => void };
+type CheckInFormProps = { habit: Habit; entry?: HabitEntry; date?: string; onClose: () => void };
 function useCheckInActions() {
   return { check: useCheckHabit(), clearEntry: useClearHabitEntry() };
 }
@@ -30,23 +30,23 @@ function HistoricalCheckIn(props: CheckInFormProps) {
   return <CheckInForm {...props} {...actions} />;
 }
 
-function CheckInForm({ habit, entry, date, initialOutcome = "completed", onClose, check, clearEntry }:
+function CheckInForm({ habit, entry, date, onClose, check, clearEntry }:
   CheckInFormProps & ReturnType<typeof useCheckInActions>) {
   const fieldId = useId();
   const [confirmClear, setConfirmClear] = useState(false);
   const selectedDate = date ?? entry?.entry_date.slice(0, 10) ?? habitToday(habit);
   const busy = check.isPending || clearEntry.isPending;
   const isToday = selectedDate === habitToday(habit);
-  const [outcome, setOutcome] = useState<CheckInOutcome>(entry?.status === "missed" || entry?.status === "skipped" ? entry.status : entry ? "completed" : initialOutcome);
+  const [outcome, setOutcome] = useState<CheckInOutcome | null>(entry?.status === "missed" || entry?.status === "skipped" ? entry.status : entry ? "completed" : null);
   const [value, setValue] = useState(entry?.value == null ? "" : String(entry.value));
-  const [note, setNote] = useState(entry?.note ?? "");
+  const [note, setNote] = useState(entry?.status === "skipped" ? "" : entry?.note ?? "");
   const [skipReason, setSkipReason] = useState(entry?.status === "skipped" ? entry.note ?? "" : "");
   const [validation, setValidation] = useState<string | null>(null);
   const takesAmount = habit.measurement_type === "quantity" || habit.measurement_type === "duration";
   const needsNote = habit.daily_note_required || habit.measurement_type === "text";
-  return <form aria-label="Edit historical check-in" onSubmit={e => {
+  return <form className="habit-check-in" aria-label={entry ? "Edit historical check-in" : "Log habit check-in"} aria-busy={busy} onSubmit={e => {
     e.preventDefault();
-    if (busy) return;
+    if (busy || !outcome || confirmClear) return;
     setValidation(null);
     if (outcome === "skipped" && !skipReason.trim()) return setValidation("Enter a reason for skipping this day.");
     if (outcome === "completed" && needsNote && !note.trim()) return setValidation("Enter a note for this check-in.");
@@ -56,23 +56,40 @@ function CheckInForm({ habit, entry, date, initialOutcome = "completed", onClose
       note: (outcome === "skipped" ? skipReason : note).trim() || undefined,
     }, { onSuccess: result => { if (!entry && selectedDate === habitToday(habit) && result.item?.status === "completed") confetti(); onClose(); } });
   }}>
-    <div className="row wrap habit-actions" role="group" aria-label="Check-in outcome">
-      {([["completed", "Input"], ["skipped", "Skip"], ["missed", "Decline"]] as const).map(([key, label]) =>
-        <button key={key} type="button" aria-pressed={outcome === key} disabled={busy}
-          className={`btn sm ${outcome === key ? "pri" : "ghost"}`}
-          onClick={() => { check.reset(); setValidation(null); setOutcome(key); }}>{label}</button>)}
+    <div className="habit-check-in-choice" role="group" aria-labelledby={fieldId + "-choice"}>
+      <h3 id={fieldId + "-choice"}>Choose an action</h3>
+      {([
+        ["completed", "Input", "Record what you did.", PencilLine],
+        ["skipped", "Skip", "Exclude this day and add a reason.", CircleMinus],
+        ["missed", "Decline", "Mark this day as not completed.", CalendarX],
+      ] as const).map(([key, label, hint, Icon]) => {
+        const active = outcome === key;
+        return <div key={key} className="habit-check-in-option" data-active={active}>
+          <button type="button" aria-expanded={active} aria-controls={fieldId + "-" + key}
+            aria-describedby={fieldId + "-" + key + "-hint"} disabled={busy || confirmClear}
+            className="habit-check-in-trigger" onClick={() => { check.reset(); setValidation(null); setOutcome(active ? null : key); }}>
+            <Icon size={18} aria-hidden="true" />
+            <span><strong>{label}</strong><small id={fieldId + "-" + key + "-hint"}>{hint}</small></span>
+            {active ? <Check size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
+          </button>
+          <div id={fieldId + "-" + key} hidden={!active} className="habit-check-in-fields">
+            {active && key === "completed" && takesAmount && <div className="field">
+              <label htmlFor={fieldId + "-amount"}>{habit.unit ? `Amount (${habit.unit})` : "Amount"}</label>
+              <input id={fieldId + "-amount"} type="number" min={0} step="0.01" required value={value}
+                disabled={busy} onChange={e => setValue(e.target.value)} />
+            </div>}
+            {active && (key === "skipped" || Boolean(entry) || !isToday || (key === "completed" && needsNote)) && <div className="field">
+              <label htmlFor={fieldId + "-note"}>{key === "skipped" ? "Why are you skipping this day?" : isToday && key === "completed" && needsNote ? "What did you do?" : "Note"}</label>
+              <textarea id={fieldId + "-note"} required={key === "skipped" || (key === "completed" && needsNote)}
+                value={key === "skipped" ? skipReason : note} disabled={busy}
+                onChange={e => key === "skipped" ? setSkipReason(e.target.value) : setNote(e.target.value)} />
+            </div>}
+            {active && key !== "skipped" && !entry && isToday && !(key === "completed" && (takesAmount || needsNote)) &&
+              <p className="mute">{key === "completed" ? "Save to mark this habit as complete." : "You can change this later from Entries."}</p>}
+          </div>
+        </div>;
+      })}
     </div>
-    {outcome === "completed" && takesAmount && <div className="field">
-      <label htmlFor={fieldId + "-amount"}>{habit.unit ? `Amount (${habit.unit})` : "Amount"}</label>
-      <input id={fieldId + "-amount"} type="number" min={0} step="0.01" required value={value}
-        disabled={busy} onChange={e => setValue(e.target.value)} />
-    </div>}
-    {(outcome === "skipped" || Boolean(entry) || !isToday || (outcome === "completed" && needsNote)) && <div className="field">
-      <label htmlFor={fieldId + "-note"}>{outcome === "skipped" ? "Why are you skipping this day?" : isToday && outcome === "completed" && needsNote ? "What did you do?" : "Note"}</label>
-      <textarea id={fieldId + "-note"} required={outcome === "skipped" || (outcome === "completed" && needsNote)}
-        value={outcome === "skipped" ? skipReason : note} disabled={busy}
-        onChange={e => outcome === "skipped" ? setSkipReason(e.target.value) : setNote(e.target.value)} />
-    </div>}
     {(validation || check.error) && <p role="alert">{validation ?? check.error?.message}</p>}
     {clearEntry.error && <p role="alert">{clearEntry.error.message}</p>}
     {entry && confirmClear && <div className="field">
@@ -82,15 +99,15 @@ function CheckInForm({ habit, entry, date, initialOutcome = "completed", onClose
         <button type="button" className="btn sm danger" disabled={busy} onClick={() => clearEntry.mutate({ id: habit.id, date: selectedDate }, { onSuccess: onClose })}>Confirm delete</button>
       </div>
     </div>}
-    <div className="row wrap">
+    <div className="habit-check-in-footer">
       {entry && !confirmClear && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => setConfirmClear(true)}>Delete entry</button>}
       <button type="button" className="btn sm ghost" onClick={onClose} disabled={busy}>Cancel</button>
-      <button className="btn sm pri" disabled={busy || confirmClear}>{check.isPending ? "Saving…" : entry ? "Save changes" : isToday ? "Save" : "Save entry"}</button>
+      {outcome && !confirmClear && <button className="btn sm pri" disabled={busy}>{check.isPending ? "Saving…" : entry ? "Save changes" : isToday ? "Save" : "Save entry"}</button>}
     </div>
   </form>;
 }
 
-function DatedCheckIn({ habit, initialOutcome, onClose }: { habit: Habit; initialOutcome: CheckInOutcome; onClose: () => void }) {
+function DatedCheckIn({ habit, onClose }: { habit: Habit; onClose: () => void }) {
   const today = habitToday(habit);
   const [date, setDate] = useState(today);
   const actions = useCheckInActions();
@@ -108,8 +125,8 @@ function DatedCheckIn({ habit, initialOutcome, onClose }: { habit: Habit; initia
   const unsavedStatus = dayStatus === "declined" ? "Declined (no saved check-in)"
     : dayStatus === "done" ? "Target met automatically (no saved check-in)"
     : dayStatus === "off" ? "Not scheduled (no saved check-in)" : "No saved check-in";
-  return <Modal title={`${initialOutcome === "skipped" ? "Skip" : initialOutcome === "missed" ? "Decline" : "Log"} ${habit.name}`} onClose={onClose}>
-    <div className="field">
+  return <Modal title={`Log ${habit.name}`} className="habit-check-in-dialog" onClose={() => { if (!busy) onClose(); }}>
+    <div className="field habit-check-in-date">
       <label htmlFor={id}>Entry date</label>
       <input id={id} type="date" value={date} max={today} required disabled={busy} onChange={e => {
         if (busy) return;
@@ -122,7 +139,7 @@ function DatedCheckIn({ habit, initialOutcome, onClose }: { habit: Habit; initia
       ? <p role="status">Checking for a saved entry…</p> : entries.isError
       ? <ErrorBox error={entries.error} retry={() => void entries.refetch()} /> : entries.data && <>
         <p className="mute sm" role="status">{date < today ? "Past date" : "Today"} · {entry ? "Editing a saved check-in" : unsavedStatus}</p>
-        <CheckInForm key={date + (entry ? ":saved" : ":new")} habit={habit} entry={entry} date={date} initialOutcome={initialOutcome} onClose={onClose} {...actions} />
+        <CheckInForm key={date + (entry ? ":saved" : ":new")} habit={habit} entry={entry} date={date} onClose={onClose} {...actions} />
       </>}
   </Modal>;
 }
@@ -181,23 +198,26 @@ function frequencyOf(habit: Habit): string {
   return "custom";
 }
 
+const usesMeasurement = (v: Record<string, string>) => v.measurement_type === "quantity" || v.measurement_type === "duration";
+const monthlyReminder = (v: Record<string, string>) => v.reminder === "monthly_once" || v.reminder === "monthly_twice";
+
 function habitFields(): FieldDef[] {
   return [
-    { name: "name", label: "Title", required: true, placeholder: "Read, walk, drink water…" },
-    { name: "icon", label: "Habit icon", type: "select", options: habitIconOptions },
-    { name: "question", label: "Question", placeholder: "Did you complete it today?", required: true },
-    { name: "description", label: "What it is and why", type: "textarea" },
-    { name: "measurement_type", label: "Type", type: "select", options: [["boolean", "Checklist / Yes–No"], ["quantity", "Measurable"], ["duration", "Measurable duration"], ["text", "Text / note"]], half: true },
-    { name: "unit", label: "Unit", type: "select", options: [["", "None"], ["number", "Number"], ["todo", "Todo list"], ["alphabets", "Alphabets"], ["minutes", "Minutes"], ["pages", "Pages"], ["custom", "Other"]], half: true },
-    { name: "target_value", label: "Target value", type: "number", step: "0.01", min: 0, half: true },
-    { name: "target_type", label: "Target", type: "select", options: [["at_least", "At least"], ["at_most", "At most"]], half: true },
-    { name: "frequency", label: "Frequency", type: "select", options: [["daily", "Every day"], ["weekdays", "Monday–Friday"], ["weekends", "Saturday and Sunday"], ["custom", "Custom weekdays"]], half: true },
-    { name: "custom_weekdays", label: "Custom weekdays", placeholder: "Mon, Wed, Fri", half: true },
-    { name: "reminder", label: "Reminder", type: "select", options: [["none", "None"], ["daily", "Daily"], ["monthly_once", "Monthly once"], ["monthly_twice", "Monthly twice"], ["custom", "Custom weekdays"]], half: true },
-    { name: "reminder_time", label: "Reminder time", type: "time", half: true },
-    { name: "reminder_days", label: "Monthly day(s)", placeholder: "1, 15", half: true },
-    { name: "reminder_weekdays", label: "Reminder weekdays", placeholder: "Tue, Thu", half: true },
-    { name: "daily_note_required", label: "Daily note", type: "select", options: [["no", "Optional"], ["yes", "Required"]], half: true },
+    { section: "Basics", name: "name", label: "Title", required: true, placeholder: "Read, walk, drink water…" },
+    { section: "Basics", name: "icon", label: "Habit icon", type: "select", options: habitIconOptions },
+    { section: "Basics", name: "question", label: "Question", placeholder: "Did you complete it today?", required: true },
+    { section: "Basics", name: "description", label: "What it is and why", type: "textarea" },
+    { section: "Check-in", name: "measurement_type", label: "Type", type: "select", options: [["boolean", "Checklist / Yes–No"], ["quantity", "Measurable"], ["duration", "Measurable duration"], ["text", "Text / note"]] },
+    { section: "Check-in", name: "unit", label: "Unit", type: "select", options: [["", "None"], ["number", "Number"], ["todo", "Todo list"], ["alphabets", "Alphabets"], ["minutes", "Minutes"], ["pages", "Pages"], ["custom", "Other"]], visibleWhen: usesMeasurement },
+    { section: "Check-in", name: "target_value", label: "Target value", type: "number", step: "0.01", min: 0, half: true, visibleWhen: usesMeasurement },
+    { section: "Check-in", name: "target_type", label: "Target", type: "select", options: [["at_least", "At least"], ["at_most", "At most"]], half: true, visibleWhen: usesMeasurement },
+    { section: "Check-in", name: "daily_note_required", label: "Daily note", type: "select", options: [["no", "Optional"], ["yes", "Required"]], visibleWhen: v => v.measurement_type !== "text" },
+    { section: "Schedule", name: "frequency", label: "Frequency", type: "select", options: [["daily", "Every day"], ["weekdays", "Monday–Friday"], ["weekends", "Saturday and Sunday"], ["custom", "Custom weekdays"]] },
+    { section: "Schedule", name: "custom_weekdays", label: "Custom weekdays", placeholder: "Mon, Wed, Fri", required: true, visibleWhen: v => v.frequency === "custom" },
+    { section: "Schedule", name: "reminder", label: "Reminder", type: "select", options: [["none", "None"], ["daily", "Daily"], ["monthly_once", "Monthly once"], ["monthly_twice", "Monthly twice"], ["custom", "Custom weekdays"]] },
+    { section: "Schedule", name: "reminder_time", label: "Reminder time", type: "time", visibleWhen: v => v.reminder !== "none" },
+    { section: "Schedule", name: "reminder_days", label: "Monthly day(s)", placeholder: "1, 15", required: true, visibleWhen: monthlyReminder },
+    { section: "Schedule", name: "reminder_weekdays", label: "Reminder weekdays", placeholder: "Tue, Thu", required: true, visibleWhen: v => v.reminder === "custom" },
   ];
 }
 
@@ -214,9 +234,9 @@ function habitPayload(v: Record<string, string>) {
     question: v.question.trim(),
     description: v.description,
     measurement_type: v.measurement_type,
-    target_value: v.target_value ? Number(v.target_value) : null,
-    target_type: v.target_type,
-    unit: v.unit || null,
+    target_value: usesMeasurement(v) && v.target_value ? Number(v.target_value) : null,
+    target_type: usesMeasurement(v) ? v.target_type : "at_least",
+    unit: usesMeasurement(v) ? v.unit || null : null,
     schedule_type: scheduleType,
     schedule_config: scheduleType === "daily" ? {} : { weekdays: scheduleDays },
     frequency_config: { icon: v.icon, type: v.frequency, weekdays: scheduleDays },
@@ -270,15 +290,12 @@ export default function Habits() {
   const habits = useHabits();
   const insights = useHabitInsights(7);
   const create = useCreateHabit();
-  const check = useCheckHabit();
   const clear = useClearHabitEntry();
   const remove = useDeleteHabit();
   const update = useUpdateHabit();
   const { isNew, closeNew, showNew, submit } = useCollectionCreate();
   const [deleting, setDeleting] = useState<Habit | null>(null);
   const [logging, setLogging] = useWorkspaceState<Habit | null>("logging", null);
-  const [skipping, setSkipping] = useWorkspaceState<Habit | null>("skipping", null);
-  const [declining, setDeclining] = useWorkspaceState<Habit | null>("declining", null);
   const [editing, setEditing] = useWorkspaceState<Habit | null>("editing", null);
   const [commentHabit, setCommentHabit] = useState<Habit | null>(null);
   const [historyOpen, setHistoryOpen] = useWorkspaceState<Set<string>>("historyOpen", () => new Set());
@@ -329,10 +346,12 @@ export default function Habits() {
             <div className="habit-detail-progress"><Progress value={h.consistency_30d} label={h.name + " consistency"} detail={`${Math.round(h.consistency_30d * h.scheduled_days_30d / 100)} of ${h.scheduled_days_30d} eligible days completed in the last 30 days. Skipped days are excluded.`} />
             <div className="row sb sm mute" style={{ margin: "8px 0 12px" }}><span>30-day consistency</span><b className="num">{h.consistency_30d}%</b></div></div>
             <div className="habit-actions habit-card-actions">
-              <button className="btn sm pri" disabled={check.isPending} onClick={() => {check.reset();setLogging(h);}}>Input</button>
-              <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setDeclining(h);}}>Decline</button>
-              <button className="btn sm ghost" disabled={check.isPending} onClick={() => {check.reset();setSkipping(h);}}>Skip</button>
-              <button type="button" className="btn sm habit-entries-trigger" aria-label="Entries &amp; comments" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>Entries</button>
+              <button type="button" className="btn pri" aria-haspopup="dialog" onClick={() => setLogging(h)}>
+                <CalendarCheck size={16} aria-hidden="true" />{h.today_status && h.today_status !== "pending" ? "Edit check-in" : "Check in"}
+              </button>
+              <button type="button" className="btn habit-entries-trigger" aria-label="Entries &amp; comments" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>
+                <ClipboardList size={16} aria-hidden="true" />Entries
+              </button>
             </div>
             <button type="button" className="habit-history-toggle" aria-expanded={historyOpen.has(h.id)} onClick={() => setHistoryOpen((current) => { const next = new Set(current); next.has(h.id) ? next.delete(h.id) : next.add(h.id); return next; })}>{historyOpen.has(h.id) ? "Hide progress" : "View progress"}</button>
             {historyOpen.has(h.id) && <div className="habit-history-panel"><HabitHistory habit={h} today={habitToday(h)} /></div>}
@@ -353,9 +372,7 @@ export default function Habits() {
         initial={habitInitial(editing)}
         fields={habitFields()}
         onSubmit={(v) => update.mutate({ id: editing.id, ...habitPayload(v) }, { onSuccess: () => setEditing(null) })} />}
-      {logging && <DatedCheckIn habit={logging} initialOutcome="completed" onClose={() => setLogging(null)} />}
-      {skipping && <DatedCheckIn habit={skipping} initialOutcome="skipped" onClose={() => setSkipping(null)} />}
-      {declining && <DatedCheckIn habit={declining} initialOutcome="missed" onClose={() => setDeclining(null)} />}
+      {logging && <DatedCheckIn habit={logging} onClose={() => setLogging(null)} />}
       {deleting && <ConfirmModal title="Archive habit?" body={`“${deleting.name}” will be archived. Your history is kept.`} confirm="Archive" busy={remove.isPending} error={remove.error} onConfirm={() => remove.mutateAsync(deleting.id)} onClose={() => setDeleting(null)} />}
     </>
   );
