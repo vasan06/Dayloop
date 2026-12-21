@@ -1,5 +1,7 @@
 import { useStreakOverview } from "../hooks/data";
 import StreakTimeline from "./StreakTimeline";
+import { Card, PageHead } from "./ui";
+import "../styles/streak-history.css";
 
 export default function StreakHistoryContent() {
   const overview = useStreakOverview();
@@ -10,8 +12,8 @@ export default function StreakHistoryContent() {
 }
 
 export function StreakHistoryPage() {
-  return <section aria-labelledby="streak-history-heading" className="streak-history-page">
-    <h1 id="streak-history-heading">Streak history</h1>
-    <StreakHistoryContent />
+  return <section aria-label="Streak history" className="streak-history-page">
+    <PageHead title="Streak history" sub="See your habit activity and past check-ins." />
+    <Card className="streak-history-surface"><StreakHistoryContent /></Card>
   </section>;
 }
