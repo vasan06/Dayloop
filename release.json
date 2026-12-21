@@ -1,10 +1,22 @@
 {
-  "version": "1.3.4",
-  "build": 36,
+  "version": "1.3.5",
+  "build": 37,
   "releases": [
     {
-      "version": "1.3.4",
+      "version": "1.3.5",
       "status": "In development",
+      "changes": [
+        "Habits: Start from one check-in action. Pick Input, Skip, or Decline to reveal the right fields, and edit earlier entries by date.",
+        "Creation forms: Options appear as individual buttons. Forms reveal fields relevant to the current selection.",
+        "Finance: Cleaner income, expense, and balance totals, search and filters on one row, and a bordered transaction ledger that fits on phones. UPI allocations are labeled without pool terminology.",
+        "Savings: Track deposits and withdrawals separately from Cash, UPI, daily transactions, and the passbook. Select the eye icon to show the balance and history.",
+        "Dashboard and history: Switch charts between 7 and 30 days and use Streak History on the same themed surface as the rest of DayLoop.",
+        "Branding: Update artwork no longer has a black backing. Android alert paths use the dedicated DayLoop notification glyph."
+      ]
+    },
+    {
+      "version": "1.3.4",
+      "status": "Released",
       "changes": [
         "Habits: Past scheduled days without a check-in show Declined after midnight in the habit’s timezone. You can still add, edit or clear a check-in for that date. Input, Decline, Skip and Entries fit on one mobile row.",
         "Android task reminders: Input opens a task draft, Skip dismisses that reminder, and Reschedule moves its due time. The old Complete and Clear buttons are removed from task reminders.",
@@ -296,5 +308,5 @@
       ]
     }
   ],
-  "androidVersionCode": 54
+  "androidVersionCode": 55
 }
