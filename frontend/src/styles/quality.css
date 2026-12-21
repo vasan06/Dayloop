@@ -1818,3 +1818,10 @@ button:disabled { cursor: not-allowed; }
   text-underline-offset: 2px;
   cursor: pointer;
 }
+
+.cal-next-card .cal-side-head { margin-bottom: 12px; }
+.cal-next-card .cal-upcoming-row { min-height: 48px !important; padding: 8px 10px !important; margin-top: 6px; gap: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.cal-next-card .cal-upcoming-row > span { flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+.cal-next-card .cal-upcoming-row > i { background: var(--card); padding: 0 8px; white-space: nowrap; font-size: 11px; }
+.cal-next-card .cal-upcoming-row.active { border-color: var(--acc); background: var(--acc-soft); }
+.cal-next-card .cal-upcoming-row:focus-visible { outline: 2px solid var(--acc); outline-offset: -3px; }
