@@ -487,7 +487,7 @@ test("All accounts lists individual passbooks and keeps general allocations sepa
     }});
   });
   await page.goto("/finance");
-  const breakdown = page.getByRole("region", {name:"UPI account breakdown"});
+  const breakdown = page.getByRole("region", {name:"Individual UPI ledgers"});
   const general = breakdown.getByText("General allocation this month");
   await expect(general).toBeVisible();
   await expect(general.locator("..")).toContainText("₹100");

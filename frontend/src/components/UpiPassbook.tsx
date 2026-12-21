@@ -73,7 +73,8 @@ export default function UpiPassbook({ month, monthLabel, currency }: { month: st
     </>}
     {!account && (accountPage.count > 0 || showGeneral) &&
       <section className="passbook-breakdown" aria-labelledby={breakdownId}>
-        <h3 id={breakdownId}>UPI account breakdown</h3>
+        <h3 id={breakdownId}>Individual UPI ledgers</h3>
+        {accountPage.count > 0 && <p className="mute sm">Each ledger starts with its own first allocation.</p>}
         {showGeneral && <p className="passbook-general">
           <span>General allocation this month</span><strong>{money(data?.editable_deposit, currency)}</strong>
         </p>}
