@@ -115,3 +115,5 @@
 .release-pagination .btn{min-width:44px;min-height:44px;justify-content:center}
 
 .pending-update-logo{display:grid;place-items:center;flex:0 0 44px;min-height:44px}
+
+.release-manual-download{display:grid;gap:4px;padding:0 13px 13px}.release-manual-download a{display:inline-flex;align-items:center;gap:5px;width:fit-content;color:var(--acc);font-size:12px;font-weight:650;text-decoration:underline;text-underline-offset:3px}.release-manual-download small{font-size:11px;color:var(--mute)}
