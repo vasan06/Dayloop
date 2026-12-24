@@ -12,6 +12,8 @@ on:
       - '.github/workflows/windows-desktop.yml'
       - 'scripts/build_windows_signed.ps1'
       - 'scripts/windows_update_manifest.py'
+      - 'scripts/windows_signing_config.py'
+      - 'scripts/tests/test_windows_signing_config.py'
       - 'scripts/tests/test_windows_release.py'
   push:
     branches: [main]

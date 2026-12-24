@@ -12,14 +12,29 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not create a temporary fixture signing key.' }
     $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content -Raw $key).Trim()
     $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $fixturePassword
-    $pubkey = (Get-Content -Raw "$key.pub").Trim()
+    $env:DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY = (Get-Content -Raw "$key.pub").Trim()
   } else {
     if (-not $env:DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY -or -not $env:TAURI_SIGNING_PRIVATE_KEY -or -not $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD) {
       throw 'Configure the protected dayloop-windows-release environment signing keys before publishing a real installer.'
     }
-    $pubkey = $env:DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY.Trim()
   }
-  if ($pubkey -notmatch '^[A-Za-z0-9+/=]+$') { throw 'Invalid Tauri public signing key.' }
+  # Capture the normalized key pair; do not log or echo this response.
+  $normalizedJson = python (Join-Path $PSScriptRoot 'windows_signing_config.py')
+  if ($LASTEXITCODE -ne 0) { throw 'Signing-key format preflight failed; check the exact secret and variable values.' }
+  $normalized = $normalizedJson | ConvertFrom-Json
+  $env:TAURI_SIGNING_PRIVATE_KEY = $normalized.private
+  $pubkey = $normalized.public
+  $env:DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY = $pubkey
+  $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD.TrimEnd([char[]]"`r`n")
+  Remove-Variable normalized,normalizedJson
+  # Check the actual key/passphrase before compiling any Rust or packaging NSIS.
+  $probe = Join-Path $folder 'signing-probe.txt'
+  Set-Content -Path $probe -Value 'DayLoop Windows signing check' -Encoding ascii
+  npm exec -- tauri signer sign $probe | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'Signing preflight failed; confirm the key and password came from the same generated pair.' }
+  python (Join-Path $PSScriptRoot 'windows_signing_config.py') "$probe.sig"
+  if ($LASTEXITCODE -ne 0) { throw 'Signing preflight public-key identity mismatch.' }
+  Write-Host 'Updater signing preflight passed.'
   $config = Join-Path $folder 'updater.json'
   @{ plugins = @{ updater = @{ pubkey = $pubkey } } } | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $config
   npm run build -- --config $config
