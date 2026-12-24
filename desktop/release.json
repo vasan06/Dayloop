@@ -1,0 +1,10 @@
+{
+  "version": "1.4.1",
+  "build": 41,
+  "status": "Web / Windows preview",
+  "changes": [
+    "Web: adaptive workspace grids, consistent spacing, aligned charts and ledger panels, compact calendar and responsive account and settings menus.",
+    "Web: release history is accessible from the sidebar DayLoop logo; phone-sized and native Android layouts remain unchanged.",
+    "Windows: publish a separately versioned unsigned installer and SHA-256 checksums without replacing the Android release. Google sign-in, API CORS and device acceptance are still pending."
+  ]
+}

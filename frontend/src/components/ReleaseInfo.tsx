@@ -4,7 +4,15 @@ import { useAndroidUpdate } from "./AndroidUpdate";
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, GitCommitHorizontal, History, Sparkles } from "lucide-react";
 import { Modal } from "./ui";
 import PendingUpdateNotes from "./PendingUpdateNotes";
-import release from "../../../release.json";
+import { Capacitor } from "@capacitor/core";
+import androidRelease from "../../../release.json";
+import desktopRelease from "../../../desktop/release.json";
+
+// A web/Windows patch must not advertise a new Android package.
+const release = Capacitor.isNativePlatform() ? androidRelease : {
+  version: desktopRelease.version, build: desktopRelease.build,
+  releases: [desktopRelease, ...androidRelease.releases.filter(entry => entry.version !== desktopRelease.version)],
+};
 import "../styles/release-info.css";
 
 const PAGE_SIZE = 3;
