@@ -31,8 +31,8 @@ jobs:
       VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
       VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -70,7 +70,7 @@ jobs:
           Copy-Item $installers[0].FullName dist/windows/DayLoop-Windows-Setup.exe
           $hash = (Get-FileHash dist/windows/DayLoop-Windows-Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  DayLoop-Windows-Setup.exe" | Set-Content -Encoding ascii dist/windows/SHA256SUMS.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: DayLoop-Windows-preview
           path: dist/windows/
@@ -86,8 +86,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           name: DayLoop-Windows-preview
           path: dist/windows

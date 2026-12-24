@@ -28,3 +28,8 @@ class WindowsReleaseTest(unittest.TestCase):
         self.assertIn("DayLoop-Windows-Setup.exe", workflow)
         self.assertIn("SHA256SUMS.txt", workflow)
         self.assertNotIn("DayLoop.apk", workflow)
+
+    def test_windows_actions_use_node24_runtime(self):
+        workflow = (ROOT / ".github/workflows/windows-desktop.yml").read_text()
+        for action in ("checkout@v5", "setup-node@v5", "upload-artifact@v6", "download-artifact@v7"):
+            self.assertIn(f"actions/{action}", workflow)
