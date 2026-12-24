@@ -7,9 +7,8 @@ import { useEffect as useNotificationEffect } from "react";
 import { useId, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "../lib/api";
-import { Flame, Plus, Trash2, CheckCircle2, Circle, CalendarClock, CalendarCheck, ClipboardList, PencilLine, CircleMinus, CalendarX, ChevronRight, Check } from "lucide-react";
+import { Flame, Plus, Trash2, CheckCircle2, Circle, CalendarClock } from "lucide-react";
 import { Card, CardHead, ConfirmModal, Empty, ErrorBox, FormModal, Modal, PageHead, Progress, Skeleton, confetti, type FieldDef } from "../components/ui";
-import { HabitEntryNote } from "../components/HabitEntryNote";
 import { MonthNavigation, useHistoryMonth } from "../components/MonthNavigation";
 import { HabitProgressChart, Heatmap } from "../components/charts";
 import { useClearHabitEntry, useCheckHabit, useCreateHabit, useDeleteHabit, useHabitEntries, useHabitInsights, useHabits, useUpdateHabit } from "../hooks/data";
@@ -20,30 +19,20 @@ import type { Habit, HabitEntry } from "../lib/types";
 
 type CheckInOutcome = "completed" | "skipped" | "missed";
 
-// Some cached and older clients use "pending" for the absence of a check-in.
-function hasRecordedCheckIn(habit: Habit) {
-  const state = habit.today_status;
-  return Boolean(habit.completed_today || state === "completed" || state === "skipped" || state === "missed" || state === "failed");
-}
-
-type CheckInFormProps = { habit: Habit; entry?: HabitEntry; date?: string; onClose: () => void };
+const checkInStatusLabel = { completed: "Completed", skipped: "Skipped", missed: "Declined", failed: "Target not reached" };
+type CheckInFormProps = { habit: Habit; entry?: HabitEntry; date?: string; outcome: CheckInOutcome; onClose: () => void };
 function useCheckInActions() {
   return { check: useCheckHabit(), clearEntry: useClearHabitEntry() };
 }
 
-function HistoricalCheckIn(props: CheckInFormProps) {
-  const actions = useCheckInActions();
-  return <CheckInForm {...props} {...actions} />;
-}
-
-function CheckInForm({ habit, entry, date, onClose, check, clearEntry }:
+function CheckInForm({ habit, entry, date, outcome, onClose, check, clearEntry }:
   CheckInFormProps & ReturnType<typeof useCheckInActions>) {
   const fieldId = useId();
   const [confirmClear, setConfirmClear] = useState(false);
   const selectedDate = date ?? entry?.entry_date.slice(0, 10) ?? habitToday(habit);
   const busy = check.isPending || clearEntry.isPending;
   const isToday = selectedDate === habitToday(habit);
-  const [outcome, setOutcome] = useState<CheckInOutcome | null>(entry?.status === "missed" || entry?.status === "skipped" ? entry.status : entry ? "completed" : null);
+
   const [value, setValue] = useState(entry?.value == null ? "" : String(entry.value));
   const [note, setNote] = useState(entry?.status === "skipped" ? "" : entry?.note ?? "");
   const [skipReason, setSkipReason] = useState(entry?.status === "skipped" ? entry.note ?? "" : "");
@@ -52,7 +41,7 @@ function CheckInForm({ habit, entry, date, onClose, check, clearEntry }:
   const needsNote = habit.daily_note_required || habit.measurement_type === "text";
   return <form className="habit-check-in" aria-label={entry ? "Edit historical check-in" : "Log habit check-in"} aria-busy={busy} onSubmit={e => {
     e.preventDefault();
-    if (busy || !outcome || confirmClear) return;
+    if (busy || confirmClear) return;
     setValidation(null);
     if (outcome === "skipped" && !skipReason.trim()) return setValidation("Enter a reason for skipping this day.");
     if (outcome === "completed" && needsNote && !note.trim()) return setValidation("Enter a note for this check-in.");
@@ -62,39 +51,19 @@ function CheckInForm({ habit, entry, date, onClose, check, clearEntry }:
       note: (outcome === "skipped" ? skipReason : note).trim() || undefined,
     }, { onSuccess: result => { if (!entry && selectedDate === habitToday(habit) && result.item?.status === "completed") confetti(); onClose(); } });
   }}>
-    <div className="habit-check-in-choice" role="group" aria-labelledby={fieldId + "-choice"}>
-      <h3 id={fieldId + "-choice"}>Choose an action</h3>
-      {([
-        ["completed", "Input", "Record what you did.", PencilLine],
-        ["skipped", "Skip", "Exclude this day and add a reason.", CircleMinus],
-        ["missed", "Decline", "Mark this day as not completed.", CalendarX],
-      ] as const).map(([key, label, hint, Icon]) => {
-        const active = outcome === key;
-        return <div key={key} className="habit-check-in-option" data-active={active}>
-          <button type="button" aria-expanded={active} aria-controls={fieldId + "-" + key}
-            aria-label={label} aria-describedby={fieldId + "-" + key + "-hint"} disabled={busy || confirmClear}
-            className="habit-check-in-trigger" onClick={() => { check.reset(); setValidation(null); setOutcome(active ? null : key); }}>
-            <Icon size={18} aria-hidden="true" />
-            <span><strong>{label}</strong><small id={fieldId + "-" + key + "-hint"}>{hint}</small></span>
-            {active ? <Check size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
-          </button>
-          <div id={fieldId + "-" + key} hidden={!active} className="habit-check-in-fields">
-            {active && key === "completed" && takesAmount && <div className="field">
-              <label htmlFor={fieldId + "-amount"}>{habit.unit ? `Amount (${habit.unit})` : "Amount"}</label>
-              <input id={fieldId + "-amount"} type="number" min={0} step="0.01" required value={value}
-                disabled={busy} onChange={e => setValue(e.target.value)} />
-            </div>}
-            {active && (key === "skipped" || Boolean(entry) || !isToday || (key === "completed" && needsNote)) && <div className="field">
-              <label htmlFor={fieldId + "-note"}>{key === "skipped" ? "Why are you skipping this day?" : isToday && key === "completed" && needsNote ? "What did you do?" : "Note"}</label>
-              <textarea id={fieldId + "-note"} required={key === "skipped" || (key === "completed" && needsNote)}
-                value={key === "skipped" ? skipReason : note} disabled={busy}
-                onChange={e => key === "skipped" ? setSkipReason(e.target.value) : setNote(e.target.value)} />
-            </div>}
-            {active && key !== "skipped" && !entry && isToday && !(key === "completed" && (takesAmount || needsNote)) &&
-              <p className="mute">{key === "completed" ? "Save to mark this habit as complete." : "You can change this later from Entries."}</p>}
-          </div>
-        </div>;
-      })}
+    <div className="habit-check-in-fields">
+      {outcome === "completed" && takesAmount && <div className="field">
+        <label htmlFor={fieldId + "-amount"}>{habit.unit ? `Amount (${habit.unit})` : "Amount"}</label>
+        <input id={fieldId + "-amount"} type="number" min={0} step="0.01" required value={value}
+          disabled={busy} onChange={e => setValue(e.target.value)} />
+      </div>}
+      <div className="field">
+        <label htmlFor={fieldId + "-note"}>{outcome === "skipped" ? "Why are you skipping this day?" : isToday && outcome === "completed" && needsNote ? "What did you do?" : "Note"}</label>
+        <textarea id={fieldId + "-note"} required={outcome === "skipped" || (outcome === "completed" && needsNote)}
+          value={outcome === "skipped" ? skipReason : note} disabled={busy || confirmClear}
+          onChange={e => outcome === "skipped" ? setSkipReason(e.target.value) : setNote(e.target.value)} />
+      </div>
+      {outcome === "missed" && <p className="mute">Save to mark this date as not completed.</p>}
     </div>
     {(validation || check.error) && <p role="alert">{validation ?? check.error?.message}</p>}
     {clearEntry.error && <p role="alert">{clearEntry.error.message}</p>}
@@ -106,14 +75,14 @@ function CheckInForm({ habit, entry, date, onClose, check, clearEntry }:
       </div>
     </div>}
     <div className="habit-check-in-footer">
-      {entry && !confirmClear && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => setConfirmClear(true)}>Delete entry</button>}
+      {entry && outcome === "completed" && !confirmClear && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => setConfirmClear(true)}>Delete entry</button>}
       <button type="button" className="btn sm ghost" onClick={onClose} disabled={busy}>Cancel</button>
       {outcome && !confirmClear && <button className="btn sm pri" disabled={busy}>{check.isPending ? "Saving…" : entry ? "Save changes" : isToday ? "Save" : "Save entry"}</button>}
     </div>
   </form>;
 }
 
-function DatedCheckIn({ habit, onClose }: { habit: Habit; onClose: () => void }) {
+function DatedCheckIn({ habit, outcome, onClose }: { habit: Habit; outcome: CheckInOutcome; onClose: () => void }) {
   const today = habitToday(habit);
   const [date, setDate] = useState(today);
   const actions = useCheckInActions();
@@ -131,7 +100,7 @@ function DatedCheckIn({ habit, onClose }: { habit: Habit; onClose: () => void })
   const unsavedStatus = dayStatus === "declined" ? "Declined (no saved check-in)"
     : dayStatus === "done" ? "Target met automatically (no saved check-in)"
     : dayStatus === "off" ? "Not scheduled (no saved check-in)" : "No saved check-in";
-  return <Modal title={`Log ${habit.name}`} className="habit-check-in-dialog" onClose={() => { if (!busy) onClose(); }}>
+  return <Modal title={`${outcome === "skipped" ? "Skip" : outcome === "missed" ? "Decline" : "Log"} ${habit.name}`} className="habit-check-in-dialog" onClose={() => { if (!busy) onClose(); }}>
     <div className="field habit-check-in-date">
       <label htmlFor={id}>Entry date</label>
       <input id={id} type="date" value={date} max={today} required disabled={busy} onChange={e => {
@@ -145,7 +114,8 @@ function DatedCheckIn({ habit, onClose }: { habit: Habit; onClose: () => void })
       ? <p role="status">Checking for a saved entry…</p> : entries.isError
       ? <ErrorBox error={entries.error} retry={() => void entries.refetch()} /> : entries.data && <>
         <p className="mute sm" role="status">{date < today ? "Past date" : "Today"} · {entry ? "Editing a saved check-in" : unsavedStatus}</p>
-        <CheckInForm key={date + (entry ? ":saved" : ":new")} habit={habit} entry={entry} date={date} onClose={onClose} {...actions} />
+        {entry && <p className="mute sm">Saved status: {checkInStatusLabel[entry.status]}</p>}
+        <CheckInForm key={date + (entry ? ":saved" : ":new")} habit={habit} entry={entry} date={date} outcome={outcome} onClose={onClose} {...actions} />
       </>}
   </Modal>;
 }
@@ -153,7 +123,6 @@ function DatedCheckIn({ habit, onClose }: { habit: Habit; onClose: () => void })
 function HabitHistory({ habit, today, entriesOnly = false }: { habit: Habit; today: string; entriesOnly?: boolean }) {
   const entries = useHabitEntries(habit.id);
   const month = useHistoryMonth(today);
-  const [editingDate, setEditingDate] = useState<string | null>(null);
   const days = Array.from({ length: month.end.getDate() }, (_, index) => addDays(month.start, index));
   const recorded = entries.data ?? [];
   const byDate = new Map(recorded.map(entry => [entry.entry_date.slice(0, 10), entry]));
@@ -180,13 +149,10 @@ function HabitHistory({ habit, today, entriesOnly = false }: { habit: Habit; tod
           <time dateTime={date}>{new Date(date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</time>
           <span className="habit-record-outcome" data-outcome={entry.status}>{status}</span>
         </div>
-        {entry.value != null && <small className="mute">{entry.value}{habit.unit ? " " + habit.unit : ""}</small>}
-        {editingDate === date ? <HistoricalCheckIn habit={habit} entry={entry} onClose={() => setEditingDate(null)} /> : <>
-        <button className="btn sm ghost" type="button" aria-label={`Edit check-in for ${date}`}
-          onClick={() => setEditingDate(date)}>Edit check-in</button>
-        <HabitEntryNote id={habit.id} date={date} note={entry.note}
-          required={entry.status === "skipped" || (entry.status === "completed" && (habit.daily_note_required || habit.measurement_type === "text"))} />
-        </>}
+        <dl className="habit-history-data">
+          {entry.value != null && <div><dt>Amount</dt><dd>{entry.value}{habit.unit ? " " + habit.unit : ""}</dd></div>}
+          <div><dt>{entry.status === "skipped" ? "Reason" : "Note"}</dt><dd>{entry.note || "No note entered"}</dd></div>
+        </dl>
       </div>;
     })}
   </>;
@@ -301,7 +267,7 @@ export default function Habits() {
   const update = useUpdateHabit();
   const { isNew, closeNew, showNew, submit } = useCollectionCreate();
   const [deleting, setDeleting] = useState<Habit | null>(null);
-  const [logging, setLogging] = useWorkspaceState<Habit | null>("logging", null);
+  const [logging, setLogging] = useState<{habit: Habit; outcome: CheckInOutcome} | null>(null);
   const [editing, setEditing] = useWorkspaceState<Habit | null>("editing", null);
   const [commentHabit, setCommentHabit] = useState<Habit | null>(null);
   const [historyOpen, setHistoryOpen] = useWorkspaceState<Set<string>>("historyOpen", () => new Set());
@@ -352,21 +318,19 @@ export default function Habits() {
             <div className="habit-detail-progress"><Progress value={h.consistency_30d} label={h.name + " consistency"} detail={`${Math.round(h.consistency_30d * h.scheduled_days_30d / 100)} of ${h.scheduled_days_30d} eligible days completed in the last 30 days. Skipped days are excluded.`} />
             <div className="row sb sm mute" style={{ margin: "8px 0 12px" }}><span>30-day consistency</span><b className="num">{h.consistency_30d}%</b></div></div>
             <div className="habit-actions habit-card-actions">
-              <button type="button" className="btn pri" aria-haspopup="dialog" onClick={() => setLogging(h)}>
-                <CalendarCheck size={16} aria-hidden="true" />{hasRecordedCheckIn(h) ? "Edit check-in" : "Check in"}
-              </button>
-              <button type="button" className="btn habit-entries-trigger" aria-label="Entries &amp; comments" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>
-                <ClipboardList size={16} aria-hidden="true" />Entries
-              </button>
+              <button type="button" className="btn pri" aria-haspopup="dialog" onClick={() => setLogging({habit:h,outcome:"completed"})}>Input</button>
+              <button type="button" className="btn ghost" aria-haspopup="dialog" onClick={() => setLogging({habit:h,outcome:"skipped"})}>Skip</button>
+              <button type="button" className="btn ghost" aria-haspopup="dialog" onClick={() => setLogging({habit:h,outcome:"missed"})}>Decline</button>
+              <button type="button" className="btn ghost habit-history-toggle" aria-label={historyOpen.has(h.id) ? "Hide progress" : "View progress"} aria-expanded={historyOpen.has(h.id)} onClick={() => setHistoryOpen((current) => { const next = new Set(current); next.has(h.id) ? next.delete(h.id) : next.add(h.id); return next; })}>Progress</button>
+              <button type="button" className="btn ghost habit-entries-trigger" aria-haspopup="dialog" onClick={() => setCommentHabit(h)}>History</button>
             </div>
-            <button type="button" className="habit-history-toggle" aria-expanded={historyOpen.has(h.id)} onClick={() => setHistoryOpen((current) => { const next = new Set(current); next.has(h.id) ? next.delete(h.id) : next.add(h.id); return next; })}>{historyOpen.has(h.id) ? "Hide progress" : "View progress"}</button>
             {historyOpen.has(h.id) && <div className="habit-history-panel"><HabitHistory habit={h} today={habitToday(h)} /></div>}
           </Card>
         ))}</div>
       )}
       {clear.error && <p role="alert">{clear.error.message}</p>}
       <Card className="s12 habit-combined-card"><CardHead mono="All habits" title="Combined progress" />{insights.isError ? <ErrorBox error={insights.error} retry={() => void insights.refetch()} /> : insights.isLoading ? <Skeleton rows={3} /> : insights.data?.series?.some((point) => point.completed || point.skipped || point.scheduled || point.active) ? <HabitProgressChart points={insights.data.series} /> : <Empty title="No habit activity yet" hint="Check in a habit to start the combined chart." />}</Card>
-      {commentHabit && <Modal title="Entries & comments" className="habit-entries-dialog" onClose={() => setCommentHabit(null)}>
+      {commentHabit && <Modal title="Habit history" className="habit-entries-dialog" onClose={() => setCommentHabit(null)}>
         <p className="habit-record-desc">{commentHabit.name} · Saved check-ins</p>
         <HabitHistory habit={commentHabit} today={habitToday(commentHabit)} entriesOnly />
       </Modal>}
@@ -378,7 +342,7 @@ export default function Habits() {
         initial={habitInitial(editing)}
         fields={habitFields()}
         onSubmit={(v) => update.mutate({ id: editing.id, ...habitPayload(v) }, { onSuccess: () => setEditing(null) })} />}
-      {logging && <DatedCheckIn habit={logging} onClose={() => setLogging(null)} />}
+      {logging && <DatedCheckIn habit={logging.habit} outcome={logging.outcome} onClose={() => setLogging(null)} />}
       {deleting && <ConfirmModal title="Archive habit?" body={`“${deleting.name}” will be archived. Your history is kept.`} confirm="Archive" busy={remove.isPending} error={remove.error} onConfirm={() => remove.mutateAsync(deleting.id)} onClose={() => setDeleting(null)} />}
     </>
   );

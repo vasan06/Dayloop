@@ -143,8 +143,7 @@ test("today's habits sort pending, unsuccessful, then completed; undo brings it 
   const order=()=>cards.evaluateAll(nodes=>nodes.map(node=>node.getAttribute("data-habit-id")));
   await expect.poll(order).toEqual(["a","b","c","d","e"]);
   const card=page.locator('[data-habit-id="a"]');
-  await card.getByRole("button",{name:"Check in",exact:true}).click();
-  await page.getByRole("dialog",{name:"Log Morning walk"}).getByRole("button",{name:/^Input/}).click();
+  await card.getByRole("button",{name:"Input",exact:true}).click();
   const dialog=page.getByRole("dialog",{name:"Log Morning walk"});
   await dialog.getByRole("button",{name:"Save",exact:true}).click();
   await expect(dialog).toHaveCount(0);
