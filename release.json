@@ -1,7 +1,15 @@
 {
-  "version": "1.3.8",
-  "build": 39,
+  "version": "1.4.0",
+  "build": 40,
   "releases": [
+    {
+      "version": "1.4.0",
+      "status": "In development",
+      "changes": [
+        "Web: Configure the shared DayLoop workspace for Vercel with direct page links and an uncached proxy to the existing API.",
+        "Windows preview: Add a lightweight Tauri/WebView2 installer build and desktop workspace test. Email/password sign-in is the initial preview path; desktop Google sign-in and native integrations remain pending device validation."
+      ]
+    },
     {
       "version": "1.3.8",
       "status": "In development",
@@ -335,5 +343,5 @@
       ]
     }
   ],
-  "androidVersionCode": 58
+  "androidVersionCode": 59
 }
