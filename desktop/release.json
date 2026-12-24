@@ -1,13 +1,14 @@
 {
   "version": "1.4.2",
-  "build": 42,
+  "build": 43,
   "status": "Web / Windows update",
   "changes": [
     "Windows: share the desktop web UI, including adaptive layouts and locked voice actions.",
     "Windows: check, download, verify and install cryptographically signed updates without fetching Android releases. Requires one manual upgrade from preview v1.4.1 and a configured signing key.",
     "Windows: allow the exact WebView2 origin on the API while retaining authentication and other origin restrictions.",
     "Storage: clearer server recovery information and polished local export and restore controls.",
-    "CI: move the Windows build and publish actions to Node 24 runtimes."
+    "CI: move the Windows build and publish actions to Node 24 runtimes.",
+    "Windows: align the Tauri CLI and runtime and validate the complete signing key, password and public-key identity before packaging."
   ],
   "previous": [
     {
