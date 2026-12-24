@@ -1,4 +1,4 @@
-/* Browser workspace only. Keep native apps and phone-sized browsers on the
+/* Browser and Windows workspace. Keep native mobile apps and phone-sized windows on the
    existing layouts; no additional theme palette or layout preference. */
 .web-sidebar-brand, .web-workspace-crumb { display: none; }
 .rail-static-brand { display: contents; }

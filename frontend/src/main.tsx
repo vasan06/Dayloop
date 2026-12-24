@@ -9,8 +9,8 @@ import "./styles/dashboard-polish.css";
 import "./styles/build22.css";
 import "./styles/desktop-web.css";
 
-// Keep native Android/Windows presentation independent of wide browser layouts.
-if (!Capacitor.isNativePlatform() && import.meta.env.VITE_DAYLOOP_DESKTOP !== "1") {
+// Share wide workspace presentation across browsers and Windows; keep Capacitor native layout unchanged.
+if (!Capacitor.isNativePlatform()) {
   document.documentElement.dataset.webWorkspace = "true";
 }
 
