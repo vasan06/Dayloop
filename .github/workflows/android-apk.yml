@@ -4,17 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    # Web-only changes still run regular CI, never the Android publisher.
+    # Shared frontend changes ship on Android only with a release manifest
+    # change (or an explicitly requested workflow_dispatch).
     paths:
-      - 'frontend/**'
       - 'mobile/**'
-      - 'package.json'
-      - 'package-lock.json'
       - 'release.json'
-      - 'scripts/publish_android.py'
-      - 'scripts/gradle_maven_retry.sh'
-      - 'scripts/gradle_maven_central_mirror.init.gradle'
-      - '.github/workflows/android-apk.yml'
-      - '.github/workflows/dayloop-ci.yml'
 
 concurrency:
   group: dayloop-android-publish
