@@ -1,0 +1,116 @@
+name: DayLoop encrypted weekly backup
+
+on:
+  schedule:
+    - cron: '0 22 * * 6' # Sunday 03:30 IST; GitHub may delay scheduled jobs.
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/backup_snapshot.py'
+      - 'scripts/tests/test_backup*.py'
+      - '.github/workflows/dayloop-backup.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dayloop-backup-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  roundtrip:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dayloop
+          POSTGRES_PASSWORD: test-only-password
+          POSTGRES_DB: dayloop_backup_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dayloop -d dayloop_backup_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DAYLOOP_TEST_BACKUP_DATABASE_URL: postgresql://dayloop:test-only-password@127.0.0.1:5432/dayloop_backup_ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y age postgresql-client-16
+      - run: python -m pip install 'psycopg[binary]>=3.2,<4'
+      - run: python -m unittest discover -s scripts/tests -p 'test_backup*.py' -v
+
+  backup:
+    # Production data is never available in PR runs. Explicit owner opt-in
+    # is required after the recipient, access and retention policy are set.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DAYLOOP_BACKUP_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: dayloop-backup
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Configure supported PostgreSQL client and age
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y age postgresql-common ca-certificates
+          # PostgreSQL's signed Apt repository supplies a client at least as
+          # recent as the server. pg_dump fails safely for newer servers.
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+          pg_dump --version
+          python -m pip install 'psycopg[binary]>=3.2,<4'
+      - name: Verify private backup repository and initialized branch
+        env:
+          GH_TOKEN: ${{ secrets.DAYLOOP_BACKUP_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          gh api repos/vasan06/DayLoop-Backups --jq '.private == true and .archived == false and .full_name == "vasan06/DayLoop-Backups"' | grep -qx true
+          branch=$(gh api repos/vasan06/DayLoop-Backups --jq .default_branch)
+          [[ "$branch" =~ ^[A-Za-z0-9._/-]+$ ]]
+          gh api "repos/vasan06/DayLoop-Backups/branches/$branch" --jq .commit.sha | grep -Eq '^[0-9a-f]{40}$'
+      - name: Encrypt and verify snapshot
+        env:
+          DAYLOOP_BACKUP_DATABASE_URL: ${{ secrets.DAYLOOP_BACKUP_DATABASE_URL }}
+          DAYLOOP_BACKUP_AGE_RECIPIENT: ${{ vars.DAYLOOP_BACKUP_AGE_RECIPIENT }}
+          DAYLOOP_BACKUP_SIGNING_KEY_PEM: ${{ secrets.DAYLOOP_BACKUP_SIGNING_KEY_PEM }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/backup_snapshot.py create "$RUNNER_TEMP/DayLoop-snapshot.zip"
+          python scripts/backup_snapshot.py verify "$RUNNER_TEMP/DayLoop-snapshot.zip"
+          test -n "$DAYLOOP_BACKUP_SIGNING_KEY_PEM"
+          signer=$(mktemp "$RUNNER_TEMP/dayloop-backup-signing.XXXXXX")
+          trap 'rm -f "$signer"' EXIT
+          printf '%s' "$DAYLOOP_BACKUP_SIGNING_KEY_PEM" > "$signer"
+          openssl dgst -sha256 -sign "$signer" -out "$RUNNER_TEMP/DayLoop-snapshot.sig" "$RUNNER_TEMP/DayLoop-snapshot.zip"
+          rm -f "$signer"
+          (cd "$RUNNER_TEMP" && sha256sum DayLoop-snapshot.zip DayLoop-snapshot.sig > SHA256SUMS.txt)
+      - name: Publish encrypted snapshot to private repository only
+        env:
+          GH_TOKEN: ${{ secrets.DAYLOOP_BACKUP_REPO_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Recheck privacy immediately before transfer; never upload to the code repository.
+          gh api repos/vasan06/DayLoop-Backups --jq '.private == true and .archived == false' | grep -qx true
+          tag="snapshot-$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh release create "$tag" "$RUNNER_TEMP/DayLoop-snapshot.zip" "$RUNNER_TEMP/DayLoop-snapshot.sig" "$RUNNER_TEMP/SHA256SUMS.txt" \
+            --repo vasan06/DayLoop-Backups --title "Encrypted snapshot $tag" \
+            --notes 'Age-encrypted, signed database archive and per-category user index. OAuth grants excluded. Restore only into an isolated staging database.' \
+            --latest=false
+      - name: Remove temporary backup files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/DayLoop-snapshot.zip" "$RUNNER_TEMP/DayLoop-snapshot.sig" "$RUNNER_TEMP/SHA256SUMS.txt"
