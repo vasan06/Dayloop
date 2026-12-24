@@ -12,6 +12,9 @@ permissions:
 
 jobs:
   ping:
+    # Optional frequent wake checks consume runner activity; manual checks
+    # always remain available. The independent daily readiness check is kept.
+    if: github.event_name == 'workflow_dispatch' || vars.DAYLOOP_WAKE_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:

@@ -6,7 +6,14 @@ on:
     branches: [main]
     paths:
       - 'desktop/**'
+      - 'frontend/**'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/windows-desktop.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/release.json'
 
 permissions:
   contents: read
@@ -42,6 +49,7 @@ jobs:
           }
       - run: npm ci
       - run: npm run typecheck
+      - run: node --test frontend/tests/*.test.mjs
       - run: npm run build
       - name: Install Tauri CLI
         run: npm ci --prefix desktop
@@ -49,9 +57,56 @@ jobs:
         run: rustup default stable-x86_64-pc-windows-msvc
       - name: Build unsigned Windows preview installer
         run: npm --prefix desktop run build
+      - name: Validate installer and generate checksum
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*.exe -File)
+          if ($installers.Count -ne 1) { throw 'Expected exactly one NSIS installer.' }
+          $stream = [System.IO.File]::OpenRead($installers[0].FullName)
+          try {
+            if ($stream.ReadByte() -ne 77 -or $stream.ReadByte() -ne 90) { throw 'Installer is not a Windows executable.' }
+          } finally { $stream.Dispose() }
+          New-Item -ItemType Directory -Force dist/windows | Out-Null
+          Copy-Item $installers[0].FullName dist/windows/DayLoop-Windows-Setup.exe
+          $hash = (Get-FileHash dist/windows/DayLoop-Windows-Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  DayLoop-Windows-Setup.exe" | Set-Content -Encoding ascii dist/windows/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: DayLoop-Windows-preview
-          path: desktop/src-tauri/target/release/bundle/nsis/*.exe
+          path: dist/windows/
           if-no-files-found: error
           retention-days: 14
+
+  publish:
+    # Keep Android's /releases/latest endpoint on the Android channel.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: DayLoop-Windows-preview
+          path: dist/windows
+      - name: Verify artifact and publish separate Windows preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          (cd dist/windows && sha256sum -c SHA256SUMS.txt)
+          version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' desktop/release.json)
+          test "$version" = "$(jq -r .version desktop/src-tauri/tauri.conf.json)"
+          tag="windows-v$version"
+          # Never overwrite an existing version or APK release.
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Windows release already exists. Increment desktop/release.json and desktop installer versions."
+            exit 1
+          fi
+          jq -r '.changes[] | "- " + .' desktop/release.json > "$RUNNER_TEMP/windows-notes.md"
+          printf '\nUnsigned Windows x64 preview. Native Google login, authenticated API access and device installation are not verified.\n' >> "$RUNNER_TEMP/windows-notes.md"
+          gh release create "$tag" dist/windows/DayLoop-Windows-Setup.exe dist/windows/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DayLoop Windows v$version (preview)" \
+            --notes-file "$RUNNER_TEMP/windows-notes.md" --prerelease --latest=false

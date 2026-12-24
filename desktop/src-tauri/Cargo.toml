@@ -1,6 +1,6 @@
 [package]
 name = "dayloop"
-version = "1.4.0"
+version = "1.4.1"
 description = "DayLoop Windows workspace"
 edition = "2021"
 

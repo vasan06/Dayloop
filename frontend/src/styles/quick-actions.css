@@ -14,3 +14,11 @@
 @keyframes quick-action-echo {
   50% { transform: scale(1.18); }
 }
+
+.quick-action-locked { opacity: .86; }
+.quick-action-locked:hover,.quick-action-locked:focus-visible { opacity: 1; }
+.quick-action-lock-content { display: grid; gap: 16px; justify-items: center; text-align: center; padding: 8px 8px 12px; }
+.quick-action-lock-mark { display: grid; place-items: center; inline-size: 62px; block-size: 62px; background: var(--acc-soft); color: var(--acc); border: 1px solid var(--line); border-radius: 18px; }
+.quick-action-lock-label { display: inline-block; color: var(--acc); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+.quick-action-lock-content p { margin: 8px 0 0; color: var(--mute); line-height: 1.55; max-width: 36ch; }
+.quick-action-lock-content > .btn { min-width: 140px; }

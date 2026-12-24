@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Mic } from "lucide-react";
+import { AudioLines, LockKeyhole, Mic } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { parseQuickCommand } from "../lib/quickCommand";
 import { Modal } from "./ui";
@@ -24,14 +24,34 @@ function recognitionConstructor() {
   return scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
 }
 
+function isDesktopWebLocked() {
+  return document.documentElement.dataset.webWorkspace === "true" &&
+    window.matchMedia("(min-width: 901px)").matches;
+}
 export default function QuickActions({ onStreak }: { onStreak: () => void }) {
   const [open, setOpen] = useState(false);
+  const [locked, setLocked] = useState(isDesktopWebLocked);
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 901px)");
+    const sync = () => setLocked(isDesktopWebLocked());
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
   const navigate = useNavigate();
   return <>
-    <button type="button" className="btn wh quick-action-launch" aria-haspopup="dialog" aria-expanded={open} aria-label="Quick actions" title="Quick actions" onClick={() => setOpen(true)}>
-      <AudioLines className="ic" aria-hidden="true" />Quick actions
+    <button type="button" className={"btn wh quick-action-launch" + (locked ? " quick-action-locked" : "")} aria-haspopup="dialog" aria-expanded={open}
+      aria-label={locked ? "Quick actions (locked)" : "Quick actions"} title={locked ? "Voice actions under development" : "Quick actions"} onClick={() => setOpen(true)}>
+      {locked ? <LockKeyhole className="ic" aria-hidden="true" /> : <AudioLines className="ic" aria-hidden="true" />}Quick actions
     </button>
-    {open && <QuickActionDialog close={() => setOpen(false)} onStreak={onStreak} navigate={navigate} />}
+    {open && (locked ? <Modal title="Voice actions" className="quick-action-lock-dialog" onClose={() => setOpen(false)}>
+      <section className="quick-action-lock-content">
+        <span className="quick-action-lock-mark"><LockKeyhole size={28} aria-hidden="true" /></span>
+        <div><span className="quick-action-lock-label">Under development</span>
+          <p>Voice actions are temporarily locked. We’re working on a smoother, reliable experience.</p>
+        </div>
+        <button type="button" className="btn pri" onClick={() => setOpen(false)}>Got it</button>
+      </section>
+    </Modal> : <QuickActionDialog close={() => setOpen(false)} onStreak={onStreak} navigate={navigate} />)}
   </>;
 }
 

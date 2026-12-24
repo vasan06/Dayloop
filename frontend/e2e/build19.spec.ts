@@ -13,6 +13,7 @@ test.beforeEach(async({page})=>{
 });
 for(const width of [360,412,1280]) test("fixed collection geometry and priority cards "+width, async({page})=>{
   await page.setViewportSize({width,height:850});
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(()=>{localStorage.setItem("dayloop:task-view","matrix");localStorage.setItem("dayloop:habit-view","grid");});
   await page.goto("/settings#interface");
   for (const name of ["Task view","Habit view"]) await expect(page.getByRole("group",{name,exact:true})).toHaveCount(0);
@@ -24,7 +25,16 @@ for(const width of [360,412,1280]) test("fixed collection geometry and priority 
       const b=node.getBoundingClientRect();return {x:b.x,width:b.width,y:b.y,bottom:b.bottom};
     }));
     expect(boxes.every(box=>box.x>=0&&box.x+box.width<=width+1)).toBe(true);
-    expect(boxes.every((box,index)=>!index||boxes[index-1].bottom<=box.y+1)).toBe(true);
+    if (route === "/habits" && width >= 901) {
+      // The fixed desktop layout now uses responsive columns, not a user-selectable view.
+      expect(boxes.some((box, index) => index > 0 && Math.abs(box.y - boxes[0].y) < 1 && box.x > boxes[0].x)).toBe(true);
+      for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        const overlaps = a.x < b.x + b.width - 1 && b.x < a.x + a.width - 1 &&
+          a.y < b.bottom - 1 && b.y < a.bottom - 1;
+        expect(overlaps, "desktop habit cards must not overlap").toBe(false);
+      }
+    } else expect(boxes.every((box,index)=>!index||boxes[index-1].bottom<=box.y+1)).toBe(true);
     if(route==="/tasks"){
       const labels=await page.locator(".task-card-badge").allTextContents();
       expect(labels.sort()).toEqual(["High","Low","Normal","Urgent"]);

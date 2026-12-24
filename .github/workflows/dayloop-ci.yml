@@ -2,7 +2,8 @@ name: DayLoop CI
 
 on:
   push:
-    branches: ['**']
+    # Feature branches run this suite through their PR, not twice on every push.
+    branches: [main]
   pull_request:
     branches: [main]
   merge_group:
