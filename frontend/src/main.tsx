@@ -1,4 +1,5 @@
 import React from "react";
+import { Capacitor } from "@capacitor/core";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./app/App";
@@ -6,6 +7,12 @@ import "./styles/app.css";
 import "./styles/quality.css";
 import "./styles/dashboard-polish.css";
 import "./styles/build22.css";
+import "./styles/desktop-web.css";
+
+// Keep native Android/Windows presentation independent of wide browser layouts.
+if (!Capacitor.isNativePlatform() && import.meta.env.VITE_DAYLOOP_DESKTOP !== "1") {
+  document.documentElement.dataset.webWorkspace = "true";
+}
 
 try {
   const root = document.documentElement;

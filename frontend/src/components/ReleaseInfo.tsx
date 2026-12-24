@@ -20,7 +20,7 @@ export function CurrentReleaseNotes() {
   </section>;
 }
 
-export default function ReleaseInfo({ compact = false, iconOnly = false, logo = false }: { compact?: boolean; iconOnly?: boolean; logo?: boolean }) {
+export default function ReleaseInfo({ compact = false, iconOnly = false, logo = false, brand = false }: { compact?: boolean; iconOnly?: boolean; logo?: boolean; brand?: boolean }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(0);
   const pageCount = Math.ceil(release.releases.length / PAGE_SIZE);
@@ -32,8 +32,8 @@ export default function ReleaseInfo({ compact = false, iconOnly = false, logo = 
   const [expanded, setExpanded] = useState<string[]>([release.version]);
   return <>
     <div className={logo ? "release-logo-anchor" : "release-link-anchor"}>
-    <button type="button" className={`release-trigger ${compact ? "release-trigger-compact" : ""} ${iconOnly ? "release-trigger-icon" : ""} ${logo ? "release-trigger-logo" : ""}`} title="Release notes" onClick={() => { setPage(0); setOpen(true); }} aria-expanded={open} aria-label={logo && updateAvailable ? "DayLoop logo, update available" : `DayLoop version ${release.version}, release history${updateAvailable ? ", update available" : ""}`}>
-      {logo ? <><DayLoopMark className="release-logo-mark" />{updateAvailable && <span className="release-update-dot" aria-hidden="true" />}</> : iconOnly ? <History size={18} aria-hidden="true"/> : <GitCommitHorizontal size={15} className="release-trigger-symbol" aria-hidden="true"/>}<span className="release-trigger-label">DayLoop v{release.version}</span><ArrowUpRight size={13} className="release-trigger-arrow" aria-hidden="true"/>
+    <button type="button" className={`release-trigger ${compact ? "release-trigger-compact" : ""} ${iconOnly ? "release-trigger-icon" : ""} ${logo ? "release-trigger-logo" : ""} ${brand ? "release-trigger-brand" : ""}`} title="Release notes" onClick={() => { setPage(0); setOpen(true); }} aria-expanded={open} aria-label={logo && updateAvailable ? "DayLoop logo, update available" : `DayLoop version ${release.version}, release history${updateAvailable ? ", update available" : ""}`}>
+      {logo ? <><DayLoopMark className="release-logo-mark" />{updateAvailable && <span className="release-update-dot" aria-hidden="true" />}</> : iconOnly ? <History size={18} aria-hidden="true"/> : <GitCommitHorizontal size={15} className="release-trigger-symbol" aria-hidden="true"/>}<span className="release-trigger-label">{brand ? "dayloop" : `DayLoop v${release.version}`}</span><ArrowUpRight size={13} className="release-trigger-arrow" aria-hidden="true"/>
     </button>
     </div>
     {open && <Modal title="What's new in DayLoop" onClose={() => setOpen(false)} className="release-dialog">

@@ -1,0 +1,252 @@
+/* Browser workspace only. Keep native apps and phone-sized browsers on the
+   existing layouts; no additional theme palette or layout preference. */
+.web-sidebar-brand, .web-workspace-crumb { display: none; }
+.rail-static-brand { display: contents; }
+
+@media (min-width: 901px) {
+  :root[data-web-workspace="true"] {
+    --desktop-gap: 16px;
+    --desktop-padding: 20px;
+    --layout-max: none;
+    --space-page: clamp(18px, 1.6vw, 28px);
+    --space-section: var(--desktop-gap);
+  }
+  :root[data-web-workspace="true"][data-density="compact"] {
+    --desktop-gap: 12px;
+    --desktop-padding: 14px;
+  }
+  :root[data-web-workspace="true"][data-density="spacious"] {
+    --desktop-gap: 20px;
+    --desktop-padding: 24px;
+  }
+
+  :root[data-web-workspace="true"] .main {
+    padding: var(--desktop-gap) var(--space-page) 40px;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  :root[data-web-workspace="true"] .main > :is(.bar, .ph, .g, .pc, .cal-layout, .preferences-menu, .preferences-panel, .profile-menu-summary, .streak-history-page) {
+    max-width: none;
+    min-width: 0;
+  }
+  :root[data-web-workspace="true"] .main :is(.g, .pc, .habit-feed, .cal-layout, .cal-side, .settings-layout, .preferences-menu, .streak-layout-matrix) {
+    gap: var(--desktop-gap);
+  }
+  :root[data-web-workspace="true"] .main .card {
+    min-width: 0;
+    padding: var(--desktop-padding);
+  }
+  :root[data-web-workspace="true"] .main > .ph {
+    margin-bottom: var(--desktop-gap);
+    gap: var(--desktop-gap);
+  }
+  :root[data-web-workspace="true"] .main > .bar {
+    margin-bottom: var(--desktop-gap);
+    padding: 4px 0;
+    background: var(--bg);
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+  :root[data-web-workspace="true"] .main > .bar > .kbar {
+    flex: 0 1 clamp(160px, 22vw, 320px);
+    min-width: 0;
+  }
+  :root[data-web-workspace="true"] .main > .bar > .kbar > span:not(.kbd) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :root[data-web-workspace="true"] .desktop-release,
+  :root[data-web-workspace="true"] .rail-static-brand { display: none; }
+  :root[data-web-workspace="true"] .web-sidebar-brand { display: flex; min-width: 0; }
+  :root[data-web-workspace="true"] .web-workspace-crumb {
+    display: flex; align-items: center; gap: 8px; min-width: 0;
+    color: var(--mute); font-size: 13px; font-weight: 600; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  :root[data-web-workspace="true"] .web-workspace-crumb > span { opacity: .6; }
+  :root[data-web-workspace="true"] .rail .release-trigger-brand {
+    display: flex; align-items: center; gap: 10px; color: #fff;
+    background: transparent; border: 0; padding: 0; min-height: 40px;
+    font-size: 17px; font-family: var(--f-d); font-weight: 600;
+    letter-spacing: -.03em; text-align: left;
+  }
+  :root[data-web-workspace="true"] .rail .release-trigger-brand:hover { color: #fff; opacity: .85; }
+  :root[data-web-workspace="true"] .rail .release-trigger-brand .release-logo-mark { width: 28px; height: 28px; flex: none; display: block; }
+  :root[data-web-workspace="true"] .rail .release-trigger-brand .release-trigger-label { display: inline; }
+  :root[data-web-workspace="true"] .rail .release-trigger-brand .release-trigger-arrow,
+  :root[data-web-workspace="true"] .rail.c .release-trigger-brand .release-trigger-label { display: none; }
+  :root[data-web-workspace="true"] .rail.c .release-trigger-brand { width: 48px; justify-content: center; }
+  :root[data-web-workspace="true"] .rail.c .web-sidebar-brand { margin-inline: auto; }
+
+  /* An adaptive collection, not a single mobile card stretched to the edge. */
+  :root[data-web-workspace="true"] .habit-feed {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+    align-items: start;
+  }
+  :root[data-web-workspace="true"] .habit-feed .habit-card {
+    padding: var(--desktop-padding);
+    gap: 12px;
+  }
+  :root[data-web-workspace="true"] .habit-feed .habit-card:has(.habit-history-panel) {
+    grid-column: 1 / -1;
+  }
+  :root[data-web-workspace="true"] .habit-feed .habit-card-actions { gap: 5px; }
+  :root[data-web-workspace="true"] .habit-feed .habit-card-actions .btn {
+    font-size: 13px;
+  }
+  :root[data-web-workspace="true"] .habit-feed .habit-detail-progress { margin-block: 2px; }
+
+  /* Month/week calendar always has enough width for seven columns. */
+  :root[data-web-workspace="true"] .cal-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: var(--desktop-gap) !important;
+  }
+  :root[data-web-workspace="true"] .cal-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--desktop-gap) !important;
+    align-items: start;
+  }
+  :root[data-web-workspace="true"] .cal-layout :is(.cal-calendar-card,.cal-agenda-card,.cal-next-card) {
+    padding: var(--desktop-padding) !important;
+  }
+  :root[data-web-workspace="true"] .cal-agenda-add { white-space: normal; min-width: 0; line-height: 1.4; text-align: center; }
+  :root[data-web-workspace="true"] .cal-agenda-add svg { flex: none; }
+  :root[data-web-workspace="true"] .cal-calendar-head { flex-wrap: wrap; gap: var(--desktop-gap); }
+  :root[data-web-workspace="true"] .cal-side .cal-next-card .cal-upcoming-row { width: 100%; }
+  :root[data-web-workspace="true"] .cal-month-view .cal-month-day { min-height: 82px !important; }
+  :root[data-web-workspace="true"] .cal-month-view .cal-day-preview { min-width: 0; }
+
+  /* Chart cards share the same rhythm; the heatmap is sized by content,
+     not by an oversized mobile-oriented fixed minimum height. */
+  :root[data-web-workspace="true"] .dashboard-page > .card { align-self: stretch; height: auto; }
+  :root[data-web-workspace="true"] .dashboard-page :is(.completion-card,.nba) { min-height: 190px !important; }
+  :root[data-web-workspace="true"] .dashboard-page .stat { min-height: 132px; }
+  :root[data-web-workspace="true"] .dashboard-page .dashboard-heat-wrap,
+  :root[data-web-workspace="true"] .analytics-heat-card .analytics-heat-wrap {
+    min-height: 0 !important; padding: var(--desktop-gap) 0 !important;
+    display: flex; align-content: start; justify-content: center;
+  }
+  :root[data-web-workspace="true"] .analytics-heat-card :is(.hmh,.hm),
+  :root[data-web-workspace="true"] .dashboard-heat-card :is(.hmh,.hm) {
+    width: min(100%, 280px) !important; max-width: 280px !important;
+    min-height: 0 !important; margin-inline: auto !important;
+  }
+  :root[data-web-workspace="true"] .analytics-chart-card { align-self: stretch; min-width: 0; }
+  :root[data-web-workspace="true"] .analytics-chart-card .plot { min-width: 0; margin: 0; }
+  :root[data-web-workspace="true"] .analytics-money-card .axis-chart {
+    height: 280px !important; min-height: 280px !important;
+  }
+  :root[data-web-workspace="true"] .main[data-workspace-route="analytics"] > .card { margin-bottom: var(--desktop-gap); }
+  :root[data-web-workspace="true"] .main[data-workspace-route="dashboard"] :is(.stat,.dashboard-compact-card) { min-width: 0; }
+
+  /* Keep project cards on an aligned baseline, including mixed descriptions. */
+  :root[data-web-workspace="true"] .main[data-workspace-route="projects"] .pc {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+    align-items: stretch;
+  }
+  :root[data-web-workspace="true"] .main[data-workspace-route="projects"] .pc > .card {
+    display: flex; flex-direction: column; gap: 10px; height: 100%;
+  }
+  :root[data-web-workspace="true"] .main[data-workspace-route="projects"] .pc > .card > a { flex: 1; min-width: 0; }
+  :root[data-web-workspace="true"] .main[data-workspace-route="projects"] .pc > .card > .row { flex-wrap: wrap; }
+  :root[data-web-workspace="true"] .main[data-workspace-route="projects"] > .card { margin-top: var(--desktop-gap) !important; }
+
+  /* Balanced menu panels on PC; keep the individual settings forms readable. */
+  :root[data-web-workspace="true"] .main .preferences-menu {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+    margin-block: 0 var(--desktop-gap);
+  }
+  :root[data-web-workspace="true"] .main .profile-menu-summary { margin-block: 0 var(--desktop-gap); }
+  :root[data-web-workspace="true"] .main .preferences-menu ul { padding: 4px 12px; }
+  :root[data-web-workspace="true"] .main .preferences-menu a { padding-inline: 8px; }
+  :root[data-web-workspace="true"] .main .preferences-panel { margin-block: 0; }
+  :root[data-web-workspace="true"] .profile-page.preferences-panel > .card > form { max-width: 760px; }
+  :root[data-web-workspace="true"] .settings-layout.preferences-panel[data-preference-panel="interface"] .settings-side {
+    display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: var(--desktop-gap); align-items: start;
+  }
+  :root[data-web-workspace="true"] .settings-layout.preferences-panel[data-preference-panel="interface"] .settings-side .settings-section { min-width: 0; padding: 0; border: 0; }
+
+  /* Ledger keeps equal columns, a real search row, and consistent section gaps. */
+  :root[data-web-workspace="true"] .finance-summary-metrics { gap: var(--desktop-gap); }
+  :root[data-web-workspace="true"] .finance-summary-card { padding: var(--desktop-padding); }
+  :root[data-web-workspace="true"] .finance-transaction-filters {
+    width: 100%; grid-template-columns: minmax(0, 340px) auto; justify-content: start;
+    gap: 10px; margin-bottom: var(--desktop-gap);
+  }
+  :root[data-web-workspace="true"] .finance-table-frame { margin-inline: 0; }
+  :root[data-web-workspace="true"] .finance-table td,
+  :root[data-web-workspace="true"] .finance-table th {
+    overflow-wrap: anywhere; min-width: 0;
+  }
+  :root[data-web-workspace="true"] .passbook-totals { gap: var(--desktop-gap); }
+  :root[data-web-workspace="true"] .passbook-account-list { gap: var(--desktop-gap); }
+
+  /* Streak calendar uses a readable grid rather than huge day squares. */
+  :root[data-web-workspace="true"] .streak-history-surface .streak-stat-row { gap: var(--desktop-gap); }
+  :root[data-web-workspace="true"] .streak-history-surface .streak-combined-chart {
+    margin-block: var(--desktop-gap); padding: var(--desktop-padding);
+  }
+  :root[data-web-workspace="true"] .streak-history-surface .streak-layout-matrix {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr));
+    align-items: start;
+  }
+  :root[data-web-workspace="true"] .streak-history-surface .streak-expanded {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: var(--desktop-gap);
+  }
+  :root[data-web-workspace="true"] .streak-history-surface .streak-expanded > :is(.streak-period,.streak-day-detail,.streak-legend) { grid-column: 1 / -1; }
+  :root[data-web-workspace="true"] .streak-history-surface .streak-day-grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr)); max-width: 320px; margin-inline: auto;
+  }
+
+  /* Portals live outside main. Size dialogs by content, with consistent
+     padding and bounded internal scrolling rather than viewport clipping. */
+  :root[data-web-workspace="true"] .ov {
+    padding: 24px;
+    place-items: center;
+  }
+  :root[data-web-workspace="true"] .ov > .modal {
+    max-height: calc(100dvh - 48px); max-width: 100%;
+    padding: 24px; border-radius: 18px;
+    overscroll-behavior: contain;
+  }
+  :root[data-web-workspace="true"] .modal > .row:first-child { gap: 12px; flex-wrap: nowrap; }
+  :root[data-web-workspace="true"] .modal > .row:first-child h2 { min-width: 0; overflow-wrap: anywhere; }
+  :root[data-web-workspace="true"] .modal > .row:first-child .iconbtn { flex: none; }
+  :root[data-web-workspace="true"] .modal .field { min-width: 0; }
+  :root[data-web-workspace="true"] .choice-sheet-options { gap: 10px; }
+  :root[data-web-workspace="true"] .choice-sheet-options .choice-sheet-option { min-height: 48px; padding: 10px 12px; }
+}
+
+@media (min-width: 1280px) {
+  :root[data-web-workspace="true"] .cal-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(290px, 32%) !important;
+  }
+  :root[data-web-workspace="true"] .cal-side { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 901px) and (max-width: 1100px) {
+  :root[data-web-workspace="true"] .main[data-workspace-route="finance"] .finance-spending > * { grid-column: 1 / -1; }
+  :root[data-web-workspace="true"] .settings-layout.preferences-panel[data-preference-panel="interface"] .settings-side { grid-template-columns: 1fr; }
+  :root[data-web-workspace="true"] .main[data-workspace-route="analytics"] .analytics-chart-card { grid-column: 1 / -1; }
+  :root[data-web-workspace="true"] .web-workspace-crumb { font-size: 12px; }
+}
+
+@media (min-width: 1280px) {
+  :root[data-web-workspace="true"] .main[data-workspace-route="finance"] .savings-ledger { grid-column: span 4; align-self: start; }
+  :root[data-web-workspace="true"] .main[data-workspace-route="finance"] .upi-passbook { grid-column: span 8; align-self: start; }
+  :root[data-web-workspace="true"] .main[data-workspace-route="finance"] .passbook-account-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  }
+  :root[data-web-workspace="true"] .profile-page.preferences-panel > .card:has(#profile-name) {
+    display: grid; grid-template-columns: minmax(240px, .7fr) minmax(0, 1.3fr);
+    gap: var(--desktop-gap); align-items: start;
+  }
+  :root[data-web-workspace="true"] .profile-page.preferences-panel > .card:has(#profile-name) > .hd { grid-column: 1 / -1; }
+  :root[data-web-workspace="true"] .profile-page.preferences-panel > .card:has(#profile-name) > .profile-summary { grid-column: 1; grid-row: 2; }
+  :root[data-web-workspace="true"] .profile-page.preferences-panel > .card:has(#profile-name) > .profile-art-entry { grid-column: 1; grid-row: 3; }
+  :root[data-web-workspace="true"] .profile-page.preferences-panel > .card:has(#profile-name) > form {
+    grid-column: 2; grid-row: 2 / span 2; max-width: none;
+  }
+}

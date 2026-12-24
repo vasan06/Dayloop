@@ -412,7 +412,8 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
       <nav className={`rail ${collapsed ? "c" : ""} ${browseOpen || tourBrowse ? "dock-browse-open" : ""}`} aria-label="Primary" onTouchStart={event => startPull(event, true)} onTouchEnd={endPull} onTouchCancel={() => { swipeStart.current = null; }}>
         <div className="mobile-dock-track" aria-hidden="true"><span style={{ left: `${(browseOpen || tourBrowse ? 4 : Math.max(0, ["/", "/tasks", "/habits", "/finance"].includes("/" + location.pathname.split("/")[1]) ? ["/", "/tasks", "/habits", "/finance"].indexOf("/" + location.pathname.split("/")[1]) : 4)) * 20 + 10}%` }} /></div>
         <div className="rl">
-          <Logo />
+          <div className="rail-static-brand"><Logo /></div>
+          {!isNativeMobile && import.meta.env.VITE_DAYLOOP_DESKTOP !== "1" && <div className="web-sidebar-brand"><ReleaseInfo logo brand /></div>}
           <button className="railbtn" data-tour="sidebar" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed((c) => !c)}><ChevronsLeft className="ic" /></button>
         </div>
         {NAV.map((n) => (
@@ -464,12 +465,13 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
         </div>
       </nav>
 
-      <main className={`main ${entered ? "enter" : ""}`} id="main" tabIndex={-1} onTouchStart={event=>startPull(event,false)} onTouchMove={movePull} onTouchEnd={endPull} onTouchCancel={() => { pullStart.current = null; swipeStart.current = null; setPullDistance(0); }}>
+      <main className={`main ${entered ? "enter" : ""}`} id="main" data-workspace-route={location.pathname.split("/")[1] || "dashboard"} tabIndex={-1} onTouchStart={event=>startPull(event,false)} onTouchMove={movePull} onTouchEnd={endPull} onTouchCancel={() => { pullStart.current = null; swipeStart.current = null; setPullDistance(0); }}>
         {cacheMessage && <div role="status" className="sm" style={{ padding: 8, textAlign: "center", background: "var(--butter)", color: "var(--ink)" }}>{cacheMessage} <button className="lnk acc" type="button" disabled={refreshing} onClick={() => { setRefreshing(true); void queryClient.invalidateQueries({ refetchType: "active" }).finally(() => setRefreshing(false)); }}>{refreshing ? "Refreshing…" : "Retry"}</button></div>}
         {isNativeMobile && (pullDistance > 0 || refreshing) && <div role="status" aria-live="polite" style={{ textAlign: "center", padding: 8 }}>{refreshing ? "Refreshing…" : pullDistance >= 72 ? "Release to refresh" : "Pull to refresh"}</div>}
         <div className="bar scroll-reactive-header" ref={scrollHeader.bar} data-hidden={scrollHeader.hidden && !notificationsOpen && !profileOpen && !tourAccount}>
           <div className="mobile-header-brand"><ReleaseInfo logo /></div>
           <div className="workspace-release desktop-release"><ReleaseInfo compact /></div>
+          <span className="web-workspace-crumb" aria-hidden="true">Workspace <span>/</span> {title}</span>
           <div className="sp2" />
           <button className="kbar" onClick={() => setPaletteOpen(true)} aria-label="Open command palette"><Search className="ic" /><span>Search or jump to…</span><span className="kbd" style={{ flex: "none" }}>⌘K</span></button>
           <button type="button" className="iconbtn header-streak-action" data-active={focus.active}
