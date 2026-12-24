@@ -9,13 +9,18 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   let releaseRange!:()=>void;
   const rangeGate = new Promise<void>(resolve=>{releaseRange=resolve});
   let firstRange=true;
+  let rangeSnapshots=0;
   await page.route("**/api/v1/**",async route=>{
     const request=route.request(),url=new URL(request.url());
     const path=url.pathname.split("/admin")[1];
     if(path)calls.push(path+url.search);
     if(path==="/access")return route.fulfill({json:{allowed:true}});
     if(path==="/overview"&&url.searchParams.get("days")==="30"&&firstRange){firstRange=false;await rangeGate;}
-    if(path==="/overview")return route.fulfill({json:{counts:{users:2},user_creations:[],task_creations:[],activity:[],recent:[{entity:"tasks",count:4}]}});
+    if(path==="/overview"){
+      const range=url.searchParams.get("days");
+      const generated_at=range==="30"?new Date(Date.UTC(2026,11,15,9,0,++rangeSnapshots)).toISOString():"2026-12-15T08:00:00.000Z";
+      return route.fulfill({json:{generated_at,counts:{users:2},user_creations:[],task_creations:[],activity:[],recent:[{entity:"tasks",count:4}]}});
+    }
     if(path==="/users")return route.fulfill({json:{items:[{
       id:"00000000-0000-0000-0000-000000000001",display_name:"Member One",email:"member@example.test",
       is_owner:false,created_at:"2026-12-01",
@@ -72,12 +77,22 @@ test("Admin polls the visible overview, pages queues and archives a selected mem
   expect(calls).toEqual(["/access","/users?limit=50&page=1&search=","/overview?days=14"]);
   await page.getByRole("button",{name:"30d"}).click();
   await expect.poll(()=>calls.filter(path=>path==="/overview?days=30").length).toBe(1);
+  const refresh=page.getByRole("button",{name:"Refresh",exact:true});
+  const snapshot=page.getByRole("region",{name:"Overview filters"}).locator("time");
+  await expect(refresh).toBeDisabled();
   await page.clock.fastForward(26000);
   expect(calls.filter(path=>path==="/overview?days=30")).toHaveLength(1);
   releaseRange();
-  await expect(page.getByRole("button",{name:"Refresh",exact:true})).toBeEnabled();
-  await page.clock.fastForward(26000);
-  await expect.poll(()=>calls.filter(path=>path==="/overview?days=30").length).toBe(2);
+  // The range request must have actually committed its new snapshot, not just
+  // rendered an enabled button left over from the previous range.
+  await expect(snapshot).toHaveAttribute("datetime","2026-12-15T09:00:01.000Z");
+  await expect(refresh).toBeEnabled();
+  expect(await page.evaluate(()=>document.visibilityState)).toBe("visible");
+  // Run scheduled timers chronologically, including timers queued by the
+  // completed request, instead of jumping once across their deadlines.
+  await page.clock.runFor(26000);
+  await expect(snapshot).toHaveAttribute("datetime","2026-12-15T09:00:02.000Z");
+  expect(calls.filter(path=>path==="/overview?days=30")).toHaveLength(2);
   await page.getByRole("button",{name:"Admin menu"}).click();
   await page.getByRole("button",{name:"Feedback",exact:true}).click();
   await page.getByRole("button",{name:"Next",exact:true}).click();
