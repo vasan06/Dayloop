@@ -6,9 +6,7 @@ on:
     branches: [main]
     paths:
       - 'desktop/**'
-      - 'frontend/**'
       - '.github/workflows/windows-desktop.yml'
-      - 'release.json'
 
 permissions:
   contents: read
@@ -37,7 +35,7 @@ jobs:
       - name: Check public client configuration
         shell: pwsh
         run: |
-          if ($env:VITE_API_URL -notmatch '^https://[^/]+/api/v1/?$') { throw 'Configure DAYLOOP_API_URL as a public HTTPS API address.' }
+          if ($env:VITE_API_URL.TrimEnd('/') -ne 'https://dayloop-ktpj.onrender.com/api/v1') { throw 'DAYLOOP_API_URL must match the Windows preview CSP and production API address.' }
           if ($env:VITE_FIREBASE_PROJECT_ID -ne 'dayloop-a5c00') { throw 'Configure VITE_FIREBASE_PROJECT_ID for DayLoop.' }
           foreach ($name in @('VITE_FIREBASE_API_KEY','VITE_FIREBASE_AUTH_DOMAIN','VITE_FIREBASE_APP_ID')) {
             if (-not [Environment]::GetEnvironmentVariable($name)) { throw "Missing public Firebase variable $name." }

@@ -57,7 +57,7 @@ export default function AccountSwitcher() {
       <button className="account-add-option" disabled={busy} onClick={()=>setStep("signin")}><UserRoundPlus className="ic"/><span><b>Add another account</b><small>Keep your existing accounts and switch between them.</small></span></button>
       <button className="account-add-option" disabled={busy} onClick={()=>void run(()=>signOutAllAccounts(prepare))}><LogOut className="ic"/><span><b>Sign out of all accounts</b><small>End all saved sessions on this device. Your data stays intact.</small></span></button>
       </div>:<div className="account-add-options"><p className="mute sm"><ShieldCheck className="ic"/> Your current account stays signed in if the new sign-in is cancelled or fails.</p>
-      <button className="btn" type="button" disabled={busy} onClick={() => void run(() => addAccount("google", "", "", prepare))}>Continue with Google</button>
+      {import.meta.env.VITE_DAYLOOP_DESKTOP !== "1" && <button className="btn" type="button" disabled={busy} onClick={() => void run(() => addAccount("google", "", "", prepare))}>Continue with Google</button>}
       <form onSubmit={e => { e.preventDefault(); void run(() => addAccount("email", email, password, prepare)); }}>
         <div className="field"><label htmlFor="switch-email">Email</label><input id="switch-email" type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></div>
         <div className="field"><label htmlFor="switch-password">Password</label><input id="switch-password" type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></div>

@@ -55,6 +55,7 @@ export async function nativeGoogleCredential() {
   return GoogleAuthProvider.credential(token);
 }
 export async function googleCredential(auth: Auth) {
+  if (import.meta.env.VITE_DAYLOOP_DESKTOP === "1") throw new Error("Google sign-in is not available in the Windows preview. Use email or the web app.");
   if (isNativeMobile) return signInWithCredential(auth, await nativeGoogleCredential());
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
