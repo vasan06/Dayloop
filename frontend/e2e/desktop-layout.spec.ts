@@ -97,3 +97,20 @@ test("phone-sized browser retains original one-column habits and header logo", a
   await expect(page.locator(".mobile-header-brand .release-trigger-logo")).toBeVisible();
   await expect(page.locator(".rail .release-trigger-logo")).toBeHidden();
 });
+
+test("desktop voice actions show a development lock without starting recording", async ({ page }) => {
+  await sampleWorkspace(page);
+  await page.addInitScript(() => {
+    const scope = window as Window & { SpeechRecognition?: unknown; speechStarted?: boolean };
+    scope.speechStarted = false;
+    scope.SpeechRecognition = class { start() { scope.speechStarted = true; } };
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Quick actions (locked)", exact: true }).click({ timeout: 5000 });
+  const dialog = page.getByRole("dialog", { name: "Voice actions" });
+  await expect(dialog.getByText("Under development", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Use microphone" })).toHaveCount(0);
+  expect(await page.evaluate(() => (window as Window & { speechStarted?: boolean }).speechStarted)).toBe(false);
+  await dialog.getByRole("button", { name: "Got it" }).click();
+  await expect(dialog).toHaveCount(0);
+});
