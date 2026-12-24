@@ -1,7 +1,11 @@
 {
   "name": "dayloop-windows",
   "private": true,
-  "version": "1.4.1",
-  "scripts": { "build": "tauri build" },
-  "devDependencies": { "@tauri-apps/cli": "2.9.6" }
+  "version": "1.4.2",
+  "scripts": {
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.9.6"
+  }
 }

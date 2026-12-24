@@ -33,3 +33,27 @@ class WindowsReleaseTest(unittest.TestCase):
         workflow = (ROOT / ".github/workflows/windows-desktop.yml").read_text()
         for action in ("checkout@v5", "setup-node@v5", "upload-artifact@v6", "download-artifact@v7"):
             self.assertIn(f"actions/{action}", workflow)
+
+    def test_signed_windows_release_has_separate_update_channel(self):
+        config = json.loads((ROOT / "desktop/src-tauri/tauri.conf.json").read_text())
+        self.assertTrue(config["bundle"]["createUpdaterArtifacts"])
+        self.assertEqual(config["plugins"]["updater"]["endpoints"], ["https://github.com/vasan06/Dayloop/releases/download/windows-updater/latest.json"])
+        capabilities = json.loads((ROOT / "desktop/src-tauri/capabilities/default.json").read_text())
+        self.assertIn("updater:default", capabilities["permissions"])
+        workflow = (ROOT / ".github/workflows/windows-desktop.yml").read_text()
+        self.assertIn("TAURI_SIGNING_PRIVATE_KEY", workflow)
+        self.assertIn("DayLoop-Windows-Setup.exe.sig", workflow)
+        self.assertIn("windows-updater", workflow)
+        self.assertNotIn("releases/latest/download/latest.json", workflow)
+
+    def test_manifest_points_only_at_signed_versioned_windows_installer(self):
+        import sys
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from windows_update_manifest import manifest
+        result = manifest({"version":"1.4.2", "changes":["A change"]}, "YWJjZA==")
+        self.assertEqual(list(result["platforms"]), ["windows-x86_64"])
+        self.assertTrue(result["platforms"]["windows-x86_64"]["url"].endswith("/windows-v1.4.2/DayLoop-Windows-Setup.exe"))
+        self.assertEqual(result["platforms"]["windows-x86_64"]["signature"], "YWJjZA==")
+        for bad in ("", "not a signature!", "http://evil.example"):
+            with self.assertRaises(ValueError):
+                manifest({"version":"1.4.2", "changes":["A change"]}, bad)

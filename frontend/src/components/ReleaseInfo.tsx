@@ -12,7 +12,7 @@ import desktopRelease from "../../../desktop/release.json";
 // A web/Windows patch must not advertise a new Android package.
 const release = Capacitor.isNativePlatform() ? androidRelease : {
   version: desktopRelease.version, build: desktopRelease.build,
-  releases: [desktopRelease, ...androidRelease.releases.filter(entry => entry.version !== desktopRelease.version)],
+  releases: [desktopRelease, ...desktopRelease.previous, ...androidRelease.releases.filter(entry => entry.version !== desktopRelease.version && !desktopRelease.previous.some(old => old.version === entry.version))],
 };
 import "../styles/release-info.css";
 

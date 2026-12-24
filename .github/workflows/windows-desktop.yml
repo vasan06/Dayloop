@@ -10,6 +10,9 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/windows-desktop.yml'
+      - 'scripts/build_windows_signed.ps1'
+      - 'scripts/windows_update_manifest.py'
+      - 'scripts/tests/test_windows_release.py'
   push:
     branches: [main]
     paths:
@@ -18,10 +21,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: windows-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
+    environment: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'dayloop-windows-release' || 'dayloop-windows-test' }}
     env:
       VITE_DAYLOOP_DESKTOP: '1'
       VITE_API_URL: ${{ vars.DAYLOOP_API_URL }}
@@ -55,8 +63,18 @@ jobs:
         run: npm ci --prefix desktop
       - name: Select stable Rust
         run: rustup default stable-x86_64-pc-windows-msvc
-      - name: Build unsigned Windows preview installer
-        run: npm --prefix desktop run build
+      - name: Build signed Windows test fixture
+        if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
+        shell: pwsh
+        run: ./scripts/build_windows_signed.ps1 -Fixture
+      - name: Build production Windows installer with persistent signing key
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY: ${{ vars.DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: ./scripts/build_windows_signed.ps1
       - name: Validate installer and generate checksum
         shell: pwsh
         run: |
@@ -68,8 +86,17 @@ jobs:
           } finally { $stream.Dispose() }
           New-Item -ItemType Directory -Force dist/windows | Out-Null
           Copy-Item $installers[0].FullName dist/windows/DayLoop-Windows-Setup.exe
-          $hash = (Get-FileHash dist/windows/DayLoop-Windows-Setup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  DayLoop-Windows-Setup.exe" | Set-Content -Encoding ascii dist/windows/SHA256SUMS.txt
+          $signature = $installers[0].FullName + '.sig'
+          if (-not (Test-Path $signature) -or -not (Get-Content -Raw $signature).Trim()) { throw 'Signed updater artifact missing.' }
+          Copy-Item $signature dist/windows/DayLoop-Windows-Setup.exe.sig
+          Copy-Item dist/windows-public-key.txt dist/windows/updater-public-key.txt
+          $lines = foreach ($name in @('DayLoop-Windows-Setup.exe','DayLoop-Windows-Setup.exe.sig','updater-public-key.txt')) {
+            $hash = (Get-FileHash "dist/windows/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name"
+          }
+          $lines | Set-Content -Encoding ascii dist/windows/SHA256SUMS.txt
+      - name: Verify updater metadata generation
+        run: python scripts/windows_update_manifest.py desktop/release.json dist/windows/DayLoop-Windows-Setup.exe.sig dist/windows/latest.json
       - uses: actions/upload-artifact@v6
         with:
           name: DayLoop-Windows-preview
@@ -77,10 +104,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  verify:
+    needs: windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: DayLoop-Windows-preview
+          path: dist/windows
+      - name: Verify checksums
+        run: cd dist/windows && sha256sum -c SHA256SUMS.txt
+      - name: Verify signed installer
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq minisign
+          base64 -d dist/windows/updater-public-key.txt > "$RUNNER_TEMP/windows-public.key"
+          base64 -d dist/windows/DayLoop-Windows-Setup.exe.sig > "$RUNNER_TEMP/windows-install.sig"
+          minisign -V -p "$RUNNER_TEMP/windows-public.key" -x "$RUNNER_TEMP/windows-install.sig" -m dist/windows/DayLoop-Windows-Setup.exe
   publish:
     # Keep Android's /releases/latest endpoint on the Android channel.
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: windows
+    needs: [windows, verify]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -105,8 +151,26 @@ jobs:
             echo "::error::Windows release already exists. Increment desktop/release.json and desktop installer versions."
             exit 1
           fi
+          # Before publication, validate monotonic versions and the persistent key.
+          channel=windows-updater
+          has_channel=false
+          if gh release view "$channel" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/windows-channel"
+            gh release download "$channel" --repo "$GITHUB_REPOSITORY" --pattern latest.json --dir "$RUNNER_TEMP/windows-channel"
+            old_version=$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' "$RUNNER_TEMP/windows-channel/latest.json")
+            python -c 'import sys; assert tuple(map(int,sys.argv[2].split("."))) > tuple(map(int,sys.argv[1].split("."))), "Refusing to roll Windows updates backwards"' "$old_version" "$version"
+            gh release download "windows-v$old_version" --repo "$GITHUB_REPOSITORY" --pattern updater-public-key.txt --dir "$RUNNER_TEMP/windows-channel"
+            cmp "$RUNNER_TEMP/windows-channel/updater-public-key.txt" dist/windows/updater-public-key.txt || { echo 'Updater signing key changed; existing clients cannot trust this update.'; exit 1; }
+            has_channel=true
+          fi
           jq -r '.changes[] | "- " + .' desktop/release.json > "$RUNNER_TEMP/windows-notes.md"
-          printf '\nUnsigned Windows x64 preview. Native Google login, authenticated API access and device installation are not verified.\n' >> "$RUNNER_TEMP/windows-notes.md"
-          gh release create "$tag" dist/windows/DayLoop-Windows-Setup.exe dist/windows/SHA256SUMS.txt \
+          printf '\nWindows x64 signed updater package. Windows Authenticode and physical-device installation remain separate verification steps.\n' >> "$RUNNER_TEMP/windows-notes.md"
+          gh release create "$tag" dist/windows/DayLoop-Windows-Setup.exe dist/windows/DayLoop-Windows-Setup.exe.sig dist/windows/SHA256SUMS.txt dist/windows/updater-public-key.txt dist/windows/latest.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DayLoop Windows v$version (preview)" \
             --notes-file "$RUNNER_TEMP/windows-notes.md" --prerelease --latest=false
+          # Promote only after the immutable versioned release exists; never replace the Android latest release.
+          if "$has_channel"; then
+            gh release upload "$channel" dist/windows/latest.json --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$channel" dist/windows/latest.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DayLoop Windows update channel" --notes "Machine-readable signed Windows update feed; use a versioned Windows release to download the installer." --prerelease --latest=false
+          fi

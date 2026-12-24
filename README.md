@@ -196,3 +196,14 @@ python scripts/backup_snapshot.py restore-staging DayLoop-snapshot.zip --identit
 ```
 
 The restore refuses nonempty/non-staging targets. Verify schema, row counts, relationships and sample account-scoped reads, reconcile later writes and completed account deletions, and keep notification workers disconnected until recovery is approved. Never overwrite production automatically. The regular CI checks release and storage safeguards; the separate backup PR workflow verifies a real encrypted PostgreSQL fixture round trip. Live backup and disaster recovery require configuration and acceptance.
+
+### Windows in-app updates (Build 42+)
+
+Windows now uses the same wide workspace layout as the browser. The Windows installer still bundles its own frontend; for a new desktop release, bump `desktop/release.json` (and `desktop/package.json`, lockfile, Tauri config and Cargo version) together. Android release metadata is independent. For v1.4.1 preview users, install the first signed Windows release manually once; future Windows releases appear in the sidebar logo with release notes, download progress, signature verification and explicit install/restart.
+
+Before merging the first signed release, create a GitHub Actions environment **`dayloop-windows-release`** and restrict deployments to `main`. From a trusted computer with Node installed, run `npm ci --prefix desktop`, then from `desktop/` run `npx tauri signer generate -w "$HOME/.dayloop/windows-updater.key"` (make the parent folder first and choose a strong password). Securely back up the generated private key/password outside GitHub; losing the key prevents existing clients from receiving trusted updates. In the protected environment, add:
+
+- Variable `DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY`: the contents of the generated `.pub` file.
+- Secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: the private key contents and its password. Never commit either or send them in chat.
+
+PR builds generate disposable signing keys and verify their artifacts without using production secrets. Main builds require the persistent key, verify the signature and checksums, publish a versioned `windows-vX.Y.Z` prerelease and then advance the separate `windows-updater` feed. This does not change the Android latest release or generate an APK. The updater signature verifies authenticity within DayLoop, not Windows Authenticode reputation. A real Windows install/restart and Google system-browser sign-in remain separate acceptance checks. If publication succeeds but promotion fails, retain the versioned release and use the verified manifest from that release to repair the update channel; do not overwrite an existing version or rotate the key silently.
