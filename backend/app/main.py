@@ -62,6 +62,10 @@ def create_app() -> FastAPI:
         for origin in settings["cors_origins"].split(",")
         if origin.strip()
     ]
+    # Official Windows WebView2 origin; exact match only, never a wildcard.
+    # Keep the deployment-configured origins and Firebase authentication intact.
+    if "http://tauri.localhost" not in origins:
+        origins.append("http://tauri.localhost")
     application.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
