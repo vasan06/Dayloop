@@ -57,3 +57,10 @@ class WindowsReleaseTest(unittest.TestCase):
         for bad in ("", "not a signature!", "http://evil.example"):
             with self.assertRaises(ValueError):
                 manifest({"version":"1.4.2", "changes":["A change"]}, bad)
+
+    def test_native_tauri_plugin_context_has_direct_json_dependency(self):
+        # Tauri generates serde_json references for the updater plugin config.
+        # A transitive dependency is not visible to the app crate.
+        import tomllib
+        cargo = tomllib.loads((ROOT / "desktop/src-tauri/Cargo.toml").read_text())
+        self.assertIn("serde_json", cargo["dependencies"])
