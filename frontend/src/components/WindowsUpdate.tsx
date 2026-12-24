@@ -22,8 +22,8 @@ export default function WindowsUpdate({children}:{children:ReactNode}) {
       const found=await check({timeout:15000});
       if(!alive.current){await found?.close();return;}
       if(found){handle.current=found;setCurrentVersion(found.currentVersion);setRelease({version_name:found.version,notes:found.body??""});setStatus("A Windows update is available.");if(announce)setOpen(true);}
-      else setStatus("You're up to date.");
-    } catch { if(alive.current)setStatus("Could not check for updates. Check your connection and retry."); }
+      else setStatus("No newer signed update. Manual releases may also be available.");
+    } catch { if(alive.current)setStatus("Signed update check unavailable. Retry or see manual Windows downloads."); }
     finally {locked.current=false;if(alive.current)setChecking(false);}
   },[enabled]);
   useEffect(()=>{

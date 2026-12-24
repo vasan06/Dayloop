@@ -58,7 +58,7 @@ export default function ReleaseInfo({ compact = false, iconOnly = false, logo = 
           <div className="release-version-line"><strong>v{release.version}</strong><Sparkles size={24} aria-hidden="true"/></div>
           <div className="release-meta"><span>Build {release.build}</span><span>{release.releases.find(item=>item.version===release.version)?.status ?? "Current build"}</span></div>
         </section>}
-        {windowsUpdater && !updateAvailable && <section className="release-entry"><div className="release-entry-head"><span><b>Windows updates</b><small role="status">{windowsUpdater.status}</small></span><button type="button" className="btn sm" disabled={windowsUpdater.checking} onClick={()=>void windowsUpdater.checkForUpdates()}>{windowsUpdater.checking ? "Checking…" : "Check for updates"}</button></div></section>}
+        {windowsUpdater && !updateAvailable && <section className="release-entry"><div className="release-entry-head"><span><b>Windows updates</b><small role="status">{windowsUpdater.status}</small></span><button type="button" className="btn sm" disabled={windowsUpdater.checking} onClick={()=>void windowsUpdater.checkForUpdates()}>{windowsUpdater.checking ? "Checking…" : "Check for updates"}</button></div><div className="release-manual-download"><a href="https://github.com/vasan06/Dayloop/releases" target="_blank" rel="noopener noreferrer">Manual Windows downloads <ArrowUpRight size={13} aria-hidden="true"/></a><small>Manual releases are not installed automatically.</small></div></section>}
         <div className="release-history-label"><History size={16}/><h3>Release history</h3></div>
         <div className="release-timeline">
           {currentPage.map(item=>{
