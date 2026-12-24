@@ -4,6 +4,7 @@ import type { DownloadBytes } from "./AndroidUpdate";
 import "../styles/release-info.css";
 
 type UpdateDetails = {
+  platform?: "Android" | "Windows";
   notes: string;
   installed: string;
   next: string;
@@ -29,15 +30,15 @@ const stages = [
 ];
 
 export default function PendingUpdateNotes({
-  notes, installed, next, required, phase, progress, bytes, error, busy, ready, onUpdate,
+  platform = "Android", notes, installed, next, required, phase, progress, bytes, error, busy, ready, onUpdate,
 }: UpdateDetails) {
   const lines = notes.split(/\r?\n/).map(line => line.trim().replace(/^[-*]\s+/, "")).filter(Boolean);
   const activePhase = ["Downloading", "Verifying", "Installing", "Ready to install"].includes(phase);
   const percent = progress !== null && Number.isFinite(progress) ? Math.max(0, Math.min(100, progress)) : null;
   const phaseHint = phase === "Downloading" ? "Getting the update package. Keep DayLoop open."
     : phase === "Verifying" ? "Checking the integrity of the downloaded package."
-    : phase === "Installing" ? "Continue in the Android installer."
-    : "The package is verified and ready for Android.";
+    : phase === "Installing" ? platform === "Windows" ? "DayLoop will close, install, and restart." : "Continue in the Android installer."
+    : `The package is verified and ready for ${platform}.`;
   const stageIndex = phase === "Downloading" ? 0 : phase === "Verifying" ? 1 : 2;
   const byteLabel = bytes ? `${formatBytes(bytes.received)}${bytes.total === null ? " received" : ` / ${formatBytes(bytes.total)}`}` : null;
   const StateIcon = phase === "Verifying" ? ShieldCheck : ready && !busy ? CircleCheck : ArrowDownToLine;
@@ -86,7 +87,7 @@ export default function PendingUpdateNotes({
         </div>}
         {phase === "Downloading" && <details className="pending-update-telemetry">
           <summary>Transfer details</summary>
-          <p>{byteLabel ?? "Waiting for Android download data."}</p>
+          <p>{byteLabel ?? `Waiting for ${platform} download data.`}</p>
           {bytes?.total === null && <p>Total size not reported yet.</p>}
         </details>}
       </div>}

@@ -12,6 +12,7 @@ import { ShortcutGuideProvider, useShortcutGuideOpen } from "../hooks/shortcutGu
 import AuthGate from "./AuthGate";
 import Shell from "../components/Shell";
 import AndroidUpdate from "../components/AndroidUpdate";
+import WindowsUpdate from "../components/WindowsUpdate";
 const StreakHistoryPage = lazy(() => import("../components/StreakHistoryContent").then(module => ({ default: module.StreakHistoryPage })));
 const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Tasks = lazy(() => import("../pages/Tasks"));
@@ -126,6 +127,7 @@ export default function App() {
   return (
     <>
     <AndroidUpdate>
+    <WindowsUpdate>
     <AuthGate>
       {(signOut, identity, profile) => (
         <WorkspaceSession key={identity} identity={identity} profile={profile}>
@@ -156,6 +158,7 @@ export default function App() {
         </WorkspaceSession>
       )}
     </AuthGate>
+    </WindowsUpdate>
     </AndroidUpdate>
     </>
   );
