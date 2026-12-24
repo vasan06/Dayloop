@@ -14,6 +14,12 @@ backup = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(backup)
 
 class BackupSnapshotTest(unittest.TestCase):
+    def test_catalog_rows_preserve_complete_column_names(self):
+        rows = [("habit_entries", "habit_id"), ("habits", "id"), ("habits", "user_id")]
+        self.assertEqual(backup.columns_by_table(rows), {
+            "habit_entries": {"habit_id"}, "habits": {"id", "user_id"}
+        })
+
     def test_categories_partition_application_data_and_exclude_oauth_tokens(self):
         self.assertEqual(backup.category_for("habit_entries"), "habits")
         self.assertEqual(backup.category_for("finance_savings_entries"), "finance")

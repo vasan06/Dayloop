@@ -92,17 +92,27 @@ def encrypt_bytes(data: bytes, recipient: str, destination: Path) -> None:
                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=True)
 
 
+def columns_by_table(rows) -> dict[str, set[str]]:
+    columns: dict[str, set[str]] = {}
+    for table, column in rows:
+        columns.setdefault(table, set()).add(column)
+    return columns
+
+
 def category_indexes(conn) -> dict:
     """Count records per user in the snapshot, including known nested tables."""
     from psycopg import sql
     rows = conn.execute("""
-        SELECT c.table_name, array_agg(c.column_name)
+        SELECT c.table_name::text, c.column_name::text
         FROM information_schema.columns c
         JOIN information_schema.tables t USING (table_catalog, table_schema, table_name)
         WHERE c.table_schema='public' AND t.table_type='BASE TABLE'
-        GROUP BY c.table_name ORDER BY c.table_name
+        ORDER BY c.table_name, c.ordinal_position
     """).fetchall()
-    columns = {table: set(cols) for table, cols in rows}
+    # information_schema.sql_identifier[] may be returned by psycopg
+    # as a PostgreSQL array literal string. Use individual text rows
+    # instead so a metadata type change cannot split names into characters.
+    columns = columns_by_table(rows)
     # Fail closed on newly introduced credential columns before exporting.
     for table, cols in columns.items():
         if table not in EXCLUDED_TABLE_DATA and any(
