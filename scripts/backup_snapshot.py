@@ -212,7 +212,22 @@ def restore_staging(bundle: Path, key: Path, dsn: str, signature: Path, public_k
     verify_signature(bundle, signature, public_key)
     verify_bundle(bundle)
     with psycopg.connect(dsn, autocommit=True) as conn:
-        exists = conn.execute("SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname='public')").fetchone()[0]
+        exists = conn.execute("""
+            SELECT EXISTS (
+                SELECT 1 FROM pg_namespace
+                WHERE nspname NOT IN ('public', 'information_schema')
+                  AND nspname NOT LIKE 'pg_%'
+                UNION ALL
+                SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                WHERE n.nspname='public'
+                UNION ALL
+                SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+                WHERE n.nspname='public'
+                UNION ALL
+                SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
+                WHERE n.nspname='public'
+            )
+        """).fetchone()[0]
         if exists:
             raise ValueError("Refusing to restore into a nonempty database")
     # Verify full authenticated decryption before pg_restore starts. Plaintext

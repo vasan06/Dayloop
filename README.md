@@ -1,6 +1,6 @@
 # DayLoop
 
-**DayLoop** is a personal workspace for tasks, habits, projects, notes, trackers, and money. It runs on the web and on Android, where core workspace data and pending edits can be kept offline.
+**DayLoop** is a personal workspace for tasks, habits, projects, notes, trackers, and money. It runs on the web and on Android, with an unsigned Windows preview, where core workspace data and pending edits can be kept offline.
 
 > For Android, get the [latest signed APK and release notes](https://github.com/vasan06/Dayloop/releases/latest). Install updates over your existing app instead of uninstalling it.
 
@@ -16,7 +16,7 @@
 | Calendar | Events with completion and deletion actions |
 | Notes | Editable pages and typed knowledge blocks |
 | Finance | Editable transactions, paginated ledger, Cash and UPI, spending breakdowns, budgets and savings goals |
-| Trackers | Custom measurements, stopwatch/countdown, and monthly tap-to-edit history |
+| Trackers | Custom measurements and monthly tap-to-edit history |
 | Analytics | Progress visualisations and activity heatmaps |
 | Settings | Workspace, appearance, account preferences and release history |
 | Admin | Verified-owner analytics, member and feedback tools, audited record changes |
@@ -93,7 +93,7 @@ The updater-enabled Android app checks the public GitHub release API at launch a
 
 ### CI and publishing
 
-Eligible pushes to main build the React app, sync Capacitor, compile the signed internal APK, and verify package identity, version and certificate. The publisher creates a draft release, uploads DayLoop.apk and update.json, verifies the uploaded APK hash, and publishes the release last. Manually dispatched non-main builds produce an artifact only. Artifact retention is three days.
+Pushes to main that change `release.json` or native `mobile/` files (or an explicit manual run) build the React app, sync Capacitor, compile the signed internal APK, and verify package identity, version and certificate. The publisher creates a draft release, uploads DayLoop.apk and update.json, verifies the uploaded APK hash, and publishes the release last. Manually dispatched non-main builds produce an artifact only. Artifact retention is three days.
 
 The publisher requires a public release repository for token-free downloads. The workflow uses its built-in GitHub token; no Supabase updater bucket, table or service-role credential is required.
 
@@ -155,11 +155,11 @@ See [LICENSE](LICENSE).
 
 ### Product release versioning
 
-Set the next version in `release.json` before merging a release: patch for fixes (1.1.2 to 1.1.3), minor for features (1.1.2 to 1.2.0), major for incompatible changes (1.1.2 to 2.0.0). CI publishes the matching vMAJOR.MINOR.PATCH tag and refuses duplicate or non-increasing versions. Android version codes remain independently monotonic. Never rename a published tag or remove the hidden dayloop-update metadata.
+Set the next Android version in `release.json` before merging an Android release: patch for fixes (1.1.2 to 1.1.3), minor for features (1.1.2 to 1.2.0), major for incompatible changes (1.1.2 to 2.0.0). CI publishes the matching vMAJOR.MINOR.PATCH tag and refuses duplicate or non-increasing versions. Android version codes remain independently monotonic. Never rename a published tag or remove the hidden dayloop-update metadata.
 
 ### PC browser deployment (Vercel)
 
-Connect this repository in Vercel and use the repository root (not `frontend/`) as the project root. The checked-in `vercel.json` builds the Vite frontend, preserves React Router deep links, and forwards only `/api/v1/*` to the existing DayLoop API without caching authenticated responses. Do not put database credentials or admin keys in Vercel.
+Production web: [dayloop-flame.vercel.app](https://dayloop-flame.vercel.app). Connect this repository in Vercel and use the repository root (not `frontend/`) as the project root. The checked-in `vercel.json` builds the Vite frontend, preserves React Router deep links, and forwards only `/api/v1/*` to the existing DayLoop API without caching authenticated responses. Do not put database credentials or admin keys in Vercel.
 
 Set these **public Firebase web client values** using the same Firebase project as Android: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` (`dayloop-a5c00`), and `VITE_FIREBASE_APP_ID`. Add the deployed Vercel domain in Firebase Authentication → Settings → Authorized domains. Leave `VITE_API_URL` unset (or set it to `/api/v1`) so the same-origin API proxy is used. Direct, absolute API URLs require an exact backend CORS origin.
 
@@ -167,8 +167,32 @@ Verify sign-in, a direct refresh of `/tasks`, and save/reload with a disposable 
 
 ### Windows desktop preview
 
-The `desktop/` Tauri 2 workspace embeds the same compiled React frontend in Windows WebView2, not a separate database or codebase. GitHub Actions **DayLoop Windows preview** builds an unsigned NSIS installer as an artifact from the branch; it does not publish a release or replace the Android APK. Existing Windows users may see a SmartScreen warning for an unsigned test build. Do not distribute it as a production installer until signing, installation and login are verified.
+The `desktop/` Tauri 2 workspace embeds the same compiled React frontend in Windows WebView2, not a separate database or codebase. GitHub Actions **DayLoop Windows preview** builds an unsigned NSIS installer on relevant PRs. A merge changing `desktop/release.json` publishes a separate non-latest `windows-v*` prerelease containing `DayLoop-Windows-Setup.exe` and `SHA256SUMS.txt`. It never replaces the Android APK or Android latest-release channel. Existing Windows users may see a SmartScreen warning for an unsigned test build. Do not distribute it as a production installer until signing, installation and login are verified.
 
 The first preview supports the email/password auth path; Google sign-in in an embedded user agent is intentionally unavailable until a system-browser OAuth handoff is implemented and tested. Google-only accounts can continue using mobile or the web. Android-specific native notifications, APK updating and device storage are not automatically available on desktop. Desktop must use the absolute HTTPS API URL; authorize `http://tauri.localhost` in the Render API's exact `CORS_ORIGINS` only when enabling that Windows client. No client should receive server secrets.
 
 On a Windows developer machine with Rust/MSVC and WebView2, configure the same public Firebase values, set `VITE_DAYLOOP_DESKTOP=1` and the absolute `VITE_API_URL`, then run `npm ci`, `npm run build`, `npm ci --prefix desktop`, and `npm --prefix desktop run build`. The desktop workflow verifies build configuration and packages the shared assets.
+
+
+### Encrypted weekly server backup (opt-in)
+
+PostgreSQL remains the live database. GitHub is an encrypted archive destination, not a database or a live synchronization service.
+
+The weekly workflow creates a consistent PostgreSQL dump and a compact index inside one signed, age-encrypted snapshot bundle. Inside the bundle, `categories/<category>/users.json.age` maps user IDs to record counts; the complete relational data is in `database.dump.age`, avoiding duplicate per-user data exports and preserving relationships. Each private [DayLoop-Backups](https://github.com/vasan06/DayLoop-Backups) release is a dated recovery point; no plaintext exports or credentials are committed to either repository. Existing OAuth connection/consent rows are intentionally excluded; users reconnect Drive after recovery. Device-local media and unsynced data are not included.
+
+Before enabling in the source repository, initialize the separate private backup repository and set the following in an Actions environment named `dayloop-backup` restricted to main:
+
+- Secret `DAYLOOP_BACKUP_DATABASE_URL`: an external read-only PostgreSQL backup role, with access to all required backup tables, TLS `sslmode=verify-full` and the server's trusted CA (for supported libpq, `sslrootcert=system`). Do not reuse the application write/admin credential.
+- Secret `DAYLOOP_BACKUP_REPO_TOKEN`: fine-grained token for only the private backup repository with Contents read/write and metadata read. It must not have permissions on the code repository.
+- Variable `DAYLOOP_BACKUP_AGE_RECIPIENT`: public recipient from `age-keygen`. Keep the private identity offline and separately backed up; never store it in GitHub or paste it into chat.
+- Secret `DAYLOOP_BACKUP_SIGNING_KEY_PEM`: a dedicated ECDSA P-256 signing key. Retain its trusted public key and fingerprint offline for restoration; do not trust replacement keys from the backup repository.
+- Set repository variable `DAYLOOP_BACKUP_ENABLED=true` only after configuring permissions, retention/deletion obligations for all users, and recovery credentials. The schedule is Sunday 03:30 IST (best effort). Start with a manual dispatch and verify the resulting encrypted release; monitor failures and total stored size. Each bundle is limited to 512 MiB; do not treat GitHub as unlimited storage. Define finite retention and remove old private release assets according to data-erasure obligations.
+
+Recover an authorized snapshot by checking its detached signature using the independently trusted public key, verifying the encrypted archive checksums, and decrypting with the offline identity. On a secure recovery machine with age, OpenSSL, PostgreSQL client utilities, Python and psycopg, create a **new empty, isolated** database named `dayloop_restore_*` with staging-only credentials. Set `DAYLOOP_RESTORE_DATABASE_URL` locally (never in source control) and run:
+
+```bash
+python scripts/backup_snapshot.py verify DayLoop-snapshot.zip
+python scripts/backup_snapshot.py restore-staging DayLoop-snapshot.zip --identity /secure/age-identity --signature DayLoop-snapshot.sig --signer-public-key /secure/backup-public.pem
+```
+
+The restore refuses nonempty/non-staging targets. Verify schema, row counts, relationships and sample account-scoped reads, reconcile later writes and completed account deletions, and keep notification workers disconnected until recovery is approved. Never overwrite production automatically. The regular CI checks release and storage safeguards; the separate backup PR workflow verifies a real encrypted PostgreSQL fixture round trip. Live backup and disaster recovery require configuration and acceptance.
