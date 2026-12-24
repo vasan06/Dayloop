@@ -11,6 +11,7 @@ let transporting: RequestTransport | null = null;
 let syncing: Promise<void> | null = null;
 let lastSync = 0;
 let initializedUid = "";
+let cacheReadSequence = 0;
 const catalog = [
   "/profile", "/tasks", "/projects", "/habits", "/notes",
   "/finance/transactions", "/finance/categories", "/finance/upi-accounts", "/finance/budgets", "/finance/savings", "/finance/summary",
@@ -42,7 +43,7 @@ function forAccount<TArgs extends unknown[], TResult>(
 
 function transportFailed(error: unknown): boolean {
   return error instanceof Error && error.name === "ApiRequestError"
-    && "status" in error && error.status === 0;
+    && "status" in error && [0, 429, 502, 503, 504].includes(Number(error.status));
 }
 
 const timestamp = () => new Date().toISOString();
@@ -226,6 +227,7 @@ export async function mobileRequest<T>(
   transporting = send;
   const method = (init.method ?? "GET").toUpperCase();
   if (method === "GET") {
+    const sequence = ++cacheReadSequence;
     let fetchFailure: unknown = null;
     const pending = await forAccount(uid, pendingMutations)();
     const [resource, query] = path.split("?", 2);
@@ -246,11 +248,17 @@ export async function mobileRequest<T>(
         (trackerHistory && (item.path === resource || item.path.startsWith(resource + "/"))) ||
         (exactHabitDate && (item.path === resource + "/" + exactHabitDate || item.path === resource.replace(/\/entries$/, "")));
     });
+    // Cached reads are distinct from a write acknowledgement. A transient gateway
+    // error can use an existing local read, but authorization/validation errors cannot.
+    const reportCache = (stale: boolean) => {
+      const reason = affected ? "pending" : navigator.onLine ? "server" : "offline";
+      window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale, path, sequence, ...(stale ? { reason } : {}) } }));
+    };
     if (!affected) {
       try {
         const remote = await send(path, init) as T;
         await save(path, remote);
-        window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: false } }));
+        reportCache(false);
         if (pending.length && !syncing && Date.now() - lastSync > 60_000) void syncMobileChanges().catch(() => {});
         return remote;
       } catch (error) {
@@ -263,7 +271,7 @@ export async function mobileRequest<T>(
       const read = forAccount(uid, cachedResponse);
       const exact = affected ? null : await read(path);
       if (exact !== null) {
-        window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
+        reportCache(true);
         return exact as T;
       }
       const saved = await read(resource) as { items?: JsonRecord[] } | null;
@@ -278,7 +286,7 @@ export async function mobileRequest<T>(
           return recorded >= start && recorded < end;
         }).sort((a, b) => Date.parse(String(b.recorded_at)) - Date.parse(String(a.recorded_at)) ||
           String(b.id).localeCompare(String(a.id)));
-        window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
+        reportCache(true);
         return { items: items.slice(offset, offset + 100), next_offset: items.length > offset + 100 ? offset + 100 : null } as T;
       }
     }
@@ -286,7 +294,7 @@ export async function mobileRequest<T>(
       const read = forAccount(uid, cachedResponse);
       const queuedForDate = [...pending].reverse().find(item => item.path === resource + "/" + exactHabitDate);
       if (queuedForDate?.method === "DELETE") {
-        window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
+        reportCache(true);
         return { items: [] } as T;
       }
       const exact = !affected ? await read(path) : null;
@@ -294,19 +302,19 @@ export async function mobileRequest<T>(
       const matching = index?.items?.find(item => String(item.entry_date).slice(0, 10) === exactHabitDate);
       const saved = exact ?? (matching ? { items: [matching] } : null);
       if (saved !== null) {
-        window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
+        reportCache(true);
         return saved as T;
       }
       // A bounded history with no match does not prove there was no check-in.
     }
     const derived = await forAccount(uid, deriveOffline)(path, focusStreakHistoryChanged);
     if (derived !== null) {
-      window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
+      reportCache(true);
       return derived as T;
     }
     const cached = exactHabitDate && affected ? null : await forAccount(uid, cachedResponse<T>)(path);
     if (cached !== null) {
-      window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale: true } }));
+      reportCache(true);
       return cached;
     }
     // A first download must not mask a real network/API configuration error.

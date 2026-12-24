@@ -19,6 +19,7 @@ import { calculateFocusStreak, loadFocusSelection, saveFocusSelection } from "..
 import { apiRequest } from "../lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { isNativeMobile } from "../lib/mobileData";
+import { applyCacheRead, cachedReadReasons, type CacheReadEvent, type CacheReads } from "../lib/cacheStatus";
 import { alertPermission, deadlinePreferences, taskDeadlineAlerts, nativeAlerts, requestAlertPermission, scheduleUpcomingAlerts, showAlert, type AlertPermission } from "../lib/notifications";
 
 import ReleaseInfo from "./ReleaseInfo";
@@ -60,10 +61,13 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   const swipeStart = useRef<{ x: number; y: number; pathname: string } | null>(null);
   const [pullDistance, setPullDistance] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const [staleCache, setStaleCache] = useState(false);
+  const [cachedReads, setCachedReads] = useState<CacheReads>({});
   useEffect(() => {
     if (!isNativeMobile) return;
-    const update = (event: Event) => setStaleCache(Boolean((event as CustomEvent<{ stale: boolean }>).detail?.stale));
+    const update = (event: Event) => {
+      const detail = (event as CustomEvent<CacheReadEvent>).detail;
+      if (detail) setCachedReads(previous => applyCacheRead(previous, detail));
+    };
     window.addEventListener("dayloop:cache-state", update);
     return () => window.removeEventListener("dayloop:cache-state", update);
   }, []);
@@ -154,11 +158,25 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
     setFocusOpen(false);
   };
   const [profileOpen, setProfileOpen] = useState(false);
+  const [tourAccount, setTourAccount] = useState(false);
+  useEffect(() => {
+    const onTourAccount = (event: Event) => {
+      const open = (event as CustomEvent<boolean>).detail === true;
+      setTourAccount(open);
+      if (open) { setProfileOpen(false); setBrowseOpen(false); }
+    };
+    window.addEventListener("dayloop:tour-account", onTourAccount);
+    return () => window.removeEventListener("dayloop:tour-account", onTourAccount);
+  }, []);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [feedbackText, setFeedbackText] = useState("");
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
+  const relevant = cachedReadReasons(cachedReads, location.pathname);
+  const cacheMessage = relevant.includes("offline") ? "Offline · Showing saved data."
+    : relevant.includes("server") ? "Can't reach DayLoop's server · Showing saved data."
+    : relevant.includes("pending") ? "Changes pending sync · Showing local data." : null;
   const scrollHeader = useScrollHeader(location.pathname);
   const navigate = useNavigate();
   useEffect(() => {
@@ -415,8 +433,8 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
         <div className="me">
           <button className="av profile-avatar profile-trigger" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => setProfileOpen((open) => !open)}><IdentityAvatar/></button>
           <button className="profile-identity lab" onClick={() => navigate("/profile")} style={{ minWidth: 0, flex: 1 }}><b style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}>{name}</b><span className="sm" style={{ opacity: 0.7 }}>{profile.data?.username ? `@${profile.data.username}` : "Your profile"}</span></button>
-          {profileOpen && createPortal(
-            <div ref={profileMenuRef} className="profile-menu profile-menu-portal" role="group" aria-label="Account menu" style={{ left: collapsed ? 78 : 18 }}>
+          {(profileOpen || tourAccount) && createPortal(
+            <div ref={profileMenuRef} className="profile-menu profile-menu-portal" role="group" aria-label="Account menu" inert={tourAccount || undefined} aria-hidden={tourAccount || undefined} style={{ left: collapsed ? 78 : 18 }}>
               <div className="profile-menu-heading">
                 <IdentityAvatar className="profile-menu-avatar"/>
                 <span className="profile-menu-copy">
@@ -426,11 +444,11 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
                 <button className="iconbtn profile-theme-toggle" onClick={()=>setTheme(nextTheme)} aria-label={`Switch to ${nextTheme} theme`}>{dark?<Sun className="ic"/>:<Moon className="ic"/>}</button>
               </div>
               <div className="profile-menu-actions">
-                <button onClick={() => { setProfileOpen(false); navigate("/profile"); }}>
+                <button data-tour="profile" onClick={() => { setProfileOpen(false); navigate("/profile"); }}>
                   <span className="profile-menu-action-icon"><UserCircle className="ic" /></span>
                   <span><b>Profile</b><small>Account and personal details</small></span>
                 </button>
-                <button onClick={() => { setProfileOpen(false); navigate("/settings"); }}>
+                <button data-tour="settings" onClick={() => { setProfileOpen(false); navigate("/settings"); }}>
                   <span className="profile-menu-action-icon"><Settings className="ic" /></span>
                   <span><b>Settings</b><small>Appearance and preferences</small></span>
                 </button>
@@ -447,9 +465,9 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
       </nav>
 
       <main className={`main ${entered ? "enter" : ""}`} id="main" tabIndex={-1} onTouchStart={event=>startPull(event,false)} onTouchMove={movePull} onTouchEnd={endPull} onTouchCancel={() => { pullStart.current = null; swipeStart.current = null; setPullDistance(0); }}>
-        {staleCache && <div role="status" className="sm" style={{ padding: 8, textAlign: "center", background: "var(--butter)", color: "var(--ink)" }}>Showing saved data. Connect and pull down to refresh.</div>}
+        {cacheMessage && <div role="status" className="sm" style={{ padding: 8, textAlign: "center", background: "var(--butter)", color: "var(--ink)" }}>{cacheMessage} <button className="lnk acc" type="button" disabled={refreshing} onClick={() => { setRefreshing(true); void queryClient.invalidateQueries({ refetchType: "active" }).finally(() => setRefreshing(false)); }}>{refreshing ? "Refreshing…" : "Retry"}</button></div>}
         {isNativeMobile && (pullDistance > 0 || refreshing) && <div role="status" aria-live="polite" style={{ textAlign: "center", padding: 8 }}>{refreshing ? "Refreshing…" : pullDistance >= 72 ? "Release to refresh" : "Pull to refresh"}</div>}
-        <div className="bar scroll-reactive-header" ref={scrollHeader.bar} data-hidden={scrollHeader.hidden && !notificationsOpen && !profileOpen}>
+        <div className="bar scroll-reactive-header" ref={scrollHeader.bar} data-hidden={scrollHeader.hidden && !notificationsOpen && !profileOpen && !tourAccount}>
           <div className="mobile-header-brand"><ReleaseInfo logo /></div>
           <div className="workspace-release desktop-release"><ReleaseInfo compact /></div>
           <div className="sp2" />

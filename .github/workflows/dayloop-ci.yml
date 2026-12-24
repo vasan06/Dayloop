@@ -61,6 +61,8 @@ jobs:
       - name: Backend tests
         working-directory: backend
         run: python -m pytest -q
+      - name: Test service health diagnostics
+        run: python -m unittest discover -s scripts/tests -p "test_*.py"
       - name: Test Gradle rate-limit handling
         run: bash scripts/tests/gradle-retry.test.sh
       - name: Check frontend types

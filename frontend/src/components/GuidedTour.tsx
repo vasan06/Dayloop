@@ -23,19 +23,21 @@ export default function GuidedTour({step,index,total,busy,error,onNext,onBack,on
   const [layout,setLayout]=useState<{target:Rect|null;fallback:boolean;w:number;h:number;vw:number;vh:number}>({target:null,fallback:false,w:320,h:220,vw:window.innerWidth,vh:window.innerHeight});
   useLayoutEffect(()=>{
     let frame=0,disposed=false,lastTarget:HTMLElement|undefined,browseRequested=false;
+    const accountStep=["profile","settings","feedback"].includes(step.target);
+    if(accountStep) window.dispatchEvent(new CustomEvent("dayloop:tour-account",{detail:true}));
     const update=()=>{
       if(disposed)return;
       const matches=Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${step.target}"]`));
       const primary=matches.find(el=>visible(el)&&!el.closest(".dl-tour-browse-panel"));
       const inBrowse=matches.find(el=>visible(el)&&!!el.closest(".dl-tour-browse-panel"));
       const backup=Array.from(document.querySelectorAll<HTMLElement>('[data-tour="browse"]')).find(visible);
-      const wantsBrowse=!!backup&&(!primary)&&step.target!=="sidebar"&&step.target!=="top-calendar";
+      const wantsBrowse=!!backup&&(!primary)&&!accountStep&&step.target!=="sidebar"&&step.target!=="top-calendar";
       if(wantsBrowse!==browseRequested){
         browseRequested=wantsBrowse;
         window.dispatchEvent(new CustomEvent("dayloop:tour-browse",{detail:wantsBrowse}));
       }
       const actual=primary??(wantsBrowse?inBrowse:undefined);
-      const fallbackTarget=step.target==="top-calendar"?undefined:backup;
+      const fallbackTarget=step.target==="top-calendar"||accountStep?undefined:backup;
       const el=actual??fallbackTarget;
       if(el!==lastTarget){lastTarget=el;el?.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"});}
       const r=el?.getBoundingClientRect(),vw=window.innerWidth,vh=window.innerHeight;
@@ -46,7 +48,7 @@ export default function GuidedTour({step,index,total,busy,error,onNext,onBack,on
       setLayout(old=>JSON.stringify(old)===JSON.stringify(next)?old:next);
       frame=requestAnimationFrame(update);
     };
-    update();return()=>{disposed=true;cancelAnimationFrame(frame);window.dispatchEvent(new CustomEvent("dayloop:tour-browse",{detail:false}));};
+    update();return()=>{disposed=true;cancelAnimationFrame(frame);window.dispatchEvent(new CustomEvent("dayloop:tour-browse",{detail:false}));if(accountStep)window.dispatchEvent(new CustomEvent("dayloop:tour-account",{detail:false}));};
   },[step.target]);
   useEffect(()=>{
     const previous=document.activeElement as HTMLElement|null;

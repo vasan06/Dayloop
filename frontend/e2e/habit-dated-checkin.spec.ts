@@ -21,21 +21,15 @@ test("select a past date, edit its saved values, and confirm deletion only for s
   });
   await page.goto("/habits");
   const card=page.locator(".habit-card");
-  await card.getByRole("button",{name:"Check in",exact:true}).click();
+  await card.getByRole("button",{name:"Input",exact:true}).click();
   let dialog=page.getByRole("dialog",{name:"Log Walk"});
-  await expect(dialog.getByRole("button",{name:"Save",exact:true})).toHaveCount(0);
-  await expect(dialog.getByLabel("Amount")).toHaveCount(0);
-  await dialog.getByRole("button",{name:/^Skip/}).click();
-  await expect(dialog.getByLabel("Why are you skipping this day?")).toBeVisible();
-  await expect(dialog.getByLabel("Amount")).toHaveCount(0);
-  await dialog.getByRole("button",{name:/^Decline/}).click();
-  await expect(dialog.getByLabel("Why are you skipping this day?")).toHaveCount(0);
-  await dialog.getByRole("button",{name:/^Input/}).click();
+  await expect(dialog.getByRole("button",{name:"Save",exact:true})).toBeVisible();
   await expect(dialog.getByLabel("Amount")).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Skip",exact:true})).toHaveCount(0);
   await expect(dialog.getByRole("button",{name:"Delete entry"})).toHaveCount(0);
   await dialog.getByLabel("Entry date").fill("2026-12-11");
   await expect(dialog.getByText("Past date · Declined (no saved check-in)")).toBeVisible();
-  await expect(dialog.getByRole("button",{name:"Save entry"})).toHaveCount(0);
+  await expect(dialog.getByRole("button",{name:"Save entry"})).toBeVisible();
   await expect(dialog.getByRole("button",{name:"Delete entry"})).toHaveCount(0);
   expect(writes).toHaveLength(0);
   await dialog.getByLabel("Entry date").fill(old);
@@ -46,7 +40,7 @@ test("select a past date, edit its saved values, and confirm deletion only for s
   await dialog.getByRole("button",{name:"Save changes"}).click();
   await expect(dialog).toHaveCount(0);
   expect(writes).toEqual([{method:"PUT",date:old,payload:{status:"completed",value:8,note:"Park circuit"}}]);
-  await card.getByRole("button",{name:"Check in",exact:true}).click();
+  await card.getByRole("button",{name:"Input",exact:true}).click();
   await dialog.getByLabel("Entry date").fill(old);
   await dialog.getByRole("button",{name:"Delete entry"}).click();
   expect(writes).toHaveLength(1);
@@ -107,7 +101,7 @@ test("a dated check-in cannot change dates while save or delete is pending", asy
   });
   try {
     await page.goto("/habits");
-    await page.locator(".habit-card").getByRole("button",{name:"Check in",exact:true}).click();
+    await page.locator(".habit-card").getByRole("button",{name:"Input",exact:true}).click();
     const dialog = page.getByRole("dialog",{name:"Log Walk"});
     const date = dialog.getByLabel("Entry date");
     await date.fill(old);

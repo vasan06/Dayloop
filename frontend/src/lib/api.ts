@@ -59,7 +59,7 @@ async function directApiRequest<T>(path: string, options: RequestInit, user: Use
     }
   };
   const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort("timeout"), options.body instanceof FormData ? 180_000 : path.startsWith("/drive/") ? 55_000 : 20_000);
+  const timeout = window.setTimeout(() => controller.abort("timeout"), options.body instanceof FormData ? 180_000 : path.startsWith("/drive/") ? 55_000 : (options.method ?? "GET").toUpperCase() === "GET" ? 45_000 : 20_000);
   const cancel = () => controller.abort("cancelled");
   if (options.signal?.aborted) cancel();
   else options.signal?.addEventListener("abort", cancel, { once: true });
@@ -93,7 +93,7 @@ async function directApiRequest<T>(path: string, options: RequestInit, user: Use
   } catch (reason) {
     ensureCurrentSession();
     if (reason instanceof ApiRequestError) throw reason;
-    if (controller.signal.aborted) throw new ApiRequestError(controller.signal.reason === "timeout" ? "Request timed out. Your connection may be unstable. Please try again." : "Request cancelled.", 0);
+    if (controller.signal.aborted) throw new ApiRequestError(controller.signal.reason === "timeout" ? "DayLoop did not respond in time. The server may be starting up or your connection may be unstable. Please try again." : "Request cancelled.", 0);
     throw new ApiRequestError("DayLoop could not reach the server. Check your connection and try again.", 0);
   } finally {
     window.clearTimeout(timeout);
@@ -107,6 +107,7 @@ async function directApiRequest<T>(path: string, options: RequestInit, user: Use
       ? body.detail.map((item) => item.msg ?? "Invalid value").join("; ")
       : body.detail;
     const message = response.status === 401 ? "Your session has expired. Please sign in again."
+      : [429, 502, 503, 504].includes(response.status) ? "DayLoop’s server is temporarily unavailable or starting up. Please try again."
       : response.status >= 500 ? "DayLoop is temporarily unavailable. Please try again."
       : detail ?? "The operation failed. Please try again.";
     throw new ApiRequestError(

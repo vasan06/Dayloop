@@ -24,6 +24,7 @@ jobs:
           import json
           import os
           import sys
+          import time
           import urllib.error
           import urllib.request
 
@@ -31,13 +32,18 @@ jobs:
           if not base.startswith("https://") or not base.endswith("/api/v1"):
               print("::error::DAYLOOP_API_URL must be a public HTTPS URL ending in /api/v1")
               sys.exit(1)
+          started = time.monotonic()
           try:
               request = urllib.request.Request(base + "/health", headers={"User-Agent": "DayLoop-GitHub-Health/1.0"})
               with urllib.request.urlopen(request, timeout=90) as response:
                   result = json.load(response)
               if result.get("status") != "ok":
                   raise ValueError("Unexpected health response")
-              print("Render API responded OK.")
+              print(f"Render API responded OK after {time.monotonic() - started:.1f}s.")
+          except urllib.error.HTTPError as exc:
+              routing = exc.headers.get("x-render-routing", "unknown") if exc.headers else "unknown"
+              print(f"::error::Render wake check HTTP {exc.code}; routing={routing}; elapsed={time.monotonic() - started:.1f}s")
+              sys.exit(1)
           except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
               print(f"::error::Render wake check failed: {type(exc).__name__}")
               sys.exit(1)

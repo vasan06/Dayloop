@@ -52,8 +52,7 @@ test("habit completion keeps width and neutral surface",async({page})=>{
   const card=page.locator('[data-habit-id="0"]');
   await expect(card).toBeVisible();
   const before=await card.evaluate(el=>({width:el.offsetWidth,bg:getComputedStyle(el).backgroundColor}));
-  await card.getByRole("button",{name:"Check in",exact:true}).click();
-  await page.getByRole("dialog",{name:"Log Habit 0"}).getByRole("button",{name:/^Input/}).click();
+  await card.getByRole("button",{name:"Input",exact:true}).click();
   await page.getByRole("dialog",{name:"Log Habit 0"}).getByRole("button",{name:"Save",exact:true}).click();
   await expect(card).toContainText("Completed today");
   const after=await card.evaluate(el=>({width:el.offsetWidth,bg:getComputedStyle(el).backgroundColor}));

@@ -48,6 +48,27 @@ test("Calendar tour step highlights the header, not Browse", async ({ page }) =>
   expect(calendar && ring && Math.abs(calendar.x + calendar.width / 2 - ring.x - ring.width / 2)).toBeLessThan(6);
 });
 
+test("tour follows the requested sequence and reveals the actual account menu", async ({ page }) => {
+  await page.route("**/api/v1/profile", route => route.fulfill({ json: { item: { username: "reviewer", age: 30, role: "working", tour_completed: false } } }));
+  await page.goto("/");
+  const tour = page.getByRole("dialog").filter({ has: page.locator(".dl-tour-card") });
+  const order = ["Dashboard","Tasks","Habits","Finance","Calendar","Profile","Settings","Feedback","Analytics","Notes","Projects","Streak history","Tracker"];
+  for (const [index,title] of order.entries()) {
+    await expect(tour.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    if (["Profile","Settings","Feedback"].includes(title)) {
+      const target = page.locator('.profile-menu-portal [data-tour="' + title.toLowerCase() + '"]');
+      await expect(target).toBeVisible();
+      await expect(page.locator(".dl-tour-browse-panel")).toHaveCount(0);
+      await expect.poll(async () => {
+        const item = await target.boundingBox(), ring = await page.locator(".dl-tour-ring").boundingBox();
+        return item && ring ? Math.abs(item.y + item.height/2 - ring.y - ring.height/2) : 1000;
+      }).toBeLessThan(6);
+    }
+    if (index < order.length - 1) await tour.getByRole("button", { name:"Next" }).click();
+  }
+  await expect(page.locator(".profile-menu-portal")).toHaveCount(0);
+});
+
 test("starts dashboard task and habit fetches while dashboard code loads", async ({ page }) => {
   let allowDashboard!: () => void;
   const gate = new Promise<void>(resolve => { allowDashboard = resolve; });
