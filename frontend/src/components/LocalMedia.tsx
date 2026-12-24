@@ -5,7 +5,7 @@ import {apiRequest} from "../lib/api";
 import {activeLocalOwner,createMediaFolder,listMediaFolders,moveMediaToFolder,canPickFolder,chooseFolder,folderStatus,importMedia,isAndroidLocal,linkMedia,listMedia,localMediaScope,localTarget,type MediaEntry,type Target} from "../lib/localMedia";
 import * as localEngine from "../lib/localMedia";
 import {exportLocalMedia,restoreLocalMedia} from "../lib/localMediaTransfer";
-import {File, FileAudio, Film, Folder, Images, LayoutGrid, List, MoreHorizontal, Maximize2, Minimize2, Paperclip, Search, Upload} from "lucide-react";
+import {Archive, ChevronDown, Download, File, FileAudio, Film, Folder, FolderOpen, HardDrive, Images, LayoutGrid, List, MoreHorizontal, Maximize2, Minimize2, Paperclip, Search, Upload} from "lucide-react";
 import DriveMedia from "./DriveMedia";
 import {Modal} from "./ui";
 import "../styles/local-media.css";
@@ -52,8 +52,8 @@ function download(blob:Blob,name:string) {
 function LegacyExport() {
   const [open,setOpen]=useState(false);
   const data=useQuery({queryKey:["legacy-media-export",activeLocalOwner()],enabled:open,queryFn:()=>apiRequest<{items:Legacy[]}>("/attachments/legacy-drive")});
-  return <details onToggle={e=>setOpen(e.currentTarget.open)}>
-    <summary>Export older attachments</summary>
+  return <details className="backup-disclosure backup-legacy" onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary><span className="backup-icon"><Archive aria-hidden="true"/></span><span className="backup-title"><b>Export older attachments</b><small>Retrieve original files stored in Drive</small></span><ChevronDown className="backup-chevron" aria-hidden="true"/></summary>
     {open&&<>
       <p className="mute sm">Already stored in Drive? Download the original from your own Drive account, then import it into DayLoop. Old attachment links are separate from new optional Drive copies.</p>
       {data.isLoading&&<p role="status">Loading older attachment links…</p>}
@@ -160,34 +160,46 @@ function MediaLibrary({target,notes,storage=false}:{target?:Target;notes:NoteOpt
     <button className="btn sm" type="button" disabled={disabled} onClick={()=>pick("media")}>{media.available?"Media folder":"Choose media folder"}</button>
     <small>{media.available?media.name:"Pick a folder on this device"}</small>
   </div>:<p className="mute sm">Files stay in this browser. Back them up before clearing site data.</p>;
-  if(storage)return <details className="media-storage" onToggle={event=>setOpen(event.currentTarget.open)}>
-    <summary>Local media and backups</summary>
-    {open&&<>{folder}
-      {storage&&<details className="media-backup">
-        <summary>Local media backup</summary>
-        <p className="mute sm">Restore-ready ZIP includes originals, gallery folders and task/note links. Other workspace data is not included.</p>
-        {supportsFolder&&<div className="media-actions"><button className="btn sm" type="button" disabled={disabled} onClick={()=>pick("backup")}>Choose backup folder</button><small>{backup.name}</small></div>}
-        <fieldset className="media-export-formats"><legend>Export format</legend>
-          {([["zip","ZIP archive","Originals, folders and links in one restorable backup."],
-            ["files","Originals-only ZIP","Unchanged files in readable folders, without DayLoop attachment links."],
-            ["csv","CSV inventory","Names, sizes, locations, and attachment links. No file contents."]] as const).map(([format,label,description])=><label key={format}>
-              <input type="radio" name="media-export-format" checked={exportFormat===format} onChange={()=>setExportFormat(format)}/>
-              <span><strong>{label}</strong><small>{description}</small></span>
-            </label>)}
-        </fieldset>
-        {isAndroidLocal&&!backup.available&&<p className="mute sm">
-          Choose a backup folder on this device before exporting.
-        </p>}
-        <button className="btn" type="button" disabled={disabled||!rows.length||(isAndroidLocal&&!backup.available)}
-          onClick={()=>act(async()=>setNotice(await exportLocalMedia(scope,exportFormat)))}>Export media</button>
-        <label className="field">Restore a backup (adds copies)
-          <input type="file" accept=".zip,.dayloop" disabled={!canImport} onChange={e=>{
-            const file=e.currentTarget.files?.[0];e.currentTarget.value="";
-            if(file)act(async()=>{const count=await restoreLocalMedia(scope,file);await reload();setNotice(`${count} original(s) restored.`);});
-          }}/>
-        </label>
-      </details>}
-      <LegacyExport/>{status}</>}
+  if(storage)return <details className="media-storage backup-disclosure" onToggle={event=>setOpen(event.currentTarget.open)}>
+    <summary><span className="backup-icon"><HardDrive aria-hidden="true"/></span><span className="backup-title"><b>Local media and backups</b><small>Device files, export and restore</small></span><ChevronDown className="backup-chevron" aria-hidden="true"/></summary>
+    {open&&<div className="backup-local-body">
+      <div className="backup-library">
+        <div className="backup-heading"><span className="backup-icon"><FolderOpen aria-hidden="true"/></span><span className="backup-title"><b>Media library</b><small>{scope?rows.length+" original"+(rows.length===1?"":"s")+" · "+(rows.reduce((sum,entry)=>sum+entry.size,0)/MiB).toLocaleString(undefined,{maximumFractionDigits:2})+" MiB":"Checking local library…"}</small></span></div>
+        {folder}
+      </div>
+      <details className="media-backup backup-disclosure">
+        <summary><span className="backup-icon"><Archive aria-hidden="true"/></span><span className="backup-title"><b>Local media backup</b><small>Save originals or restore archived copies</small></span><ChevronDown className="backup-chevron" aria-hidden="true"/></summary>
+        <section className="backup-transfer" aria-label="Export and restore local media">
+          <p className="backup-description">Restore-ready ZIP includes originals, gallery folders and task/note links. Other workspace data is not included.</p>
+          <div className="backup-destination">
+            <span className="backup-icon"><Folder aria-hidden="true"/></span>
+            <span className="backup-title"><small>Export destination</small><b>{exportFormat==="csv"&&!isAndroidLocal?"Browser download":backup.available?backup.name||"Selected folder":isAndroidLocal?"Folder not selected":"Browser download"}</b></span>
+            {supportsFolder&&<button className="btn sm" type="button" disabled={disabled} onClick={()=>pick("backup")}>Choose backup folder</button>}
+          </div>
+          <fieldset className="media-export-formats"><legend>Export format</legend>
+            {([["zip","ZIP archive","Originals, folders and links in one restorable backup."],
+              ["files","Originals-only ZIP","Unchanged files in readable folders, without DayLoop attachment links."],
+              ["csv","CSV inventory","Names, sizes, locations, and attachment links. No file contents."]] as const).map(([format,label,description])=><label key={format}>
+                <input type="radio" name="media-export-format" checked={exportFormat===format} onChange={()=>setExportFormat(format)}/>
+                <span><strong>{label}</strong><small>{description}</small></span>
+              </label>)}
+          </fieldset>
+          {isAndroidLocal&&!backup.available&&<p className="mute sm">Choose a backup folder on this device before exporting.</p>}
+          {scope&&!rows.length&&<p className="mute sm">No local originals to export yet.</p>}
+          <button className="btn pri backup-export-button" type="button" disabled={disabled||!rows.length||(isAndroidLocal&&!backup.available)}
+            onClick={()=>act(async()=>setNotice(await exportLocalMedia(scope,exportFormat)))}><Download size={17} aria-hidden="true"/>Export media</button>
+          <div className="backup-restore">
+            <label className="field" htmlFor="local-media-restore">Restore a backup (adds copies)</label>
+            <p className="mute sm">Select a DayLoop ZIP or legacy archive for this account. Existing originals are not overwritten.</p>
+            <input id="local-media-restore" type="file" accept=".zip,.dayloop" disabled={!canImport} onChange={e=>{
+              const file=e.currentTarget.files?.[0];e.currentTarget.value="";
+              if(file)act(async()=>{const count=await restoreLocalMedia(scope,file);await reload();setNotice(`${count} original(s) restored.`);});
+            }}/>
+          </div>
+        </section>
+      </details>
+      <LegacyExport/>{status}
+    </div>}
   </details>;
   return <>
     <button className="btn media-launch" type="button" onClick={()=>{setOpen(true);showAttachmentLibrary(false);}}>

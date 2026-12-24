@@ -132,3 +132,58 @@
 .media-modal .media-tile-path { white-space:normal; font-size:.75rem; }
 .media-setup a,.media-drive-pane a { text-decoration:underline; text-underline-offset:.15em; }
 .media-setup { margin:.5rem 0; }
+
+/* Recovery surfaces distinguish visible local operations from scheduled server storage. */
+.backup-workspace {display:grid;gap:16px;min-width:0}
+.backup-server,.backup-disclosure {min-width:0;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.backup-server {display:grid;gap:14px;padding:clamp(12px,2vw,20px)}
+.backup-heading {display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap}
+.backup-icon {display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;color:var(--acc);background:color-mix(in srgb,var(--acc) 11%,var(--card));border:1px solid color-mix(in srgb,var(--acc) 18%,var(--line))}
+.backup-icon svg {width:20px;height:20px}
+.backup-title {display:grid;gap:3px;flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
+.backup-title h3 {margin:0;font-size:1rem;color:var(--ink)}
+.backup-title small,.backup-eyebrow {font-size:.75rem;color:var(--mute)}
+.backup-eyebrow {letter-spacing:.05em;font-weight:700}
+.backup-status {flex:none;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--mute);padding:5px 8px;font-size:.73rem;font-weight:650}
+.backup-description {margin:0;color:var(--mute);font-size:.86rem;line-height:1.55}
+.backup-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:8px}
+.backup-facts>div {display:flex;align-items:flex-start;gap:8px;background:var(--bg);border:1px solid var(--line);padding:10px;border-radius:11px;min-width:0}
+.backup-facts svg,.backup-note svg {flex:none;width:17px;height:17px;color:var(--acc)}
+.backup-facts span {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.backup-facts small {color:var(--mute);font-size:.72rem}
+.backup-facts b {font-size:.82rem}
+.backup-note {display:flex;gap:8px;align-items:flex-start;background:var(--bg);padding:10px;border-radius:10px;font-size:.79rem;line-height:1.5;color:var(--mute)}
+.backup-disclosure>summary {list-style:none;display:flex;align-items:center;gap:10px;min-height:60px;padding:10px 12px;cursor:pointer;outline-offset:2px}
+.backup-disclosure>summary::-webkit-details-marker {display:none}
+.backup-disclosure>summary:hover {background:color-mix(in srgb,var(--acc) 5%,transparent);border-radius:15px}
+.backup-disclosure>summary:focus-visible {outline:2px solid var(--acc)}
+.backup-chevron {width:18px;height:18px;color:var(--mute);flex:none}
+.backup-disclosure[open]>summary>.backup-chevron {transform:rotate(180deg)}
+.backup-local-body,.backup-transfer {display:grid;gap:12px;padding:12px;border-top:1px solid var(--line);min-width:0}
+.backup-local-body>details,.backup-transfer .media-export-formats {margin:0}
+.backup-library,.backup-destination,.backup-restore {border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);min-width:0}
+.backup-library {display:grid;gap:12px}
+.backup-library .media-actions {justify-content:space-between}
+.backup-destination {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.backup-workspace .btn {min-height:44px;max-width:100%;white-space:normal}
+.backup-workspace .media-export-formats {display:grid;gap:7px}
+.backup-workspace .media-export-formats label {cursor:pointer;min-height:54px;align-items:flex-start;padding:10px}
+.backup-workspace .media-export-formats label:focus-within {outline:2px solid var(--acc);outline-offset:1px}
+.backup-workspace .media-export-formats input {margin-top:4px;accent-color:var(--acc);flex:none;width:16px;height:16px}
+.backup-workspace .media-export-formats label>span {min-width:0}
+.backup-workspace .media-export-formats label small {line-height:1.4;margin-top:3px}
+.backup-export-button {justify-self:start}
+.backup-restore {display:grid;gap:8px}
+.backup-restore .field,.backup-restore p {margin:0}
+.backup-restore input[type=file] {width:100%;max-width:100%;min-width:0;font:inherit;color:var(--mute);font-size:.78rem}
+.backup-restore input::file-selector-button {border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:9px;min-height:44px;padding:8px;margin-right:8px;cursor:pointer}
+.backup-legacy[open]>:not(summary) {margin:10px 12px;overflow-wrap:anywhere}
+@media(max-width:480px) {
+  .backup-workspace,.backup-server {gap:12px}
+  .backup-local-body,.backup-transfer {padding:8px}
+  .backup-server,.backup-library,.backup-destination,.backup-restore {padding:10px}
+  .backup-disclosure>summary {padding:8px}
+  .backup-icon {width:34px;height:34px;border-radius:10px}
+  .backup-heading .backup-status {margin-inline-start:44px}
+  .backup-export-button {width:100%;justify-content:center}
+}
