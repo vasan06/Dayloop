@@ -11,6 +11,7 @@ let transporting: RequestTransport | null = null;
 let syncing: Promise<void> | null = null;
 let lastSync = 0;
 let initializedUid = "";
+let cacheReadSequence = 0;
 const catalog = [
   "/profile", "/tasks", "/projects", "/habits", "/notes",
   "/finance/transactions", "/finance/categories", "/finance/upi-accounts", "/finance/budgets", "/finance/savings", "/finance/summary",
@@ -226,6 +227,7 @@ export async function mobileRequest<T>(
   transporting = send;
   const method = (init.method ?? "GET").toUpperCase();
   if (method === "GET") {
+    const sequence = ++cacheReadSequence;
     let fetchFailure: unknown = null;
     const pending = await forAccount(uid, pendingMutations)();
     const [resource, query] = path.split("?", 2);
@@ -250,7 +252,7 @@ export async function mobileRequest<T>(
     // error can use an existing local read, but authorization/validation errors cannot.
     const reportCache = (stale: boolean) => {
       const reason = affected ? "pending" : navigator.onLine ? "server" : "offline";
-      window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale, path, ...(stale ? { reason } : {}) } }));
+      window.dispatchEvent(new CustomEvent("dayloop:cache-state", { detail: { stale, path, sequence, ...(stale ? { reason } : {}) } }));
     };
     if (!affected) {
       try {

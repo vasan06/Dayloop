@@ -88,7 +88,9 @@ test("mobile GET uses cached data on transport errors and transient gateway fail
     window.addEventListener("dayloop:cache-state", listener);
     try {
       assert.deepEqual(await mobileRequest("/tasks", {}, async () => { throw requestError(status); }), { items: [{ id: "saved" }] });
-      assert.deepEqual(statuses.at(-1), { stale: true, path: "/tasks", reason: "server" });
+      const { sequence, ...details } = statuses.at(-1);
+      assert.ok(Number.isSafeInteger(sequence));
+      assert.deepEqual(details, { stale: true, path: "/tasks", reason: "server" });
     } finally { window.removeEventListener("dayloop:cache-state", listener); }
   }
 });

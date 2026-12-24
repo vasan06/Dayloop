@@ -19,6 +19,7 @@ import { calculateFocusStreak, loadFocusSelection, saveFocusSelection } from "..
 import { apiRequest } from "../lib/api";
 import { useQueryClient } from "@tanstack/react-query";
 import { isNativeMobile } from "../lib/mobileData";
+import { applyCacheRead, cachedReadReasons, type CacheReadEvent, type CacheReads } from "../lib/cacheStatus";
 import { alertPermission, deadlinePreferences, taskDeadlineAlerts, nativeAlerts, requestAlertPermission, scheduleUpcomingAlerts, showAlert, type AlertPermission } from "../lib/notifications";
 
 import ReleaseInfo from "./ReleaseInfo";
@@ -60,18 +61,12 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   const swipeStart = useRef<{ x: number; y: number; pathname: string } | null>(null);
   const [pullDistance, setPullDistance] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const [cachedReads, setCachedReads] = useState<Record<string, "pending" | "server" | "offline">>({});
+  const [cachedReads, setCachedReads] = useState<CacheReads>({});
   useEffect(() => {
     if (!isNativeMobile) return;
     const update = (event: Event) => {
-      const { stale, path, reason } = (event as CustomEvent<{ stale: boolean; path: string; reason?: "pending" | "server" | "offline" }>).detail;
-      if (!path) return;
-      setCachedReads(previous => {
-        const next = { ...previous };
-        if (stale && reason) next[path] = reason;
-        else delete next[path];
-        return next;
-      });
+      const detail = (event as CustomEvent<CacheReadEvent>).detail;
+      if (detail) setCachedReads(previous => applyCacheRead(previous, detail));
     };
     window.addEventListener("dayloop:cache-state", update);
     return () => window.removeEventListener("dayloop:cache-state", update);
@@ -178,12 +173,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
   const [feedbackBusy, setFeedbackBusy] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
-  const section = location.pathname.split("/")[1] || "";
-  const relevant = Object.entries(cachedReads).filter(([path]) => {
-    if (!section) return /^\/(tasks|habits|insights|finance|calendar|projects)(\/|\?|$)/.test(path);
-    const scope = section === "streaks" ? "habits" : section === "analytics" ? "insights" : section;
-    return path === "/" + scope || path.startsWith("/" + scope + "/") || path.startsWith("/" + scope + "?");
-  }).map(([,reason]) => reason);
+  const relevant = cachedReadReasons(cachedReads, location.pathname);
   const cacheMessage = relevant.includes("offline") ? "Offline · Showing saved data."
     : relevant.includes("server") ? "Can't reach DayLoop's server · Showing saved data."
     : relevant.includes("pending") ? "Changes pending sync · Showing local data." : null;
