@@ -462,7 +462,8 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
     {!isNativeMobile && <label className="row sm" style={{ gap: 8 }}><input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} /> Remember me on this device</label>}
     {error&&<p className="err" role="alert">{error}</p>}
     <button className="btn pri auth-submit" disabled={!firebaseAuth||busy}>{busy?"Signing in…":"Sign in to DayLoop"}</button>
-    {firebaseAuth&&<button type="button" className="btn auth-google" disabled={busy} onClick={()=>void signInWithGoogle()}><GoogleMark/>Continue with Google</button>}
+    {firebaseAuth&&import.meta.env.VITE_DAYLOOP_DESKTOP !== "1"&&<button type="button" className="btn auth-google" disabled={busy} onClick={()=>void signInWithGoogle()}><GoogleMark/>Continue with Google</button>}
+    {firebaseAuth && import.meta.env.VITE_DAYLOOP_DESKTOP === "1" && <p className="mute sm">Windows preview: sign in with email and password. Google sign-in is available in the web app; desktop system-browser sign-in is not yet supported.</p>}
     <div className="row sb sm auth-links"><button type="button" className="lnk acc" onClick={()=>{setMode("signup");setPassword("");setError("")}}>Create a new workspace</button><button type="button" className="lnk" onClick={()=>{setMode("forgot");setError("");setInfo("")}}>Forgot password?</button></div>
   </form>);
 
@@ -474,7 +475,8 @@ export default function AuthGate({ children }: { children: (signOut: () => void,
     <div className="field auth-password-field"><label htmlFor="signup-confirm">Confirm password</label><div className={`pw ${confirmPassword?passwordMatches?"is-match":"is-mismatch":""}`}><input id="signup-confirm" type={showConfirmPw?"text":"password"} autoComplete="new-password" minLength={8} required value={confirmPassword} onChange={(e)=>setConfirmPassword(e.target.value)}/><button type="button" aria-label={showConfirmPw?"Hide confirmation password":"Show confirmation password"} onClick={()=>setShowConfirmPw((s)=>!s)}>{showConfirmPw?<EyeOff className="ic"/>:<Eye className="ic"/>}</button></div><small className={confirmPassword?passwordMatches?"auth-match-good":"auth-match-bad":"auth-match-neutral"}>{confirmPassword?passwordMatches?"Passwords match":"Passwords do not match yet":"Repeat the password to confirm."}</small></div>
     {error&&<p className="err" role="alert">{error}</p>}
     <button className="btn pri auth-submit" disabled={!firebaseAuth||busy||!passwordMatches||password.length<8}>{busy?"Creating workspace…":"Create account"}</button>
-    {firebaseAuth&&<button type="button" className="btn auth-google" disabled={busy} onClick={()=>void signInWithGoogle()}><GoogleMark/>Create with Google</button>}
+    {firebaseAuth&&import.meta.env.VITE_DAYLOOP_DESKTOP !== "1"&&<button type="button" className="btn auth-google" disabled={busy} onClick={()=>void signInWithGoogle()}><GoogleMark/>Create with Google</button>}
+    {firebaseAuth && import.meta.env.VITE_DAYLOOP_DESKTOP === "1" && <p className="mute sm">Windows preview: use email and password. Desktop Google sign-in is not yet supported.</p>}
     <div className="signup-foot"><button type="button" className="lnk acc" onClick={()=>{setMode("signin");setPassword("");setConfirmPassword("");setError("")}}>Already have an account? Sign in</button></div>
   </form>);
 

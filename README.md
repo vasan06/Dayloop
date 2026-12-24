@@ -156,3 +156,19 @@ See [LICENSE](LICENSE).
 ### Product release versioning
 
 Set the next version in `release.json` before merging a release: patch for fixes (1.1.2 to 1.1.3), minor for features (1.1.2 to 1.2.0), major for incompatible changes (1.1.2 to 2.0.0). CI publishes the matching vMAJOR.MINOR.PATCH tag and refuses duplicate or non-increasing versions. Android version codes remain independently monotonic. Never rename a published tag or remove the hidden dayloop-update metadata.
+
+### PC browser deployment (Vercel)
+
+Connect this repository in Vercel and use the repository root (not `frontend/`) as the project root. The checked-in `vercel.json` builds the Vite frontend, preserves React Router deep links, and forwards only `/api/v1/*` to the existing DayLoop API without caching authenticated responses. Do not put database credentials or admin keys in Vercel.
+
+Set these **public Firebase web client values** using the same Firebase project as Android: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID` (`dayloop-a5c00`), and `VITE_FIREBASE_APP_ID`. Add the deployed Vercel domain in Firebase Authentication → Settings → Authorized domains. Leave `VITE_API_URL` unset (or set it to `/api/v1`) so the same-origin API proxy is used. Direct, absolute API URLs require an exact backend CORS origin.
+
+Verify sign-in, a direct refresh of `/tasks`, and save/reload with a disposable account before declaring the web deployment ready. Serving the frontend on Vercel does not eliminate the existing Render API's cold starts.
+
+### Windows desktop preview
+
+The `desktop/` Tauri 2 workspace embeds the same compiled React frontend in Windows WebView2, not a separate database or codebase. GitHub Actions **DayLoop Windows preview** builds an unsigned NSIS installer as an artifact from the branch; it does not publish a release or replace the Android APK. Existing Windows users may see a SmartScreen warning for an unsigned test build. Do not distribute it as a production installer until signing, installation and login are verified.
+
+The first preview supports the email/password auth path; Google sign-in in an embedded user agent is intentionally unavailable until a system-browser OAuth handoff is implemented and tested. Google-only accounts can continue using mobile or the web. Android-specific native notifications, APK updating and device storage are not automatically available on desktop. Desktop must use the absolute HTTPS API URL; authorize `http://tauri.localhost` in the Render API's exact `CORS_ORIGINS` only when enabling that Windows client. No client should receive server secrets.
+
+On a Windows developer machine with Rust/MSVC and WebView2, configure the same public Firebase values, set `VITE_DAYLOOP_DESKTOP=1` and the absolute `VITE_API_URL`, then run `npm ci`, `npm run build`, `npm ci --prefix desktop`, and `npm --prefix desktop run build`. The desktop workflow verifies build configuration and packages the shared assets.
