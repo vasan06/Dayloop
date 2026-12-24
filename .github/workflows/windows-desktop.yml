@@ -1,0 +1,59 @@
+name: DayLoop Windows preview
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'frontend/**'
+      - '.github/workflows/windows-desktop.yml'
+      - 'release.json'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      VITE_DAYLOOP_DESKTOP: '1'
+      VITE_API_URL: ${{ vars.DAYLOOP_API_URL }}
+      VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+      VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+      VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+      VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+      - name: Check public client configuration
+        shell: pwsh
+        run: |
+          if ($env:VITE_API_URL -notmatch '^https://[^/]+/api/v1/?$') { throw 'Configure DAYLOOP_API_URL as a public HTTPS API address.' }
+          if ($env:VITE_FIREBASE_PROJECT_ID -ne 'dayloop-a5c00') { throw 'Configure VITE_FIREBASE_PROJECT_ID for DayLoop.' }
+          foreach ($name in @('VITE_FIREBASE_API_KEY','VITE_FIREBASE_AUTH_DOMAIN','VITE_FIREBASE_APP_ID')) {
+            if (-not [Environment]::GetEnvironmentVariable($name)) { throw "Missing public Firebase variable $name." }
+          }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Install Tauri CLI
+        run: npm ci --prefix desktop
+      - name: Select stable Rust
+        run: rustup default stable-x86_64-pc-windows-msvc
+      - name: Build unsigned Windows preview installer
+        run: npm --prefix desktop run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DayLoop-Windows-preview
+          path: desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 14
