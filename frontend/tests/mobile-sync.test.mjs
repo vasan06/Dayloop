@@ -77,14 +77,28 @@ function requestError(status) {
   return Object.assign(new Error("Request failed"), { name: "ApiRequestError", status });
 }
 
-test("mobile cache only substitutes for transport failures", async () => {
+test("mobile GET uses cached data on transport errors and transient gateway failures only", async () => {
   await mobileRequest("/tasks", {}, async () => ({ items: [{ id: "saved" }] }));
-  for (const status of [401, 403, 404, 500]) {
+  for (const status of [400, 401, 403, 404, 409, 422, 500]) {
     await assert.rejects(mobileRequest("/tasks", {}, async () => { throw requestError(status); }), { status });
   }
-  assert.deepEqual(await mobileRequest("/tasks", {}, async () => { throw requestError(0); }), {
-    items: [{ id: "saved" }],
-  });
+  for (const status of [0, 429, 502, 503, 504]) {
+    const statuses = [];
+    const listener = (event) => statuses.push(event.detail);
+    window.addEventListener("dayloop:cache-state", listener);
+    try {
+      assert.deepEqual(await mobileRequest("/tasks", {}, async () => { throw requestError(status); }), { items: [{ id: "saved" }] });
+      assert.deepEqual(statuses.at(-1), { stale: true, path: "/tasks", reason: "server" });
+    } finally { window.removeEventListener("dayloop:cache-state", listener); }
+  }
+});
+
+test("gateway failures never turn a write into a cached success", async () => {
+  await mobileRequest("/tasks", {}, async () => ({ items: [] }));
+  let requests = 0;
+  await assert.rejects(mobileRequest("/tasks", { method:"POST", body:JSON.stringify({title:"test"}) }, async () => { requests++; throw requestError(502); }), { status:502 });
+  assert.equal(requests, 1);
+  assert.deepEqual(mock.account().cache.get("/tasks"), { items: [] });
 });
 
 test("a previous account's in-flight response cannot populate the active account's cache", async () => {
