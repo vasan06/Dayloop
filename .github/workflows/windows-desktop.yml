@@ -31,6 +31,8 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      signed: ${{ steps.package.outputs.signed }}
     environment: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && 'dayloop-windows-release' || 'dayloop-windows-test' }}
     env:
       VITE_DAYLOOP_DESKTOP: '1'
@@ -69,16 +71,27 @@ jobs:
         if: github.ref != 'refs/heads/main' || github.event_name == 'pull_request'
         shell: pwsh
         run: ./scripts/build_windows_signed.ps1 -Fixture
-      - name: Build production Windows installer with persistent signing key
+      - name: Build production Windows installer
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: pwsh
+        env:
+          DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY: ${{ vars.DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY }}
+        run: ./scripts/build_windows_signed.ps1
+      - name: Sign production Windows installer
+        id: sign
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        continue-on-error: true
         shell: pwsh
         env:
           DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY: ${{ vars.DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: ./scripts/build_windows_signed.ps1
+        run: ./scripts/build_windows_signed.ps1 -SignOnly
       - name: Validate installer and generate checksum
+        id: package
         shell: pwsh
+        env:
+          SIGNED: ${{ (github.ref != 'refs/heads/main' || github.event_name == 'pull_request' || steps.sign.outcome == 'success') && 'true' || 'false' }}
         run: |
           $installers = @(Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*.exe -File)
           if ($installers.Count -ne 1) { throw 'Expected exactly one NSIS installer.' }
@@ -88,16 +101,24 @@ jobs:
           } finally { $stream.Dispose() }
           New-Item -ItemType Directory -Force dist/windows | Out-Null
           Copy-Item $installers[0].FullName dist/windows/DayLoop-Windows-Setup.exe
-          $signature = $installers[0].FullName + '.sig'
-          if (-not (Test-Path $signature) -or -not (Get-Content -Raw $signature).Trim()) { throw 'Signed updater artifact missing.' }
-          Copy-Item $signature dist/windows/DayLoop-Windows-Setup.exe.sig
-          Copy-Item dist/windows-public-key.txt dist/windows/updater-public-key.txt
-          $lines = foreach ($name in @('DayLoop-Windows-Setup.exe','DayLoop-Windows-Setup.exe.sig','updater-public-key.txt')) {
+          $files = @('DayLoop-Windows-Setup.exe')
+          if ($env:SIGNED -eq 'true') {
+            $signature = $installers[0].FullName + '.sig'
+            if (-not (Test-Path $signature) -or -not (Get-Content -Raw $signature).Trim()) { throw 'Signed updater artifact missing.' }
+            Copy-Item $signature dist/windows/DayLoop-Windows-Setup.exe.sig
+            Copy-Item dist/windows-public-key.txt dist/windows/updater-public-key.txt
+            $files += @('DayLoop-Windows-Setup.exe.sig','updater-public-key.txt')
+          } else {
+            Write-Warning 'Manual download only: signing failed. No updater signature or feed will be published.'
+          }
+          $lines = foreach ($name in $files) {
             $hash = (Get-FileHash "dist/windows/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $name"
           }
           $lines | Set-Content -Encoding ascii dist/windows/SHA256SUMS.txt
+          "signed=$env:SIGNED" >> $env:GITHUB_OUTPUT
       - name: Verify updater metadata generation
+        if: steps.package.outputs.signed == 'true'
         run: python scripts/windows_update_manifest.py desktop/release.json dist/windows/DayLoop-Windows-Setup.exe.sig dist/windows/latest.json
       - uses: actions/upload-artifact@v6
         with:
@@ -118,6 +139,7 @@ jobs:
       - name: Verify checksums
         run: cd dist/windows && sha256sum -c SHA256SUMS.txt
       - name: Verify signed installer
+        if: needs.windows.outputs.signed == 'true'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -142,6 +164,7 @@ jobs:
       - name: Verify artifact and publish separate Windows preview
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ needs.windows.outputs.signed }}
         run: |
           set -euo pipefail
           (cd dist/windows && sha256sum -c SHA256SUMS.txt)
@@ -153,7 +176,24 @@ jobs:
             echo "::error::Windows release already exists. Increment desktop/release.json and desktop installer versions."
             exit 1
           fi
-          # Before publication, validate monotonic versions and the persistent key.
+          jq -r '.changes[] | "- " + .' desktop/release.json > "$RUNNER_TEMP/windows-notes.md"
+          # The standalone installer publishes independently, without an updater claim.
+          if [ "$SIGNED" = false ]; then
+            printf '\nManual download only. The installer has a SHA-256 checksum, but does not have a verified Tauri updater signature. Windows Authenticode and physical installation are not verified. The signed update channel is unchanged.\n' >> "$RUNNER_TEMP/windows-notes.md"
+            gh release create "$tag" dist/windows/DayLoop-Windows-Setup.exe dist/windows/SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DayLoop Windows v$version (manual preview)" \
+              --notes-file "$RUNNER_TEMP/windows-notes.md" --prerelease --latest=false
+            echo '::warning::Manual Windows installer published; signed update channel not advanced.'
+            exit 0
+          fi
+          if [ "$SIGNED" = true ]; then
+            test -s dist/windows/latest.json
+            test -s dist/windows/DayLoop-Windows-Setup.exe.sig
+          else
+            echo '::error::Unknown signing status; refusing publication.'
+            exit 1
+          fi
+          # Before signed publication, validate monotonic versions and the persistent key.
           channel=windows-updater
           has_channel=false
           if gh release view "$channel" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
@@ -165,7 +205,6 @@ jobs:
             cmp "$RUNNER_TEMP/windows-channel/updater-public-key.txt" dist/windows/updater-public-key.txt || { echo 'Updater signing key changed; existing clients cannot trust this update.'; exit 1; }
             has_channel=true
           fi
-          jq -r '.changes[] | "- " + .' desktop/release.json > "$RUNNER_TEMP/windows-notes.md"
           printf '\nWindows x64 signed updater package. Windows Authenticode and physical-device installation remain separate verification steps.\n' >> "$RUNNER_TEMP/windows-notes.md"
           gh release create "$tag" dist/windows/DayLoop-Windows-Setup.exe dist/windows/DayLoop-Windows-Setup.exe.sig dist/windows/SHA256SUMS.txt dist/windows/updater-public-key.txt dist/windows/latest.json \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "DayLoop Windows v$version (preview)" \

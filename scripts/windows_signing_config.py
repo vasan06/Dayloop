@@ -60,7 +60,9 @@ def verify_key_id(public, signature):
 def main():
     try:
         pub=canonical_key(os.environ.get('DAYLOOP_WINDOWS_UPDATER_PUBLIC_KEY',''),'public')
-        if len(sys.argv)==2:
+        if sys.argv[1:] == ['--public-only']:
+            print(pub)
+        elif len(sys.argv)==2:
             verify_key_id(pub,Path(sys.argv[1]).read_text(encoding='utf-8-sig'))
             print('Signing probe key ID matches configured public key.')
         else:

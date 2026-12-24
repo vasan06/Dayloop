@@ -1,5 +1,11 @@
 """Windows publishing must be independent of the Android updater."""
 import json
+import hashlib
+import os
+import shutil
+import subprocess
+import tempfile
+import textwrap
 from pathlib import Path
 import unittest
 
@@ -36,7 +42,7 @@ class WindowsReleaseTest(unittest.TestCase):
 
     def test_signed_windows_release_has_separate_update_channel(self):
         config = json.loads((ROOT / "desktop/src-tauri/tauri.conf.json").read_text())
-        self.assertTrue(config["bundle"]["createUpdaterArtifacts"])
+        self.assertFalse(config["bundle"]["createUpdaterArtifacts"])
         self.assertEqual(config["plugins"]["updater"]["endpoints"], ["https://github.com/vasan06/Dayloop/releases/download/windows-updater/latest.json"])
         capabilities = json.loads((ROOT / "desktop/src-tauri/capabilities/default.json").read_text())
         self.assertIn("updater:default", capabilities["permissions"])
@@ -45,6 +51,56 @@ class WindowsReleaseTest(unittest.TestCase):
         self.assertIn("DayLoop-Windows-Setup.exe.sig", workflow)
         self.assertIn("windows-updater", workflow)
         self.assertNotIn("releases/latest/download/latest.json", workflow)
+
+    def test_manual_installer_is_built_without_private_secret_and_feed_is_conditional(self):
+        workflow = (ROOT / ".github/workflows/windows-desktop.yml").read_text()
+        build = workflow.split("- name: Build production Windows installer", 1)[1].split("- name: Sign production Windows installer", 1)[0]
+        self.assertNotIn("TAURI_SIGNING_PRIVATE_KEY", build)
+        sign = workflow.split("- name: Sign production Windows installer", 1)[1].split("- name: Validate installer", 1)[0]
+        self.assertIn("continue-on-error: true", sign)
+        self.assertIn("-SignOnly", sign)
+        self.assertIn("steps.sign.outcome", workflow)
+        self.assertIn("needs.windows.outputs.signed == 'true'", workflow)
+        self.assertIn("Manual download only", workflow)
+        self.assertIn("if [ \"$SIGNED\" = true ]; then", workflow)
+
+    @unittest.skipUnless(all(shutil.which(tool) for tool in ("bash", "jq", "sha256sum")), "POSIX release tools required")
+    def test_publish_routes_manual_and_signed_assets_separately(self):
+        workflow = (ROOT / ".github/workflows/windows-desktop.yml").read_text()
+        script = textwrap.dedent(workflow.split("- name: Verify artifact and publish separate Windows preview", 1)[1].split("run: |\n", 1)[1])
+        for signed in ("false", "true", "unknown"):
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                (root / "desktop/src-tauri").mkdir(parents=True)
+                (root / "dist/windows").mkdir(parents=True)
+                for source in ("desktop/release.json", "desktop/src-tauri/tauri.conf.json"):
+                    shutil.copyfile(ROOT / source, root / source)
+                files = root / "dist/windows"
+                names = ["DayLoop-Windows-Setup.exe"]
+                if signed == "true":
+                    names += ["DayLoop-Windows-Setup.exe.sig", "updater-public-key.txt", "latest.json"]
+                for name in names:
+                    (files / name).write_bytes(b"test-fixture")
+                (files / "SHA256SUMS.txt").write_text("".join(hashlib.sha256((files / name).read_bytes()).hexdigest() + "  " + name + "\n" for name in names))
+                fake = root / "gh"
+                fake.write_text('#!/bin/bash\nprintf "%s\\n" "$*" >> "$RUNNER_TEMP/gh.log"\nif [ "$2" = view ]; then exit 1; fi\n')
+                fake.chmod(0o700)
+                result = subprocess.run(["bash", "-c", script], cwd=root, env={**os.environ, "PATH":str(root)+os.pathsep+os.environ["PATH"], "RUNNER_TEMP":str(root), "SIGNED":signed, "GITHUB_REPOSITORY":"test/repo", "GITHUB_SHA":"fixture"}, capture_output=True,text=True)
+                log = (root / "gh.log").read_text()
+                if signed == "unknown":
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertNotIn("release create", log)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn("windows-v", log)
+                    self.assertIn("--latest=false", log)
+                    if signed == "false":
+                        self.assertNotIn("windows-updater", log)
+                        self.assertNotIn(".exe.sig", log)
+                        self.assertIn("Manual download only", (root / "windows-notes.md").read_text())
+                    else:
+                        self.assertIn("release create windows-updater", log)
+                        self.assertIn(".exe.sig", log)
 
     def test_manifest_points_only_at_signed_versioned_windows_installer(self):
         import sys
