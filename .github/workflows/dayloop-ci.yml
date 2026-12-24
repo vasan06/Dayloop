@@ -76,6 +76,10 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run browser tests
         run: npm run test:e2e -- --workers=1 --reporter=github
+      - name: Windows frontend layout regression
+        env:
+          VITE_DAYLOOP_DESKTOP: "1"
+        run: npm run test:e2e -- frontend/e2e/desktop-layout.spec.ts frontend/e2e/windows-updater.spec.ts --workers=1 --reporter=github
       - name: Upload browser failure traces
         if: failure()
         uses: actions/upload-artifact@v4

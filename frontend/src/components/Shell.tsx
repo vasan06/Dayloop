@@ -413,7 +413,7 @@ export default function Shell({ onSignOut, identity }: { onSignOut: () => void; 
         <div className="mobile-dock-track" aria-hidden="true"><span style={{ left: `${(browseOpen || tourBrowse ? 4 : Math.max(0, ["/", "/tasks", "/habits", "/finance"].includes("/" + location.pathname.split("/")[1]) ? ["/", "/tasks", "/habits", "/finance"].indexOf("/" + location.pathname.split("/")[1]) : 4)) * 20 + 10}%` }} /></div>
         <div className="rl">
           <div className="rail-static-brand"><Logo /></div>
-          {!isNativeMobile && import.meta.env.VITE_DAYLOOP_DESKTOP !== "1" && <div className="web-sidebar-brand"><ReleaseInfo logo brand /></div>}
+          {!isNativeMobile && <div className="web-sidebar-brand"><ReleaseInfo logo brand /></div>}
           <button className="railbtn" data-tour="sidebar" aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setCollapsed((c) => !c)}><ChevronsLeft className="ic" /></button>
         </div>
         {NAV.map((n) => (

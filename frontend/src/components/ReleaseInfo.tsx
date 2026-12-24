@@ -1,6 +1,7 @@
 import DayLoopMark from "./DayLoopMark";
 import { useEffect, useId, useState } from "react";
 import { useAndroidUpdate } from "./AndroidUpdate";
+import { useWindowsUpdate } from "./WindowsUpdate";
 import { ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, GitCommitHorizontal, History, Sparkles } from "lucide-react";
 import { Modal } from "./ui";
 import PendingUpdateNotes from "./PendingUpdateNotes";
@@ -11,7 +12,7 @@ import desktopRelease from "../../../desktop/release.json";
 // A web/Windows patch must not advertise a new Android package.
 const release = Capacitor.isNativePlatform() ? androidRelease : {
   version: desktopRelease.version, build: desktopRelease.build,
-  releases: [desktopRelease, ...androidRelease.releases.filter(entry => entry.version !== desktopRelease.version)],
+  releases: [desktopRelease, ...desktopRelease.previous, ...androidRelease.releases.filter(entry => entry.version !== desktopRelease.version && !desktopRelease.previous.some(old => old.version === entry.version))],
 };
 import "../styles/release-info.css";
 
@@ -34,9 +35,11 @@ export default function ReleaseInfo({ compact = false, iconOnly = false, logo = 
   const pageCount = Math.ceil(release.releases.length / PAGE_SIZE);
   const currentPage = release.releases.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const instanceId = useId();
-  const updater = useAndroidUpdate();
+  const androidUpdater = useAndroidUpdate();
+  const windowsUpdater = useWindowsUpdate();
+  const updater = windowsUpdater ?? androidUpdater;
   const updateAvailable = Boolean(updater?.release);
-  useEffect(() => { if (logo && updater?.open && updater.release && !updater.mandatory) { setOpen(true); updater.setOpen(false); } }, [logo, updater?.open, updater?.mandatory, updater?.release]);
+  useEffect(() => { if (!windowsUpdater && logo && updater?.open && updater.release && !updater.mandatory) { setOpen(true); updater.setOpen(false); } }, [logo, windowsUpdater, updater?.open, updater?.mandatory, updater?.release]);
   const [expanded, setExpanded] = useState<string[]>([release.version]);
   return <>
     <div className={logo ? "release-logo-anchor" : "release-link-anchor"}>
@@ -47,7 +50,7 @@ export default function ReleaseInfo({ compact = false, iconOnly = false, logo = 
     {open && <Modal title="What's new in DayLoop" onClose={() => setOpen(false)} className="release-dialog">
       <div className="release-history">
     {updateAvailable && updater?.release && <PendingUpdateNotes
-      notes={updater.release.notes} installed={updater.currentVersion} next={updater.release.version_name}
+      platform={windowsUpdater ? "Windows" : "Android"} notes={updater.release.notes} installed={updater.currentVersion} next={updater.release.version_name}
       phase={updater.phase} progress={updater.progress} bytes={updater.bytes} error={updater.error}
       busy={updater.busy} ready={updater.ready} onUpdate={() => void updater.update()} /> }
         {!updateAvailable && <section className="release-hero">
@@ -55,6 +58,7 @@ export default function ReleaseInfo({ compact = false, iconOnly = false, logo = 
           <div className="release-version-line"><strong>v{release.version}</strong><Sparkles size={24} aria-hidden="true"/></div>
           <div className="release-meta"><span>Build {release.build}</span><span>{release.releases.find(item=>item.version===release.version)?.status ?? "Current build"}</span></div>
         </section>}
+        {windowsUpdater && !updateAvailable && <section className="release-entry"><div className="release-entry-head"><span><b>Windows updates</b><small role="status">{windowsUpdater.status}</small></span><button type="button" className="btn sm" disabled={windowsUpdater.checking} onClick={()=>void windowsUpdater.checkForUpdates()}>{windowsUpdater.checking ? "Checking…" : "Check for updates"}</button></div></section>}
         <div className="release-history-label"><History size={16}/><h3>Release history</h3></div>
         <div className="release-timeline">
           {currentPage.map(item=>{

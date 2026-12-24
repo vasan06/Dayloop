@@ -1,11 +1,24 @@
 {
-  "version": "1.4.1",
-  "build": 41,
-  "status": "Web / Windows preview",
+  "version": "1.4.2",
+  "build": 42,
+  "status": "Web / Windows update",
   "changes": [
-    "Web: adaptive workspace grids, consistent spacing, aligned charts and ledger panels, compact calendar and responsive account and settings menus.",
-    "Web: release history is accessible from the sidebar DayLoop logo; phone-sized and native Android layouts remain unchanged.",
-    "Windows: publish a separately versioned unsigned installer and SHA-256 checksums without replacing the Android release. Google sign-in, API CORS and device acceptance are still pending.",
-    "Desktop web: temporarily lock the voice action preview and show an under-development message without microphone access."
+    "Windows: share the desktop web UI, including adaptive layouts and locked voice actions.",
+    "Windows: check, download, verify and install cryptographically signed updates without fetching Android releases. Requires one manual upgrade from preview v1.4.1 and a configured signing key.",
+    "Windows: allow the exact WebView2 origin on the API while retaining authentication and other origin restrictions.",
+    "Storage: clearer server recovery information and polished local export and restore controls.",
+    "CI: move the Windows build and publish actions to Node 24 runtimes."
+  ],
+  "previous": [
+    {
+      "version": "1.4.1",
+      "status": "Web / Windows preview",
+      "changes": [
+        "Web: adaptive workspace grids, consistent spacing, aligned charts and ledger panels, compact calendar and responsive account and settings menus.",
+        "Web: release history is accessible from the sidebar DayLoop logo; phone-sized and native Android layouts remain unchanged.",
+        "Windows: publish a separately versioned unsigned installer and SHA-256 checksums without replacing the Android release. Google sign-in, API CORS and device acceptance are still pending.",
+        "Desktop web: temporarily lock the voice action preview and show an under-development message without microphone access."
+      ]
+    }
   ]
 }

@@ -1,5 +1,6 @@
 import "../styles/interface-preview.css";
 import { LocalMediaStorage } from "../components/LocalMedia";
+import ServerBackupInfo from "../components/ServerBackupInfo";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest, ApiRequestError } from "../lib/api";
@@ -119,7 +120,7 @@ export default function Settings(){
     {panel&&<div className="settings-layout preferences-panel" data-preference-panel={panel.key}>
       {panel.key==="offline"&&<OfflineRecovery />}
       {panel.key==="upi-accounts"&&<UpiAccountSettings />}
-      {panel.key==="storage"&&<Card><div className="settings-section"><LocalMediaStorage /></div></Card>}
+      {panel.key==="storage"&&<Card className="backup-workspace"><ServerBackupInfo/><LocalMediaStorage /></Card>}
       {panel.key==="about"&&<Card><div className="settings-section"><CurrentReleaseNotes /></div></Card>}
       {panel.key==="administration"&&<Card><CardHead title="Administration" />
         {canOpenAdmin ? <>
