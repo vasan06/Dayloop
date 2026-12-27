@@ -71,6 +71,7 @@ def test_encrypted_app_backup_roundtrip(tmp_path, monkeypatch):
                 get_pool().close()
                 get_pool.cache_clear()
             with psycopg.connect(source, row_factory=dict_row) as connection:
+                connection.execute("INSERT INTO schema_migrations(version) VALUES ('retired_legacy_migration.sql')")
                 first = connection.execute("INSERT INTO users(firebase_uid,email) VALUES ('fixture-a','a@example.invalid') RETURNING id").fetchone()["id"]
                 second = connection.execute("INSERT INTO users(firebase_uid,email) VALUES ('fixture-b','b@example.invalid') RETURNING id").fetchone()["id"]
                 connection.execute("INSERT INTO tasks(user_id,title,description) VALUES (%s,%s,%s),(%s,%s,%s)", (first,"first","comma, newline\n emoji 🐱",second,"second",""))
@@ -105,3 +106,26 @@ def test_encrypted_app_backup_roundtrip(tmp_path, monkeypatch):
             get_settings.cache_clear()
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(source_name)))
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
+
+
+def test_migration_history_keeps_current_schema_and_records_legacy_versions():
+    from app.features.backup.snapshot import migration_metadata, SnapshotFailure
+    current = ["001_initial_schema.sql", "002_current.sql"]
+    history = ["001_initial_schema.sql", "002_current.sql", "old_renamed_migration.sql"]
+    assert migration_metadata(history, current) == {
+        "migrations": current, "source_migrations": history,
+    }
+    with pytest.raises(SnapshotFailure) as exc:
+        migration_metadata(history[:1], current)
+    assert exc.value.diagnostics == {"stage": "migration_check", "reason": "missing_migrations"}
+
+
+def test_snapshot_stage_reports_only_fixed_categories():
+    from app.features.backup.snapshot import snapshot_stage, SnapshotFailure
+    import psycopg
+    with pytest.raises(SnapshotFailure) as exc:
+        with snapshot_stage("table_export", "tasks"):
+            raise psycopg.errors.InsufficientPrivilege("private record and connection data")
+    assert exc.value.diagnostics == {"stage":"table_export","reason":"database_error",
+                                     "table":"tasks","sqlstate":"42501"}
+    assert "private record" not in str(exc.value)

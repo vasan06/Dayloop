@@ -13,7 +13,7 @@ from starlette.background import BackgroundTask
 from app.core.config import get_settings
 from app.core.database import get_connection
 from .auth import verify_workflow_token
-from .snapshot import BackupBusy, build_snapshot
+from .snapshot import BackupBusy, SnapshotFailure, build_snapshot, snapshot_stage
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -48,8 +48,9 @@ def export_snapshot(authorization: str | None = Header(default=None)):
         temp = tempfile.TemporaryDirectory(prefix="dayloop-backup-")
         try:
             destination = Path(temp.name) / "DayLoop-snapshot.zip"
-            with get_connection() as connection:
-                build_snapshot(connection, destination, recipient)
+            with snapshot_stage("database_connection"):
+                with get_connection() as connection:
+                    build_snapshot(connection, destination, recipient)
             return FileResponse(destination, media_type="application/zip", filename=destination.name,
                                 headers={"Cache-Control": "no-store", "Content-Encoding": "identity",
                                          "X-DayLoop-Backup-Format": "2"},
@@ -57,10 +58,16 @@ def export_snapshot(authorization: str | None = Header(default=None)):
         except BackupBusy:
             temp.cleanup()
             raise HTTPException(409, "Backup already running") from None
-        except Exception:
+        except Exception as exc:
             temp.cleanup()
-            # Do not log SQL errors, tokens, connection strings or records.
-            log.warning("App backup export failed")
-            raise HTTPException(503, "Encrypted snapshot unavailable") from None
+            # Only allowlisted stage/reason/table/SQLSTATE diagnostics. Never
+            # log exception messages, SQL, tokens, records, keys or URLs.
+            info = exc.diagnostics if isinstance(exc, SnapshotFailure) else SnapshotFailure(
+                "database_connection", "internal_error"
+            ).diagnostics
+            log.warning("App backup export failed stage=%s reason=%s table=%s sqlstate=%s",
+                        info["stage"], info["reason"], info.get("table", "-"), info.get("sqlstate", "-"))
+            headers = {"X-DayLoop-Backup-" + name.title(): value for name, value in info.items()}
+            raise HTTPException(503, "Encrypted snapshot unavailable", headers=headers) from None
     finally:
         _export.release()
