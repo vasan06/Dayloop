@@ -93,7 +93,7 @@ The updater-enabled Android app checks the public GitHub release API at launch a
 
 ### CI and publishing
 
-Pushes to main that change `release.json` or native `mobile/` files (or an explicit manual run) build the React app, sync Capacitor, compile the signed internal APK, and verify package identity, version and certificate. The publisher creates a draft release, uploads DayLoop.apk and update.json, verifies the uploaded APK hash, and publishes the release last. Manually dispatched non-main builds produce an artifact only. Artifact retention is three days.
+Only pushes to main that change `release.json` (or an explicit manual run) enter the Android publisher. Native dependency, source and web changes still run regular CI without publishing. A main-only preflight checks release/tag availability and monotonic version codes before costly checks or packaging; an already-published version is a successful no-op. Draft/orphaned tags and failed lookups stop early. A deliberate release builds the React app, syncs Capacitor, compiles the signed internal APK, and verifies package identity, version and certificate. The publisher creates a draft release, uploads DayLoop.apk and update.json, verifies the uploaded APK hash, and publishes the release last. Manually dispatched non-main builds produce an artifact only. Artifact retention is three days.
 
 The publisher requires a public release repository for token-free downloads. The workflow uses its built-in GitHub token; no Supabase updater bucket, table or service-role credential is required.
 
