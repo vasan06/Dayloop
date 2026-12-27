@@ -4,11 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    # Web-only changes still run regular CI, never the Android publisher.
-    # Shared frontend changes ship on Android only with a release manifest
-    # change (or an explicitly requested workflow_dispatch).
+    # Dependency/native/web changes run regular CI. Only deliberate product
+    # release metadata changes or manual dispatch start the publisher.
     paths:
-      - 'mobile/**'
       - 'release.json'
 
 concurrency:
@@ -16,15 +14,33 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      proceed: ${{ steps.release.outputs.proceed }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release before expensive checks or packaging
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_OFFSET: ${{ vars.DAYLOOP_VERSION_OFFSET }}
+        run: python3 scripts/publish_android.py --preflight
   checks:
+    needs: preflight
+    if: needs.preflight.outputs.proceed == 'true'
     uses: ./.github/workflows/dayloop-ci.yml
     permissions:
       contents: read
   build:
-    needs: checks
+    needs: [preflight, checks]
+    if: needs.preflight.outputs.proceed == 'true'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:

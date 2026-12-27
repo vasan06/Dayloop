@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sys
 import subprocess
 import tempfile
 
@@ -19,21 +20,39 @@ def gh(*args):
     else:
         command = ["gh", *args, "--repo", repo]
     return subprocess.check_output(command, text=True)
-def publish():
+def read_release():
+    return json.loads(Path("release.json").read_text(encoding="utf-8"))
+
+
+def git_tag_exists(tag):
+    # Check the exact ref as well as releases, including older or orphaned tags.
+    result = subprocess.run(["git", "ls-remote", "--exit-code", "--refs", "origin", f"refs/tags/{tag}"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    if result.returncode == 0:
+        return True
+    if result.returncode == 2:
+        return False
+    raise SystemExit("Unable to check the remote release tag; do not build or publish.")
+
+
+def validate_release(release, code, *, skip_existing=False):
     if json.loads(gh("repo", "view", "--json", "visibility"))["visibility"] != "PUBLIC":
         raise SystemExit("Token-free updates require a public release repository.")
-    release = json.loads(Path("release.json").read_text(encoding="utf-8"))
-    code = int(release.get("androidVersionCode", release["build"]))
-    apk = Path("mobile/android/app/build/outputs/apk/internal/app-internal.apk")
-    if not 0 < apk.stat().st_size <= 100 * 1024 * 1024:
-        raise SystemExit("APK exceeds native updater size limit")
-    existing = json.loads(gh("release", "list", "--limit", "100", "--json", "tagName,isDraft,isPrerelease"))
     version = release["version"]
     if not re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version):
         raise SystemExit("Invalid semantic version")
     tag = f"v{version}"
-    if any(r["tagName"] == tag for r in existing):
+    existing = json.loads(gh("release", "list", "--limit", "100", "--json", "tagName,isDraft,isPrerelease"))
+    match = next((r for r in existing if r["tagName"] == tag), None)
+    if match:
+        if match["isDraft"]:
+            raise SystemExit("An unfinished draft release already exists; inspect it before publishing.")
+        if skip_existing:
+            print("Release already exists; skipping Android publication. Increment release.json to publish a new APK.")
+            return None
         raise SystemExit("Release tag already exists. Increment the product version before publishing.")
+    if git_tag_exists(tag):
+        raise SystemExit("Release tag already exists without a matching release; inspect it before publishing.")
     codes = []
     versions = []
     for r in existing:
@@ -65,7 +84,44 @@ def publish():
         raise SystemExit("Version code must exceed all published Android releases.")
     if versions and tuple(map(int, version.split("."))) <= max(versions):
         raise SystemExit("Increment the semantic product version before publishing.")
-    sha = hashlib.file_digest(apk.open("rb"), "sha256").hexdigest()
+    return tag
+
+
+def preflight():
+    ref = os.environ["GITHUB_REF"]
+    # Manual non-main dispatch remains an artifact-only build. No release
+    # metadata or credentials are inspected for that explicitly requested build.
+    if ref != "refs/heads/main":
+        if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+            raise SystemExit("Automatic Android releases are main-only.")
+        proceed = True
+    else:
+        release = read_release()
+        try:
+            offset = int(os.getenv("VERSION_OFFSET") or "0")
+            code = int(os.environ["GITHUB_RUN_NUMBER"]) + offset
+            baseline = int(release.get("androidVersionCode", release["build"]))
+        except (ValueError, KeyError, TypeError):
+            raise SystemExit("Invalid Android release version code or offset.") from None
+        if code < baseline or code > 2100000000:
+            raise SystemExit("Set DAYLOOP_VERSION_OFFSET so CI version exceeds all installed builds.")
+        proceed = validate_release(release, code, skip_existing=True) is not None
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+        output.write(f"proceed={str(proceed).lower()}\n")
+
+
+def publish():
+    release = read_release()
+    code = int(release.get("androidVersionCode", release["build"]))
+    version = release["version"]
+    # Revalidate against remote state just before publish. Preflight alone
+    # cannot protect against races or intentional manual retries.
+    tag = validate_release(release, code)
+    apk = Path("mobile/android/app/build/outputs/apk/internal/app-internal.apk")
+    if not 0 < apk.stat().st_size <= 100 * 1024 * 1024:
+        raise SystemExit("APK exceeds native updater size limit")
+    with apk.open("rb") as stream:
+        sha = hashlib.file_digest(stream, "sha256").hexdigest()
     notes = "\n".join(release["releases"][0]["changes"])
     row = dict(version_code=code,version_name=release["version"],product_build=release["build"],apk_url=f"https://github.com/{repo}/releases/download/{tag}/DayLoop.apk",
         sha256=sha,notes=notes,force_update=False,min_supported_code=1)
@@ -87,4 +143,9 @@ def publish():
         print(f"Published verified Android build {code}")
 
 if __name__ == "__main__":
-    publish()
+    if sys.argv[1:] == ["--preflight"]:
+        preflight()
+    elif not sys.argv[1:]:
+        publish()
+    else:
+        raise SystemExit("Usage: publish_android.py [--preflight]")
