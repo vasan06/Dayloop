@@ -6,6 +6,7 @@ No raw records are written to disk: each table is piped directly through age.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -66,6 +67,65 @@ CREDENTIAL_COLUMN = re.compile(r"(token|password|client_secret|private_key|crede
 
 class BackupBusy(RuntimeError):
     pass
+
+
+STAGES = frozenset({
+    "recipient_check", "database_connection", "transaction_setup", "migration_check",
+    "schema_check", "table_count", "table_export", "metadata_export", "archive_verify",
+})
+REASONS = frozenset({
+    "missing_migrations", "missing_app_table", "credential_column",
+    "database_error", "runtime_missing", "encryption_error", "timeout",
+    "validation_failed", "filesystem_error", "internal_error",
+})
+
+
+class SnapshotFailure(RuntimeError):
+    """Fixed stage/reason codes only; no exception messages or record contents."""
+    def __init__(self, stage, reason, *, table=None, sqlstate=None):
+        self.diagnostics = {
+            "stage": stage if stage in STAGES else "database_connection",
+            "reason": reason if reason in REASONS else "internal_error",
+        }
+        if table in TABLES:
+            self.diagnostics["table"] = table
+        if isinstance(sqlstate, str) and re.fullmatch(r"[A-Z0-9]{5}", sqlstate):
+            self.diagnostics["sqlstate"] = sqlstate
+        super().__init__(f"Backup failed: {self.diagnostics['stage']}/{self.diagnostics['reason']}")
+
+
+@contextmanager
+def snapshot_stage(stage, table=None):
+    try:
+        yield
+    except (BackupBusy, SnapshotFailure):
+        raise
+    except Exception as exc:
+        code = getattr(exc, "sqlstate", None)
+        if isinstance(exc, psycopg.Error):
+            reason = "database_error"
+        elif isinstance(exc, FileNotFoundError):
+            reason = "runtime_missing"
+        elif isinstance(exc, (subprocess.TimeoutExpired, TimeoutError)):
+            reason = "timeout"
+        elif isinstance(exc, (BrokenPipeError, subprocess.CalledProcessError)):
+            reason = "encryption_error"
+        elif isinstance(exc, ValueError):
+            reason = "validation_failed"
+        elif isinstance(exc, OSError):
+            reason = "filesystem_error"
+        else:
+            reason = "internal_error"
+        raise SnapshotFailure(stage, reason, table=table, sqlstate=code) from None
+
+
+def migration_metadata(applied: list[str], expected: list[str]) -> dict:
+    # Long-lived deployments can retain migration names from retired schema
+    # revisions. Require every current migration; preserve old history in the
+    # encrypted metadata, but restore against the current, checked schema.
+    if not expected or not set(expected).issubset(applied):
+        raise SnapshotFailure("migration_check", "missing_migrations")
+    return {"migrations": expected, "source_migrations": applied}
 
 
 def age_path() -> str:
@@ -129,10 +189,11 @@ def _schema(conn) -> dict:
     for row in rows:
         table, name = row["table_name"], row["column_name"]
         if CREDENTIAL_COLUMN.search(name):
-            raise ValueError("Credential-bearing column requires backup policy review")
+            raise SnapshotFailure("schema_check", "credential_column", table=table)
         values[table].append([name, row["data_type"], row["udt_name"], row["is_nullable"]])
-    if any(not columns for columns in values.values()):
-        raise ValueError("Missing required application table")
+    for table, columns in values.items():
+        if not columns:
+            raise SnapshotFailure("schema_check", "missing_app_table", table=table)
     return values
 
 
@@ -183,7 +244,7 @@ def _encrypt_stream(chunks, recipient: str, destination: Path, remaining: int) -
                     process.stdin.write(chunk)
                 process.stdin.close()
                 if process.wait(timeout=60):
-                    raise RuntimeError("Snapshot encryption failed")
+                    raise subprocess.CalledProcessError(process.returncode, "age")
             except BaseException:
                 process.kill()
                 process.wait()
@@ -192,53 +253,63 @@ def _encrypt_stream(chunks, recipient: str, destination: Path, remaining: int) -
 
 
 def build_snapshot(conn, destination: Path, recipient: str) -> None:
-    if destination.exists() or not re.fullmatch(r"age1[a-z0-9]{50,4096}", recipient):
-        raise ValueError("Invalid backup destination or age recipient")
+    with snapshot_stage("recipient_check"):
+        if destination.exists() or not re.fullmatch(r"age1[a-z0-9]{50,4096}", recipient):
+            raise ValueError("Invalid backup destination or age recipient")
+        # Verify the actual configured public key and executable using empty
+        # synthetic input before opening the live database export transaction.
+        subprocess.run([age_path(), "-r", recipient], input=b"", stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, check=True, timeout=15)
     with tempfile.TemporaryDirectory(prefix="dayloop-snapshot-", dir=destination.parent) as temp:
         root = Path(temp)
         files: dict[str, str] = {}
         metadata: dict = {"tables": {}, "excluded_table_data": sorted(EXCLUDED)}
         remaining = LIMIT - 2 * METADATA_LIMIT
         with conn.transaction():
-            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-            conn.execute("SET LOCAL row_security = off")
-            conn.execute("SET LOCAL statement_timeout = '120s'")
-            conn.execute("SET LOCAL lock_timeout = '5s'")
-            conn.execute("SET LOCAL DateStyle = 'ISO, YMD'")
-            conn.execute("SET LOCAL TIME ZONE 'UTC'")
-            if not conn.execute("SELECT pg_try_advisory_xact_lock(%s) AS acquired", (LOCK_ID,)).fetchone()["acquired"]:
-                raise BackupBusy("Backup already running")
-            metadata["migrations"] = _migrations(conn)
-            if metadata["migrations"] != _expected_migrations():
-                raise ValueError("Application migrations differ from snapshot version")
-            schema = _schema(conn)
+            with snapshot_stage("transaction_setup"):
+                conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+                conn.execute("SET LOCAL row_security = off")
+                conn.execute("SET LOCAL statement_timeout = '120s'")
+                conn.execute("SET LOCAL lock_timeout = '5s'")
+                conn.execute("SET LOCAL DateStyle = 'ISO, YMD'")
+                conn.execute("SET LOCAL TIME ZONE 'UTC'")
+                if not conn.execute("SELECT pg_try_advisory_xact_lock(%s) AS acquired", (LOCK_ID,)).fetchone()["acquired"]:
+                    raise BackupBusy("Backup already running")
+            with snapshot_stage("migration_check"):
+                metadata.update(migration_metadata(_migrations(conn), _expected_migrations()))
+            with snapshot_stage("schema_check"):
+                schema = _schema(conn)
             for table, columns in schema.items():
-                count, owners = _counts(conn, table, columns)
-                metadata["tables"][table] = {"columns": columns, "count": count, "users": owners}
-                member = _path(table)
-                target = root / member
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with conn.cursor().copy(_copy_statement(table, columns, "TO STDOUT")) as copy:
-                    remaining -= _encrypt_stream(copy, recipient, target, remaining)
-                with target.open("rb") as f:
-                    files[member] = _sha(f)
-        encoded = json.dumps(metadata, separators=(",", ":"), sort_keys=True).encode()
-        if len(encoded) > METADATA_LIMIT:
-            raise ValueError("Backup index exceeds configured cap")
-        target = root / "metadata.json.age"
-        _encrypt_stream([encoded], recipient, target, METADATA_LIMIT)
-        with target.open("rb") as f:
-            files["metadata.json.age"] = _sha(f)
-        manifest = {"format": 2, "created_at": datetime.now(timezone.utc).isoformat(), "files": files}
-        try:
-            with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_STORED) as z:
-                z.writestr("manifest.json", json.dumps(manifest, sort_keys=True))
-                for member in sorted(files):
-                    z.write(root / member, member)
-            verify_archive(destination)
-        except BaseException:
-            destination.unlink(missing_ok=True)
-            raise
+                with snapshot_stage("table_count", table):
+                    count, owners = _counts(conn, table, columns)
+                    metadata["tables"][table] = {"columns": columns, "count": count, "users": owners}
+                with snapshot_stage("table_export", table):
+                    member = _path(table)
+                    target = root / member
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with conn.cursor().copy(_copy_statement(table, columns, "TO STDOUT")) as copy:
+                        remaining -= _encrypt_stream(copy, recipient, target, remaining)
+                    with target.open("rb") as f:
+                        files[member] = _sha(f)
+        with snapshot_stage("metadata_export"):
+            encoded = json.dumps(metadata, separators=(",", ":"), sort_keys=True).encode()
+            if len(encoded) > METADATA_LIMIT:
+                raise ValueError("Backup index exceeds configured cap")
+            target = root / "metadata.json.age"
+            _encrypt_stream([encoded], recipient, target, METADATA_LIMIT)
+            with target.open("rb") as f:
+                files["metadata.json.age"] = _sha(f)
+        with snapshot_stage("archive_verify"):
+            manifest = {"format": 2, "created_at": datetime.now(timezone.utc).isoformat(), "files": files}
+            try:
+                with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_STORED) as z:
+                    z.writestr("manifest.json", json.dumps(manifest, sort_keys=True))
+                    for member in sorted(files):
+                        z.write(root / member, member)
+                verify_archive(destination)
+            except BaseException:
+                destination.unlink(missing_ok=True)
+                raise
 
 
 def _decrypt_process(bundle: zipfile.ZipFile, member: str, key: Path, temp: Path):
