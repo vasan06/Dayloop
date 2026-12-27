@@ -111,3 +111,5 @@ def test_export_failure_does_not_leak_error(monkeypatch, signed_token):
     response = TestClient(app).post("/api/v1/internal/backups/snapshot", headers={"Authorization":"Bearer "+signed_token()})
     assert response.status_code == 503
     assert "private-database-url" not in response.text
+    assert response.headers["X-DayLoop-Backup-Stage"] == "database_connection"
+    assert response.headers["X-DayLoop-Backup-Reason"] == "internal_error"

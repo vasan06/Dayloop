@@ -47,3 +47,20 @@ def test_download_rejects_over_limit_and_removes_partial_file(monkeypatch, tmp_p
     with pytest.raises(ValueError):
         download.download(target)
     assert not target.exists()
+
+
+def test_http_failure_diagnostics_do_not_echo_response_secrets(monkeypatch, tmp_path):
+    from app.features.backup.download import BackupDownloadError
+    configure(monkeypatch, SimpleNamespace(status_code=503, headers={
+        "X-DayLoop-Backup-Stage":"table_export", "X-DayLoop-Backup-Reason":"database_error",
+        "X-DayLoop-Backup-Table":"tasks", "X-DayLoop-Backup-SQLSTATE":"42501",
+    }, text="Do not log secret body"))
+    with pytest.raises(BackupDownloadError) as exc:
+        download.download(tmp_path / "snapshot.zip")
+    assert str(exc.value) == "Encrypted backup HTTP 503 (table_export/database_error/table=tasks/sqlstate=42501)"
+    configure(monkeypatch, SimpleNamespace(status_code=503, headers={
+        "X-DayLoop-Backup-Stage":"private-token-not-a-stage", "X-DayLoop-Backup-Table":"sensitive",
+    }))
+    with pytest.raises(BackupDownloadError) as exc:
+        download.download(tmp_path / "snapshot.zip")
+    assert str(exc.value) == "Encrypted backup HTTP 503"
