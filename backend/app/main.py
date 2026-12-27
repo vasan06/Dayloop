@@ -15,6 +15,7 @@ from app.core.config import get_settings
 from app.features.admin.routes import router as admin_router
 from app.features.attachments.drive_transfer import router as drive_transfer_router
 from app.features.attachments.routes import router as attachments_router
+from app.features.backup.routes import router as backup_router
 from app.features.calendar.routes import router as calendar_router
 from app.features.feedback.routes import router as feedback_router
 from app.features.finance.routes import router as finance_router
@@ -137,6 +138,7 @@ def create_app() -> FastAPI:
 
     routers = [
         admin_router,
+        backup_router,
         insights_router,
         health_router,
         projects_router,

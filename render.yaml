@@ -3,7 +3,7 @@ services:
     name: dayloop-api
     runtime: python
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt && python -m app.features.backup.install_age
     startCommand: uvicorn app.main:app --no-access-log --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/v1/health
     envVars:
@@ -30,4 +30,6 @@ services:
       - key: DAYLOOP_DRIVE_REDIRECT_URI
         sync: false
       - key: DAYLOOP_DRIVE_ENCRYPTION_KEY
+        sync: false
+      - key: DAYLOOP_BACKUP_AGE_RECIPIENT
         sync: false
