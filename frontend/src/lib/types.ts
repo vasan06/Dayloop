@@ -28,6 +28,8 @@ export type Project = {
   start_date: string | null;
   due_date: string | null;
   task_count: number;
+  is_favorite?: boolean;
+  sort_position?: number | null;
   updated_at: string;
 };
 

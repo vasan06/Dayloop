@@ -323,6 +323,13 @@ export async function mobileRequest<T>(
     }
     throw new Error(`The ${path} section is not cached on this phone. Connect to your DayLoop backend and open this section once to download it.`);
   }
+  if (path === "/projects/order" && method === "PUT") {
+    // A full-order mutation returns a collection, not a fake project named "order".
+    const remote = await send(path, init) as { items: JsonRecord[] };
+    if (!Array.isArray(remote.items)) throw new Error("Invalid project order response.");
+    await save("/projects", remote);
+    return remote as T;
+  }
   if (!endpointFor(path, method)) {
     return send(path, init) as Promise<T>;
   }

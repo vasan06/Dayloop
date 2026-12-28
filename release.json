@@ -7,7 +7,8 @@
       "status": "In development",
       "changes": [
         "Recovery: Settings includes clearer local backup, export and restore controls. Weekly encrypted server-side snapshots are maintained separately; files stored only on your device still need a local backup.",
-        "Voice actions: The experimental voice feature is marked as under development rather than executing unfinished actions.",
+        "Voice actions: The experimental voice feature is locked with an under-development dialog on Android, browser and Windows.",
+        "Projects: Star favorite projects, filter favorites, and save a custom project order that syncs across signed-in devices.",
         "Reliability: Updated application and Android build dependencies, and improved shared workspace recovery and desktop compatibility.",
         "Updates: Android releases use a new, verified version only when a deliberate release is requested; duplicate APK publication is prevented."
       ]
