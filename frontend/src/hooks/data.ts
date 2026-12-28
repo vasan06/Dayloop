@@ -183,6 +183,17 @@ export const useCreateProject = () =>
   useAction((v: Partial<Project>) => apiRequest("/projects", { method: "POST", ...json(v) }), [keys.projects], "Project created");
 export const useUpdateProject = () =>
   useAction((v: { id: string } & Partial<Project>) => { const { id, ...rest } = v; return apiRequest(`/projects/${id}`, { method: "PATCH", ...json(rest) }); }, [keys.projects], "Project updated");
+export function useReorderProjects() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (project_ids: string[]) => apiRequest<{items: Project[]}>("/projects/order", { method: "PUT", ...json({project_ids}) }),
+    onSuccess: (data) => {
+      client.setQueryData(keys.projects, data.items);
+      void client.invalidateQueries({queryKey: keys.projects});
+      toast("Project order saved");
+    },
+  });
+}
 export const useDeleteProject = () =>
   useAction((id: string) => apiRequest(`/projects/${id}`, { method: "DELETE" }), [keys.projects, keys.tasks], "Project archived");
 

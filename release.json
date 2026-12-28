@@ -1,10 +1,21 @@
 {
-  "version": "1.4.0",
-  "build": 40,
+  "version": "1.4.1",
+  "build": 48,
   "releases": [
     {
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "In development",
+      "changes": [
+        "Recovery: Settings includes clearer local backup, export and restore controls. Weekly encrypted server-side snapshots are maintained separately; files stored only on your device still need a local backup.",
+        "Voice actions: The experimental voice feature is locked with an under-development dialog on Android, browser and Windows.",
+        "Projects: Star favorite projects, filter favorites, and save a custom project order that syncs across signed-in devices.",
+        "Reliability: Updated application and Android build dependencies, and improved shared workspace recovery and desktop compatibility.",
+        "Updates: Android releases use a new, verified version only when a deliberate release is requested; duplicate APK publication is prevented."
+      ]
+    },
+    {
+      "version": "1.4.0",
+      "status": "Released",
       "changes": [
         "Web: Configure the shared DayLoop workspace for Vercel with direct page links and an uncached proxy to the existing API.",
         "Windows preview: Add a lightweight Tauri/WebView2 installer build and desktop workspace test. Email/password sign-in is the initial preview path; desktop Google sign-in and native integrations remain pending device validation."
@@ -343,5 +354,5 @@
       ]
     }
   ],
-  "androidVersionCode": 59
+  "androidVersionCode": 61
 }

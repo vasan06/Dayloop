@@ -86,18 +86,24 @@ test("starts dashboard task and habit fetches while dashboard code loads", async
   }
 });
 
-test("typed quick action opens a draft without saving it", async ({ page }) => {
+test("phone voice beta is locked even if speech recognition exists", async ({ page }) => {
   let writes = 0;
+  await page.addInitScript(() => {
+    const scope = window as Window & { SpeechRecognition?: unknown; speechStarted?: boolean };
+    scope.speechStarted = false;
+    scope.SpeechRecognition = class { start() { scope.speechStarted = true; } };
+  });
   await page.route("**/api/v1/tasks", async route => {
     if (route.request().method() === "POST") writes++;
     await route.fulfill({json:{items:[]}});
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Quick actions", exact:true }).click();
-  const actions = page.getByRole("dialog", { name: "Quick actions" });
-  await actions.getByRole("button", {name:"Add task: Water plants"}).click();
-  await expect(actions.getByRole("status")).toHaveText("Draft: Water plants");
-  await actions.getByRole("button", {name:"Open task draft"}).click();
-  await expect(page.getByRole("dialog", {name:"New task"}).getByRole("textbox", {name:"Title *",exact:true})).toHaveValue("Water plants");
+  await page.getByRole("button", { name: "Quick actions (locked)", exact:true }).click();
+  const dialog = page.getByRole("dialog", {name:"Voice actions"});
+  await expect(dialog.getByText("Under development", {exact:true})).toBeVisible();
+  await expect(dialog.getByRole("button",{name:"Use microphone"})).toHaveCount(0);
+  expect(await page.evaluate(() => (window as Window & {speechStarted?: boolean}).speechStarted)).toBe(false);
+  await dialog.getByRole("button",{name:"Got it"}).click();
+  await expect(dialog).toHaveCount(0);
   expect(writes).toBe(0);
 });

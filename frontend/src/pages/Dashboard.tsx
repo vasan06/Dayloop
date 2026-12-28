@@ -151,7 +151,7 @@ export default function Dashboard() {
           <div className="row wrap">
             <button className="btn acc" onClick={() => navigate("/tasks?new=1")}>Add a task<ArrowUpRight className="ic go" /></button>
             <button className="btn wh" onClick={() => navigate("/habits")}>Check in habits</button>
-            <QuickActions onStreak={() => navigate("/streaks")} />
+            <QuickActions />
           </div>
         </div>
         <div className="glass rg dashboard-rings-card">

@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Annotated, Literal, Required
 from uuid import UUID
 
-from pydantic import AwareDatetime, Field, StringConstraints
+from pydantic import AwareDatetime, Field, StrictBool, StringConstraints
 from typing_extensions import TypedDict
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
@@ -29,6 +29,7 @@ class ProjectFields(TypedDict, total=False):
     color: Label
     banner_key: Label
     icon_key: Label
+    is_favorite: StrictBool
     status: Literal["active", "on_hold", "completed"]
     start_date: date | None
     due_date: date | None
