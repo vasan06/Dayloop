@@ -36,7 +36,7 @@ export default function FinanceSpending({ month, monthLabel, currency, range }: 
   return <Card className="s5 finance-spending-card">
     <CardHead mono={monthLabel} title="Spending mix" right={categories.length > 0 &&
       <button className="btn finance-category-button" type="button" aria-haspopup="dialog"
-        aria-label={selection ? `Category: ${selection.label}` : "Category: All categories"}
+        aria-label={selection ? `Filter: ${selection.label}` : "Filter spending categories"}
         data-filtered={!!selection} onClick={() => setChooseCategory(true)}>
         <ListFilter size={17} aria-hidden="true" /><span>Filter{selection ? `: ${selection.label}` : ""}</span>
       </button>} />

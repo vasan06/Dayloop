@@ -46,14 +46,14 @@ test("UPI spending keeps month and currency in sync and filters matching expense
   await expect(list.getByText("Coffee A",{exact:true})).toBeVisible();
   await spending.getByRole("button",{name:"Show all",exact:true}).click();
   await spending.getByRole("button",{name:"By category",exact:true}).click();
-  await spending.getByRole("button",{name:"Category: All categories"}).click();
-  const categoryPicker = page.getByRole("dialog",{name:"Choose spending category"});
+  await spending.getByRole("button",{name:"Filter spending categories"}).click();
+  const categoryPicker = page.getByRole("dialog",{name:"Filter spending categories"});
   await categoryPicker.getByRole("button",{name:"Grocery",exact:true}).click();
   await expect(spending.getByRole("button",{name:"By category",exact:true})).toHaveAttribute("aria-pressed","true");
   await expect(spending.locator(".finance-upi-total strong")).toHaveText("₹1.09");
   await expect(spending.getByRole("list",{name:"UPI spending by category"}).getByRole("listitem")).toHaveCount(1);
   await expect(list.getByRole("listitem")).toHaveCount(1);
-  await spending.getByRole("button",{name:"Category: Grocery"}).click();
+  await spending.getByRole("button",{name:"Filter: Grocery"}).click();
   await categoryPicker.getByRole("button",{name:"All categories",exact:true}).click();
   await expect(list.getByRole("listitem")).toHaveCount(3);
   await spending.getByRole("button",{name:/Grocery.*₹1\.09/}).click();
@@ -81,7 +81,7 @@ test("Spending Mix uses the DayLoop category sheet on mobile and resets the char
   });
   await page.goto("/finance");
   const spending = page.getByRole("region", { name: "Spending" });
-  const trigger = spending.getByRole("button", { name: "Category: All categories" });
+  const trigger = spending.getByRole("button", { name: "Filter spending categories" });
   for (const width of [320, 412]) {
     await page.setViewportSize({width, height: 700});
     const controls = spending.getByRole("group", {name: "Spending view"});
@@ -101,7 +101,7 @@ test("Spending Mix uses the DayLoop category sheet on mobile and resets the char
   }
   await page.setViewportSize({width: 320, height: 700});
   await trigger.click();
-  const sheet = page.getByRole("dialog", { name: "Choose spending category" });
+  const sheet = page.getByRole("dialog", { name: "Filter spending categories" });
   await expect(sheet.getByRole("button", { name: "All categories" })).toBeFocused();
   expect(await sheet.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await page.keyboard.press("Escape");
@@ -109,7 +109,7 @@ test("Spending Mix uses the DayLoop category sheet on mobile and resets the char
   await expect(trigger).toBeFocused();
   await trigger.click();
   await sheet.getByRole("button", { name: /Travel/ }).click();
-  const selected = spending.getByRole("button", { name: "Category: Travel" });
+  const selected = spending.getByRole("button", { name: "Filter: Travel" });
   await expect(selected).toBeFocused();
   await expect(spending.getByText("₹50", { exact: true }).first()).toBeVisible();
   await selected.click();
