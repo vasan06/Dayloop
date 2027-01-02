@@ -58,14 +58,15 @@ async function metrics(days: number): Promise<object> {
     },
   };
 }
-async function financeSummary(month = today().slice(0, 7), currency = "INR"): Promise<object> {
+async function financeSummary(month = today().slice(0, 7), currency = "INR", startDate?: string, endDate?: string): Promise<object> {
   const [transactions,categories] = await Promise.all([rows("/finance/transactions"),rows("/finance/categories")]);
-  const current = transactions.filter((t)=>!t.voided_at && (str(t.currency) || "INR") === currency && day(t.transaction_date).startsWith(month));
+  const current = transactions.filter((t)=>!t.voided_at && (str(t.currency) || "INR") === currency &&
+    (startDate && endDate ? day(t.transaction_date) >= startDate && day(t.transaction_date) <= endDate : day(t.transaction_date).startsWith(month)));
   const expenses = current.filter((t)=>t.transaction_type==="expense");
   const income = current.filter((t)=>t.transaction_type==="income").reduce((a,v)=>a+num(v.amount),0);
   const spent = expenses.reduce((a,v)=>a+num(v.amount),0);
-  return { month, currency, income, expenses:spent, net:income-spent,
-    spending_by_category: categoryBreakdown(expenses, categories) };
+  return { month: startDate ? null : month, ...(startDate && endDate ? { start_date: startDate, end_date: endDate } : {}),
+    currency, income, expenses:spent, net:income-spent, spending_by_category: categoryBreakdown(expenses, categories) };
 }
 function categoryBreakdown(expenses: Row[], categories: Row[]) {
   const categoriesById = new Map(categories.map((c)=>[str(c.id),str(c.name)]));
@@ -177,8 +178,22 @@ export async function deriveOffline(path: string, focusHistoryChanged = false): 
     const current = today().slice(0, 7);
     const month = params.get("month") ?? current;
     const currency = params.get("currency") ?? "INR";
-    if (month !== current || !/^[A-Z]{3}$/.test(currency)) return null;
-    return await cachedResponse(path) ?? financeSummary(month, currency);
+    const startDate = params.get("start_date") ?? undefined;
+    const endDate = params.get("end_date") ?? undefined;
+    if (!/^[A-Z]{3}$/.test(currency) || Boolean(startDate) !== Boolean(endDate)) return null;
+    if (!startDate && month !== current) return null;
+    return await cachedResponse(path) ?? financeSummary(month, currency, startDate, endDate);
+  }
+  if (path.startsWith("/finance/transactions?") && new URLSearchParams(path.split("?")[1]).has("start_date")) {
+    const params = new URLSearchParams(path.split("?")[1]);
+    const start = params.get("start_date") ?? "";
+    const end = params.get("end_date") ?? "";
+    if (!start || !end || end < start) return null;
+    const saved = await cachedResponse<{ items: Row[] }>("/finance/transactions");
+    return await cachedResponse(path) ?? (saved ? {
+      is_partial: saved.items.length >= 250,
+      items: saved.items.filter((transaction) => !transaction.voided_at && day(transaction.transaction_date) >= start && day(transaction.transaction_date) <= end),
+    } : null);
   }
   if (path === "/finance/transactions?month=" + today().slice(0, 7)) {
     const saved = await cachedResponse<{ items: Row[] }>("/finance/transactions");

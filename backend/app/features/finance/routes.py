@@ -42,6 +42,20 @@ def month_start(month: str) -> date:
         raise HTTPException(status_code=422, detail="Month must use YYYY-MM format.") from error
 
 
+def date_range(start_date: str, end_date: str) -> tuple[date, date]:
+    try:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", start_date) or not re.fullmatch(
+            r"[0-9]{4}-[0-9]{2}-[0-9]{2}", end_date
+        ):
+            raise ValueError
+        start, end = date.fromisoformat(start_date), date.fromisoformat(end_date)
+    except ValueError as error:
+        raise HTTPException(422, "Date range must use YYYY-MM-DD.") from error
+    if end < start or (end - start).days > 3660:
+        raise HTTPException(422, "Choose a valid date range of at most ten years.")
+    return start, end
+
+
 def passbook_ledger(account: UUID | None, owner: UUID) -> str:
     if account is None:
         return "general"
@@ -121,37 +135,56 @@ def set_upi_deposit(month: str, payload: dict, user: dict = Depends(get_current_
 
 
 @router.get("/summary")
-def get_summary(month: str | None = None, currency: str = "INR", user: dict = Depends(get_current_user)) -> dict:
+def get_summary(month: str | None = None, start_date: str | None = None, end_date: str | None = None,
+                currency: str = "INR", user: dict = Depends(get_current_user)) -> dict:
     currency = currency_code(currency)
-    if month is None:
-        month = fetch_one(
+    if bool(start_date) != bool(end_date):
+        raise HTTPException(422, "Provide both start_date and end_date.")
+    if start_date and end_date:
+        start, range_end = date_range(start_date, end_date)
+        month = None
+    else:
+        if month is None:
+            month = fetch_one(
             "SELECT to_char(now() AT TIME ZONE COALESCE("
             "(SELECT name FROM pg_timezone_names WHERE name=u.timezone),'Asia/Kolkata'),'YYYY-MM') "
-            "AS month FROM users u WHERE u.id=%s",
-            (user["id"],),
-        )["month"]
-    start = month_start(month)
+                "AS month FROM users u WHERE u.id=%s",
+                (user["id"],),
+            )["month"]
+        start = month_start(month)
+        range_end = None
     rows = fetch_all(
         "SELECT t.transaction_type, COALESCE(c.name,'Uncategorised') AS label, SUM(t.amount) AS value "
         "FROM finance_transactions t LEFT JOIN finance_categories c ON c.id=t.category_id "
         "WHERE t.user_id=%s AND t.currency=%s AND t.voided_at IS NULL AND t.transaction_date >= %s "
-        "AND t.transaction_date < %s::date + interval '1 month' "
+        "AND (%s::date IS NULL AND t.transaction_date < %s::date + interval '1 month' "
+        "OR %s::date IS NOT NULL AND t.transaction_date <= %s::date) "
         "GROUP BY t.transaction_type, label ORDER BY value DESC, label",
-        (user["id"], currency, start, start),
+        (user["id"], currency, start, range_end, start, range_end, range_end),
     )
     income = sum((row["value"] for row in rows if row["transaction_type"] == "income"), Decimal(0))
     spending = [{"label": row["label"], "value": row["value"]} for row in rows if row["transaction_type"] == "expense"]
     expenses = sum((row["value"] for row in spending), Decimal(0))
-    return {"month": month, "currency": currency, "income": income, "expenses": expenses,
+    return {"month": month, "start_date": start.isoformat(), "end_date": range_end.isoformat() if range_end else None,
+            "currency": currency, "income": income, "expenses": expenses,
             "net": income - expenses, "spending_by_category": spending}
 
 
 @router.get("/transactions")
-def get_transactions(month: str | None = None, user: dict = Depends(get_current_user), cursor: str | None = None) -> dict:
+def get_transactions(month: str | None = None, start_date: str | None = None, end_date: str | None = None,
+                     user: dict = Depends(get_current_user), cursor: str | None = None) -> dict:
+    if bool(start_date) != bool(end_date):
+        raise HTTPException(422, "Provide both start_date and end_date.")
     start = month_start(month) if month else None
+    range_end = None
+    if start_date and end_date:
+        start, range_end = date_range(start_date, end_date)
     clauses = ["user_id=%s", "voided_at IS NULL"]
     params = [user["id"]]
-    if start:
+    if start and range_end:
+        clauses.append("transaction_date >= %s AND transaction_date <= %s")
+        params.extend((start, range_end))
+    elif start:
         clauses.append("transaction_date >= %s AND transaction_date < %s::date + interval '1 month'")
         params.extend((start, start))
     if cursor is not None:
@@ -447,6 +480,42 @@ def create_budget(payload: dict, user: dict = Depends(get_current_user)) -> dict
             ),
         )
     }
+
+
+@router.patch("/budgets/{budget_id}")
+def update_budget(budget_id: UUID, payload: dict, user: dict = Depends(get_current_user)) -> dict:
+    allowed = {"name", "period_type", "period_start", "period_end", "total_limit", "currency"}
+    if not payload or not payload.keys() <= allowed:
+        raise HTTPException(422, "Provide supported budget fields to update.")
+    owner = user["id"]
+    with get_connection() as db:
+        current = db.execute(
+            "SELECT * FROM budgets WHERE user_id=%s AND id=%s FOR UPDATE",
+            (owner, budget_id),
+        ).fetchone()
+        if not current:
+            raise HTTPException(404, "Budget unavailable.")
+        name = payload.get("name", current["name"])
+        if not isinstance(name, str) or not name.strip() or len(name.strip()) > 120:
+            raise HTTPException(422, "Budget name is required and may contain up to 120 characters.")
+        period_type = payload.get("period_type", current["period_type"])
+        if period_type not in ("weekly", "monthly", "custom"):
+            raise HTTPException(422, "Provide a supported budget period.")
+        try:
+            period_start = date.fromisoformat(str(payload.get("period_start", current["period_start"])))
+            period_end = date.fromisoformat(str(payload.get("period_end", current["period_end"])))
+        except (TypeError, ValueError) as error:
+            raise HTTPException(422, "Provide valid budget dates.") from error
+        if period_end < period_start:
+            raise HTTPException(422, "Budget end must not precede its start.")
+        total_limit = parse_amount(payload.get("total_limit", current["total_limit"]))
+        currency = currency_code(payload.get("currency", current["currency"]))
+        row = db.execute(
+            "UPDATE budgets SET name=%s,period_type=%s,period_start=%s,period_end=%s,total_limit=%s,currency=%s "
+            "WHERE user_id=%s AND id=%s RETURNING *",
+            (name.strip(), period_type, period_start, period_end, total_limit, currency, owner, budget_id),
+        ).fetchone()
+    return {"item": row}
 
 
 @router.get("/savings")

@@ -118,7 +118,7 @@ export type SavingsGoal = {
   target_date: string | null;
   status: string;
 };
-export type FinanceSummary = { month: string; currency: string; spending_by_category: { label: string; value: string | number }[]; income: number | string; expenses: number | string; net: number | string };
+export type FinanceSummary = { month: string | null; start_date?: string; end_date?: string | null; currency: string; spending_by_category: { label: string; value: string | number }[]; income: number | string; expenses: number | string; net: number | string };
 
 export type Goal = {
   id: string;
