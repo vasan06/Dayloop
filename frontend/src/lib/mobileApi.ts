@@ -11,6 +11,7 @@ let transporting: RequestTransport | null = null;
 let syncing: Promise<void> | null = null;
 let lastSync = 0;
 let initializedUid = "";
+let openingWorkspace: { uid: string; promise: Promise<boolean> } | null = null;
 let cacheReadSequence = 0;
 const catalog = [
   "/profile", "/tasks", "/projects", "/habits", "/notes",
@@ -202,16 +203,25 @@ export async function openMobileWorkspace(): Promise<boolean> {
   if (!isNativeMobile) return false;
   const uid = firebaseAuth?.currentUser?.uid;
   if (!uid) return false;
-  if (initializedUid !== uid) {
-    if (initializedUid) resetMobileWorkspace();
+  if (initializedUid === uid) return true;
+  if (openingWorkspace?.uid === uid) return openingWorkspace.promise;
+  if (initializedUid) resetMobileWorkspace();
+  const promise = (async () => {
     await activateMobileAccount(uid);
     if (firebaseAuth?.currentUser?.uid !== uid) throw new Error("The mobile workspace account changed.");
     initializedUid = uid;
+    return true;
+  })();
+  openingWorkspace = { uid, promise };
+  try {
+    return await promise;
+  } finally {
+    if (openingWorkspace?.promise === promise) openingWorkspace = null;
   }
-  return true;
 }
 export function resetMobileWorkspace(): void {
   initializedUid = "";
+  openingWorkspace = null;
   lastSync = 0;
   transporting = null;
   syncing = null;
