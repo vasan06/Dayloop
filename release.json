@@ -1,10 +1,22 @@
 {
-  "version": "1.4.1",
-  "build": 48,
+  "version": "1.4.2",
+  "build": 49,
   "releases": [
     {
-      "version": "1.4.1",
+      "version": "1.4.2",
       "status": "In development",
+      "changes": [
+        "Finance: Filter transactions, income, expenses, category spending and UPI spending by 1, 3, 6 or 12 months, or choose an exact custom date range.",
+        "Finance: Custom date ranges validate both dates, include both selected boundary dates, and preserve the existing monthly filter and paginated transaction history behaviour.",
+        "Finance: Edit an existing budget, including its name, limit, period and dates, with owner-scoped updates that preserve linked spending history.",
+        "Finance: Keep manual income and expense entry integrated with categories, cash or UPI payment details, and duplicate-save protection.",
+        "Mobile startup: Share one in-flight SQLite workspace activation across concurrent startup requests to avoid repeated account database initialization.",
+        "Release: Increment the product version to 1.4.2, Build 49, and Android version code to 62 while retaining the existing application ID for in-place updates."
+      ]
+    },
+    {
+      "version": "1.4.1",
+      "status": "Released",
       "changes": [
         "Recovery: Settings includes clearer local backup, export and restore controls. Weekly encrypted server-side snapshots are maintained separately; files stored only on your device still need a local backup.",
         "Voice actions: The experimental voice feature is locked with an under-development dialog on Android, browser and Windows.",
@@ -64,7 +76,7 @@
       "version": "1.3.4",
       "status": "Released",
       "changes": [
-        "Habits: Past scheduled days without a check-in show Declined after midnight in the habit’s timezone. You can still add, edit or clear a check-in for that date. Input, Decline, Skip and Entries fit on one mobile row.",
+        "Habits: Past scheduled days without a check-in show Declined after midnight in the habitâ€™s timezone. You can still add, edit or clear a check-in for that date. Input, Decline, Skip and Entries fit on one mobile row.",
         "Android task reminders: Input opens a task draft, Skip dismisses that reminder, and Reschedule moves its due time. The old Complete and Clear buttons are removed from task reminders.",
         "Finance: A manual UPI passbook tracks deposits, recorded spending and monthly carry-forward. Filter by month, currency or account. No bank sync. An unchanged transaction draft can be retried after a lost response without creating a second entry.",
         "Dashboard and navigation: Browse suggested tasks with arrows. Sticky controls no longer have a backing panel; detailed streak history loads on demand.",
@@ -128,7 +140,7 @@
         "Finance: Compact Spending Mix view buttons and a title-side category filter for All and UPI spending.",
         "Habits: Blue completed dates, striped skips, solid red misses and an outline for today. The Habit heatmap has no legend.",
         "Profile: A theme-aware account glyph replaces initials; the profile name stays next to it.",
-        "Media: Browse thumbnails, filter files, create nested local gallery folders, maximize previews and attach media to notes. Media backup and restore live under Settings → Storage.",
+        "Media: Browse thumbnails, filter files, create nested local gallery folders, maximize previews and attach media to notes. Media backup and restore live under Settings â†’ Storage.",
         "Updates: Download, verify and install stages show real transfer progress with a plain percentage.",
         "Admin: Compact navigation, icon-only refresh, scoped filters, and consistent activity polling and auditing."
       ]
@@ -192,8 +204,8 @@
       "changes": [
         "Finance: View all transactions without sideways scrolling. Small screens show each row as a stacked card with the same data.",
         "Finance: The transaction and account dialogs are roomier. Manage UPI accounts in Settings; Cash and UPI choices follow the theme.",
-        "Media Library: Search, filter by file type or attachment status, sort by name, preview supported images, and download the original. Other formats open in Drive’s viewer.",
-        "Drive setup: Show a clear error if the server’s Google OAuth setup is missing.",
+        "Media Library: Search, filter by file type or attachment status, sort by name, preview supported images, and download the original. Other formats open in Driveâ€™s viewer.",
+        "Drive setup: Show a clear error if the serverâ€™s Google OAuth setup is missing.",
         "Android updater: Add space and line wrapping to upcoming-release notes without changing installed release history.",
         "Tasks: Priority uses a full-card border with a brief moving highlight; Urgent adds a subtle label pulse. Motion can be reduced.",
         "Profile: A round, theme-matched avatar shows account initials in the header, account menu, and Profile page."
@@ -203,7 +215,7 @@
       "version": "1.2.8",
       "status": "Released",
       "changes": [
-        "Tasks use the current theme’s surfaces and labeled priority icons. Urgent cards pulse briefly when motion is enabled.",
+        "Tasks use the current themeâ€™s surfaces and labeled priority icons. Urgent cards pulse briefly when motion is enabled.",
         "Connect your own Google Drive from Notes to upload originals and attach them to tasks and notes. Supported images include original-quality viewing.",
         "Finance records Cash or UPI. Add named UPI accounts in Finance settings and retain historical account names after archiving."
       ]
@@ -222,7 +234,7 @@
       "status": "Released",
       "changes": [
         "Tasks: Added distinct, labeled priority banners and a single consistent feed. Unfinished tasks appear first and completed tasks move to the bottom.",
-        "Habits: Pending check-ins come first, unsuccessful outcomes follow, and successful check-ins are last. Undo moves today’s completion back into the pending queue.",
+        "Habits: Pending check-ins come first, unsuccessful outcomes follow, and successful check-ins are last. Undo moves todayâ€™s completion back into the pending queue.",
         "Layout: Removed Tasks and Habits layout preferences, keeping List and Matrix in Streak History only.",
         "Dialogs: Successful saves, deletes, archives, and check-ins close the dialog; failed requests preserve input and show the error.",
         "Finance: Transactions, Spending and Budgets are part of Finance and no longer separate swipe stops. Offline totals respect the selected currency.",
@@ -280,7 +292,7 @@
         "Notifications: Source-scoped Android actions with inline input and background synchronization; device acceptance testing required.",
         "Administration: Verified owner authorization, named workspace members, searchable pagination, activity statistics and account management.",
         "Reliability: Account-scoped drafts and filters, non-overlapping chart details, and regression checks in CI.",
-        "Updates: Installation controls inside What’s New in DayLoop, with clear release history and update indicators.",
+        "Updates: Installation controls inside Whatâ€™s New in DayLoop, with clear release history and update indicators.",
         "Deployment: Configure the verified admin owner and Firebase Admin credentials before enabling account provisioning and permanent deletion."
       ]
     },
@@ -354,5 +366,5 @@
       ]
     }
   ],
-  "androidVersionCode": 61
+  "androidVersionCode": 62
 }

@@ -16,6 +16,7 @@ import {
   useCategories,
   useDeleteTransaction,
   useMonthlyTransactions,
+  type FinanceDateRange,
 } from "../hooks/data";
 import { money, shortDate } from "../lib/format";
 import type { Transaction } from "../lib/types";
@@ -44,13 +45,13 @@ function FilterChoices<T extends string>({ label, options, value, onSelect, auto
   </fieldset>;
 }
 
-export default function FinanceTransactions({ month, currency, setCurrency, showNew }: {
-  month: string; currency: string; setCurrency: (value: string) => void; showNew: () => void;
+export default function FinanceTransactions({ month, currency, setCurrency, showNew, range }: {
+  month: string; currency: string; setCurrency: (value: string) => void; showNew: () => void; range?: FinanceDateRange;
 }) {
   const [viewing, setViewing] = useState<Transaction | null>(null);
   const [filterDraft, setFilterDraft] = useState<{ type: TabType; category: string } | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
-  const txs = useMonthlyTransactions(month);
+  const txs = useMonthlyTransactions(month, range);
   const cats = useCategories();
   const deleteTx = useDeleteTransaction();
 
@@ -94,7 +95,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
       .sort((a, b) => (b.transaction_date ?? "").localeCompare(a.transaction_date ?? ""));
   }, [allTxs, currency, tab, selectedCat, searchQuery, catMap]);
 
-  const page = useFinancePage(filtered, JSON.stringify([month, currency, tab, selectedCat, searchQuery]));
+  const page = useFinancePage(filtered, JSON.stringify([month, range?.start, range?.end, currency, tab, selectedCat, searchQuery]));
 
   return (
     <>

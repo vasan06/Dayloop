@@ -28,20 +28,20 @@ export const useHabitInsights = (days = 42) =>
   useQuery({ queryKey: ["habit-insights", days], queryFn: () => apiRequest<HabitInsights>(`/habits/insights?days=${days}`) });
 export const useNotes = () => useQuery({ queryKey: keys.notes, queryFn: items<NotePage>("/notes") });
 export const useTransactions = () => useQuery({ queryKey: keys.transactions, queryFn: items<Transaction>("/finance/transactions") });
-export const useMonthlyTransactions = (month: string) => useQuery({
-  queryKey: [...keys.transactions, month],
+export type FinanceDateRange = { start: string; end: string };
+export const useMonthlyTransactions = (month: string, range?: FinanceDateRange) => useQuery({
+  queryKey: [...keys.transactions, month, range?.start ?? "", range?.end ?? ""],
   queryFn: async ({ signal }) => {
     const rows = new Map<string, Transaction>();
     const visited = new Set<string>();
     let cursor: string | null = null;
     let isPartial = false;
     do {
-      const params = new URLSearchParams({ month });
+      const params = new URLSearchParams(range ? { start_date: range.start, end_date: range.end } : { month });
       if (cursor) params.set("cursor", cursor);
       const page: { items: Transaction[]; next_cursor?: string | null; is_partial?: boolean } =
         await apiRequest("/finance/transactions?" + params, { signal });
       for (const row of page.items) rows.set(row.id, row);
-      // Older servers and a derived Android cache may not provide paging metadata.
       isPartial ||= page.is_partial === true || (page.next_cursor === undefined && page.items.length >= 250);
       cursor = page.next_cursor ?? null;
       if (cursor) {
@@ -52,6 +52,7 @@ export const useMonthlyTransactions = (month: string) => useQuery({
     return { items: [...rows.values()], isPartial };
   },
 });
+
 const upiPath = "/finance/upi-accounts";
 const passbookKey = ["upi-passbook"];
 export const useUpiAccounts = () => useQuery({ queryKey: [upiPath], queryFn: items<{id:string;name:string}>(upiPath) });
@@ -92,9 +93,10 @@ export const useUpdateTrackerEntry = () => useAction(
     apiRequest(`/trackers/${trackerId}/entries/${entryId}`, { method: "PUT", ...json(entry) }),
   [["tracker-entries"]], "Entry updated",
 );
-export const useSummary = (month?: string, currency = "INR") => {
+export const useSummary = (month?: string, currency = "INR", range?: FinanceDateRange) => {
   const params = new URLSearchParams();
-  if (month) params.set("month", month);
+  if (range) { params.set("start_date", range.start); params.set("end_date", range.end); }
+  else if (month) params.set("month", month);
   if (currency !== "INR") params.set("currency", currency);
   const query = params.toString();
   return useQuery({ queryKey: query ? [...keys.summary, query] : keys.summary,
@@ -273,6 +275,9 @@ export const useCreateCategory = () =>
   useAction((v: { name: string; category_type: "income" | "expense" }) => apiRequest("/finance/categories", { method: "POST", ...json(v) }), [keys.categories]);
 export const useCreateBudget = () =>
   useAction((v: Record<string, unknown>) => apiRequest("/finance/budgets", { method: "POST", ...json(v) }), [keys.budgets], "Budget created");
+export const useUpdateBudget = () =>
+  useAction(({ id, ...changes }: { id: string } & Record<string, unknown>) =>
+    apiRequest(`/finance/budgets/${id}`, { method: "PATCH", ...json(changes) }), [keys.budgets], "Budget updated");
 export const useCreateSavings = () =>
   useAction((v: Record<string, unknown>) => apiRequest("/finance/savings", { method: "POST", ...json(v) }), [keys.savings], "Savings goal created");
 

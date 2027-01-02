@@ -12,7 +12,7 @@ import UpiPassbook from "../components/UpiPassbook";
 import { useCreateSavings, useSavings, useSummary } from "../hooks/data";
 import { useNewParam } from "../hooks/useNewParam";
 import { useWorkspaceState } from "../hooks/useWorkspaceState";
-import { money, num } from "../lib/format";
+import { isoDate, money, num } from "../lib/format";
 import "../styles/finance.css";
 
 export default function Finance() {
@@ -22,7 +22,15 @@ export default function Finance() {
   const [isNew, closeNew, showNew] = useNewParam();
   const [savingOpen, setSavingOpen] = useState(false);
   const [currency, setCurrency] = useWorkspaceState("finance-currency", "INR");
-  const summary = useSummary(period.key, currency);
+  const [rangePreset, setRangePreset] = useState<"1" | "3" | "6" | "12" | "custom">("1");
+  const [customStart, setCustomStart] = useState(isoDate(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
+  const [customEnd, setCustomEnd] = useState(isoDate());
+  const rangeEnd = isoDate(period.end);
+  const rangeStart = rangePreset === "custom" ? customStart : isoDate(new Date(period.end.getFullYear(), period.end.getMonth() - Number(rangePreset) + 1, 1));
+  const range = { start: rangeStart, end: rangePreset === "custom" ? customEnd : rangeEnd };
+  const validRange = range.start <= range.end;
+  const activeRange = validRange ? range : { start: range.end, end: range.end };
+  const summary = useSummary(period.key, currency, activeRange);
   const { hash } = useLocation();
 
   // Legacy links land at the relevant section after this lazy route has mounted.
@@ -40,7 +48,24 @@ export default function Finance() {
         <button className="btn pri" onClick={showNew}><Plus className="ic" />Transaction</button>
       </PageHead>
       <div className="g">
-        <Card className="s12"><MonthNavigation month={period} context="finance" /></Card>
+        <Card className="s12">
+          <div className="row sb wrap" style={{ gap: 12 }}>
+            <MonthNavigation month={period} context="finance" />
+            <div className="row wrap" role="group" aria-label="Finance date range">
+              {(["1", "3", "6", "12"] as const).map((value) => <button key={value} type="button"
+                className={`btn sm ${rangePreset === value ? "pri" : ""}`} aria-pressed={rangePreset === value}
+                onClick={() => setRangePreset(value)}>{value} month{value === "1" ? "" : "s"}</button>)}
+              <button type="button" className={`btn sm ${rangePreset === "custom" ? "pri" : ""}`} aria-pressed={rangePreset === "custom"}
+                onClick={() => setRangePreset("custom")}>Custom</button>
+            </div>
+          </div>
+          {rangePreset === "custom" && <div className="row wrap" style={{ marginTop: 10, gap: 10 }}>
+            <label className="field">From<input type="date" value={customStart} max={customEnd} onChange={(event) => setCustomStart(event.target.value)} /></label>
+            <label className="field">To<input type="date" value={customEnd} min={customStart} onChange={(event) => setCustomEnd(event.target.value)} /></label>
+            {!validRange && <span className="err" role="alert">End date must be on or after the start date.</span>}
+          </div>}
+          <p className="mute sm" style={{ margin: "8px 0 0" }}>Showing {range.start} to {range.end}. The month navigator also controls the UPI passbook period.</p>
+        </Card>
         <section className="s12 finance-month-summary" aria-label="Monthly totals">
           <dl className="finance-summary-metrics">
             {([
@@ -56,11 +81,11 @@ export default function Finance() {
           </dl>
         </section>
 
-        <FinanceTransactions month={period.key} currency={currency} setCurrency={setCurrency} showNew={showNew} />
+        <FinanceTransactions month={period.key} currency={currency} setCurrency={setCurrency} showNew={showNew} range={activeRange} />
         <SavingsLedger key={currency} currency={currency} />
         <UpiPassbook key={currency} month={period.key} monthLabel={period.label} currency={currency} />
         <section className="s12 g finance-section finance-spending" id="spending" aria-label="Spending">
-          <FinanceSpending month={period.key} monthLabel={period.label} currency={currency} />
+          <FinanceSpending month={period.key} monthLabel={period.label} currency={currency} range={activeRange} />
           <div className="s7"><FinanceBudgets /></div>
         </section>
         <Card className="s12"><CardHead title="Savings goals" />{savings.isError ? <ErrorBox error={savings.error} retry={() => void savings.refetch()} /> : savings.isLoading ? <Skeleton rows={3} /> : (savings.data ?? []).length === 0 ? <Empty title="No savings goals" hint="Name something you're saving for." /> : <div className="list">{savings.data!.map((s) => <div key={s.id} className="li" style={{ display: "block" }}><div className="row sb"><b>{s.name}</b><span className="mono">{money(s.current_amount, s.currency)} / {money(s.target_amount, s.currency)}</span></div><Progress value={(num(s.current_amount) / num(s.target_amount)) * 100} label={s.name} detail={`${money(s.current_amount, s.currency)} saved toward ${money(s.target_amount, s.currency)}.`} /></div>)}</div>}</Card>

@@ -40,3 +40,15 @@ test("offline Finance summaries exclude other currencies, voided entries, and ot
   assert.deepEqual(usd, { month, currency: "USD", income: 0, expenses: 25, net: -25, spending_by_category: [{ label: "Coffee", value: 25 }] });
   assert.equal(await deriveOffline("/finance/summary?month=2020-01"), null);
 });
+
+test("offline Finance custom ranges include only matching dates", async () => {
+  const start = month + "-01";
+  const end = month + "-02";
+  const summary = await deriveOffline("/finance/summary?start_date=" + start + "&end_date=" + end);
+  assert.equal(summary.start_date, start);
+  assert.equal(summary.end_date, end);
+  assert.equal(summary.income, 110);
+  assert.equal(summary.expenses, 75);
+  const transactions = await deriveOffline("/finance/transactions?start_date=" + start + "&end_date=" + end);
+  assert.deepEqual(transactions.items.map(item => item.amount), [110, 25, 75]);
+});

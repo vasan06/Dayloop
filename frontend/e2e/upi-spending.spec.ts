@@ -18,8 +18,10 @@ test("UPI spending keeps month and currency in sync and filters matching expense
     ...extra,
   });
   await page.route("**/api/v1/finance/transactions?*", route => {
-    const month = new URL(route.request().url()).searchParams.get("month");
-    const items = month === "2026-11" ? [row("Old USD expense", {currency:"USD",transaction_date:"2026-11-05",amount:"3.10"})] : [
+    const params = new URL(route.request().url()).searchParams;
+    const month = params.get("month");
+    const startDate = params.get("start_date");
+    const items = (month === "2026-11" || startDate?.startsWith("2026-11")) ? [row("Old USD expense", {currency:"USD",transaction_date:"2026-11-05",amount:"3.10"})] : [
       row("Coffee A"), row("Coffee B", {amount:"0.20"}),
       row("Groceries", {category_id:"groceries",upi_account_id:"active",upi_account_name:"Former nickname",amount:"1.09"}),
       row("Cash Coffee", {payment_method:"cash"}),
