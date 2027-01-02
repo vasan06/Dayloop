@@ -108,10 +108,11 @@ test("finance month navigation loads matching totals and transactions", async ({
   await page.route("**/api/v1/finance/**", (route) => {
     const url = new URL(route.request().url());
     const month = url.searchParams.get("month");
+    const startDate = url.searchParams.get("start_date");
     if (url.pathname.endsWith("/summary")) return route.fulfill({ json: {
-      month, income: month === "2026-11" ? 42 : 0, expenses: 0, net: 0, spending_by_category: [],
+      month, income: startDate?.startsWith("2026-11") ? 42 : 0, expenses: 0, net: 0, spending_by_category: [],
     } });
-    if (url.pathname.endsWith("/transactions") && month === "2026-11") return route.fulfill({ json: { items: [{
+    if (url.pathname.endsWith("/transactions") && startDate?.startsWith("2026-11")) return route.fulfill({ json: { items: [{
       id: "payment", description: "November payment", transaction_type: "income", transaction_date: "2026-11-20", amount: 42, currency: "INR",
     }] } });
     return route.fulfill({ json: { items: [] } });

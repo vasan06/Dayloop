@@ -399,6 +399,7 @@ test("ledger groups dates and keeps type and category filters behind Filters", a
 });
 
 test("cursor pages feed the phone ledger and full UPI totals; filters reset the page", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-19T12:00:00Z"));
   await page.setViewportSize({width:320,height:720});
   const entry = (index: number) => ({ id: "p-" + index, description: "Expense " + index,
     transaction_type: "expense", amount: 2, currency: "INR", transaction_date: "2026-12-11",
