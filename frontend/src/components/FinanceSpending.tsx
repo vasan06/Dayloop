@@ -36,16 +36,15 @@ export default function FinanceSpending({ month, monthLabel, currency, range }: 
   return <Card className="s5 finance-spending-card">
     <CardHead mono={monthLabel} title="Spending mix" right={categories.length > 0 &&
       <button className="btn finance-category-button" type="button" aria-haspopup="dialog"
-        aria-label={selection ? `Category: ${selection.label}` : "Category: All categories"}
+        aria-label={selection ? `Filter: ${selection.label}` : "Filter spending categories"}
         data-filtered={!!selection} onClick={() => setChooseCategory(true)}>
-        <ListFilter size={17} aria-hidden="true" /><span>{selection?.label ?? "Category"}</span>
+        <ListFilter size={17} aria-hidden="true" /><span>Filter{selection ? `: ${selection.label}` : ""}</span>
       </button>} />
     <div className="finance-spending-controls" role="group" aria-label="Spending view">
       <button type="button" className={view === "all" ? "on" : ""} aria-pressed={view === "all"} onClick={() => setView("all")}>All spending</button>
       <button type="button" className={view === "upi" ? "on" : ""} aria-pressed={view === "upi"} onClick={() => setView("upi")}>UPI spending</button>
     </div>
-    {chooseCategory && categories.length > 0 && <ChoiceSheet title="Choose spending category"
-      hint="Applies to All spending and UPI spending for this month."
+    {chooseCategory && categories.length > 0 && <ChoiceSheet title="Filter spending categories"
       options={[{ key: "", label: "All categories" }, ...categories.map(item => ({ key: item.label, label: item.label }))]}
       value={selection?.label ?? ""} onClose={() => setChooseCategory(false)}
       onSelect={value => { setCategory(value); setChooseCategory(false); }} />}

@@ -278,11 +278,11 @@ test("ledger keeps all four columns aligned on phones and desktop", async ({ pag
           return Math.abs(cell.x - header.x) < 1 && Math.abs(cell.width - header.width) < 1;
         });
       }),
-      widths:[...el.querySelectorAll("thead th")].map(node => node.getBoundingClientRect().width),
+      widths:[...el.querySelectorAll("thead th:not(.finance-select)")].map(node => node.getBoundingClientRect().width),
       viewportFits:document.documentElement.scrollWidth <= innerWidth + 1,
     }));
     expect(positions).toMatchObject({head:"table-header-group",table:"table",row:"table-row",viewportFits:true});
-    expect(positions.columns).toEqual([true,true,true,true]);
+    expect(positions.columns).toEqual([true,true,true,true,true]);
     expect(Math.max(...positions.widths) - Math.min(...positions.widths)).toBeLessThanOrEqual(1);
   }
 });
@@ -317,6 +317,41 @@ test("ledger uses an inset frame and horizontal rules without a boxed grid", asy
     expect(styles.fits).toBe(true);
     expect(styles.scroll).toBe("visible");
   }
+});
+
+test("Finance filters, assigns expenses, edits budget title, and orders passbook first", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  let assignments: Record<string, unknown>[] = [];
+  await page.route("**/api/v1/finance/categories", route => route.fulfill({json:{items:[{id:"food",name:"Food",category_type:"expense",color:"persimmon"}]}}));
+  await page.route("**/api/v1/finance/budgets", route => route.request().method()==="PATCH"
+    ? route.fulfill({json:{item:{id:"b1",name:route.request().postDataJSON().name}}})
+    : route.fulfill({json:{items:[{id:"b1",name:"Monthly",period_type:"monthly",period_start:"2026-12-01",period_end:"2026-12-31",total_limit:500,spent:20,currency:"INR"}]}}));
+  await page.route("**/api/v1/finance/assign-transactions", route => { assignments.push(route.request().postDataJSON()); return route.fulfill({json:{assigned:1}}); });
+  await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({json:{items:[
+    {id:"tx1",transaction_type:"expense",transaction_date:"2026-12-10",currency:"INR",amount:20,description:"Lunch",category_id:"food"},
+  ]}}));
+  await page.goto("/finance");
+  await page.getByRole("button",{name:"Filters",exact:true}).click();
+  const filter=page.getByRole("dialog",{name:"Filter transactions"});
+  await filter.getByRole("button",{name:"Date",exact:true}).click();
+  await expect(filter.getByRole("button",{name:"3 months",exact:true})).toBeVisible();
+  await filter.getByRole("button",{name:"Custom range",exact:true}).click();
+  await filter.getByLabel("From").fill("2026-12-01");
+  await filter.getByLabel("To").fill("2026-12-31");
+  await filter.getByRole("button",{name:"Apply filters"}).click();
+  await page.getByRole("checkbox",{name:"Select Lunch"}).check();
+  await page.getByLabel("Assignment target").selectOption("b1");
+  await page.getByRole("button",{name:"Assign",exact:true}).click();
+  await expect.poll(()=>assignments.length).toBe(1);
+  expect(assignments[0]).toMatchObject({target_type:"budget",target_id:"b1",transaction_ids:["tx1"]});
+  await page.getByRole("button",{name:"Edit Monthly budget title"}).click();
+  const edit=page.getByRole("dialog",{name:"Edit budget"});
+  await edit.getByLabel("Budget Name").fill("Travel");
+  await edit.getByRole("button",{name:"Save changes"}).click();
+  const upi=page.locator(".upi-passbook");
+  const savings=page.locator(".savings-ledger");
+  expect(await upi.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('.savings-ledger')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBeTruthy();
+  await expect(savings).toBeVisible();
 });
 
 test("editing core fields and payment opens from transaction details and retries without losing the selection", async ({ page }) => {
@@ -363,7 +398,7 @@ test("editing core fields and payment opens from transaction details and retries
 });
 
 
-test("ledger groups dates and keeps type and category filters behind Filters", async ({ page }) => {
+test("ledger category filter and reset stay behind the single Filters button", async ({ page }) => {
   await page.route("**/api/v1/finance/categories", route => route.fulfill({json:{items:[{id:"travel",name:"Travel",category_type:"expense"}]}}));
   await page.route("**/api/v1/finance/transactions?*", route => route.fulfill({json:{items:[
     {id:"ticket",transaction_type:"expense",transaction_date:"2026-12-11",currency:"INR",amount:25,category_id:"travel",description:"Bus ticket"},
@@ -373,21 +408,20 @@ test("ledger groups dates and keeps type and category filters behind Filters", a
   const table=page.getByRole("table",{name:"Monthly transactions"});
   await expect(table.getByRole("row")).toHaveCount(3);
   await expect(table.locator(".finance-date-repeat")).toHaveCount(1);
-  await expect(table.getByRole("columnheader",{name:"Actions"})).toHaveCount(0);
+  await expect(table.getByRole("columnheader",{name:"Select all transactions on this page"})).toBeVisible();
   const filters=page.getByRole("button",{name:"Filters",exact:true});
   await expect(filters).toHaveAttribute("aria-haspopup", "dialog");
   await filters.click();
   const dialog = page.getByRole("dialog", {name:"Filter transactions"});
-  await expect(dialog.getByRole("button", {name:"All types"})).toBeFocused();
-  await dialog.getByRole("button", {name:"Income", exact:true}).click();
+  await expect(dialog.getByRole("button", {name:"Category", exact:true})).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(filters).toBeFocused();
   await expect(table.getByRole("row")).toHaveCount(3);
   await filters.click();
-  await dialog.getByRole("group",{name:"Type"}).getByRole("button",{name:"Expenses",exact:true}).click();
+  await dialog.getByRole("button",{name:"Category",exact:true}).click();
   await dialog.getByRole("group",{name:"Category"}).getByRole("button",{name:"Travel",exact:true}).click();
   await dialog.getByRole("button",{name:"Apply filters"}).click();
-  const activeFilters = page.getByRole("button",{name:"Filters: 2 active"});
+  const activeFilters = page.getByRole("button",{name:"Filters: 1 active"});
   await expect(activeFilters).toBeFocused();
   await expect(table.getByRole("row")).toHaveCount(2);
   await expect(table.getByRole("button",{name:"Bus ticket"})).toBeVisible();
@@ -492,10 +526,10 @@ test("All accounts lists individual passbooks and keeps general allocations sepa
   const general = breakdown.getByText("General allocation this month");
   await expect(general).toBeVisible();
   await expect(general.locator("..")).toContainText("₹100");
-  const daily = breakdown.getByRole("listitem").filter({hasText:"Daily payment"});
-  await expect(daily).toContainText("₹42");
-  await expect(daily).toContainText("₹25");
-  await expect(daily).not.toContainText("₹100");
+  const daily = breakdown.locator("li.passbook-account").filter({has:page.getByRole("button",{name:"Daily payment",exact:true})});
+  await expect(daily.first()).toContainText("₹42");
+  await expect(daily.first()).toContainText("₹25");
+  await expect(daily.first()).not.toContainText("₹100");
   await expect(breakdown.getByRole("listitem")).toHaveCount(5);
   await expect(breakdown.getByText("No allocation yet")).toHaveCount(4);
   expect(requests.some(request => request.id === "archived")).toBe(false);
@@ -515,7 +549,7 @@ test("All accounts lists individual passbooks and keeps general allocations sepa
   await expect.poll(() => requests.some(request => request.id === "daily" && request.month === "2026-11" && request.currency === "INR")).toBe(true);
   await page.getByRole("combobox", {name:"Transaction currency"}).selectOption("USD");
   await expect.poll(() => requests.some(request => request.id === "daily" && request.month === "2026-11" && request.currency === "USD")).toBe(true);
-  await expect(breakdown.getByRole("listitem").filter({hasText:"Daily payment"})).toContainText("$42");
+  await expect(daily.last()).toContainText("$42");
 });
 
 test("a lost save response preserves the draft and retries with the same request ID", async ({ page }) => {

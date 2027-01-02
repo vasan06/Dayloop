@@ -443,10 +443,51 @@ def get_budgets(user: dict = Depends(get_current_user)) -> dict:
             "SELECT b.*,COALESCE(SUM(t.amount),0) AS spent FROM budgets b "
             "LEFT JOIN finance_transactions t ON t.user_id=b.user_id AND t.transaction_type='expense' "
             "AND t.transaction_date BETWEEN b.period_start AND b.period_end AND t.currency=b.currency AND t.voided_at IS NULL "
+            "AND (t.budget_id=b.id OR t.budget_id IS NULL) "
             "WHERE b.user_id=%s GROUP BY b.id ORDER BY b.period_start DESC",
             (user["id"],),
         )
     }
+
+
+@router.post("/assign-transactions")
+def assign_transactions(payload: dict, user: dict = Depends(get_current_user)) -> dict:
+    owner = user["id"]
+    try:
+        target_type = payload.get("target_type", "budget")
+        if target_type not in ("budget", "category"):
+            raise ValueError
+        target_id = UUID(str(payload.get("target_id")))
+        raw_ids = payload.get("transaction_ids")
+        if not isinstance(raw_ids, list) or not raw_ids or len(raw_ids) > 250:
+            raise ValueError
+        transaction_ids = [UUID(str(value)) for value in raw_ids]
+    except (TypeError, ValueError) as error:
+        raise HTTPException(422, "Select a budget and between 1 and 250 transactions.") from error
+    if len(set(transaction_ids)) != len(transaction_ids):
+        raise HTTPException(422, "A transaction may only be assigned once per request.")
+    with get_connection() as db:
+        if target_type == "budget":
+            exists = db.execute("SELECT id FROM budgets WHERE id=%s AND user_id=%s FOR UPDATE", (target_id, owner)).fetchone()
+        else:
+            exists = db.execute("SELECT id FROM finance_categories WHERE id=%s AND user_id=%s AND category_type='expense' FOR UPDATE", (target_id, owner)).fetchone()
+        if not exists:
+            raise HTTPException(404, "Assignment target unavailable.")
+        rows = db.execute(
+            "SELECT id,transaction_type,budget_id FROM finance_transactions WHERE user_id=%s AND id=ANY(%s) AND voided_at IS NULL FOR UPDATE",
+            (owner, transaction_ids),
+        ).fetchall()
+        if len(rows) != len(transaction_ids):
+            raise HTTPException(404, "One or more transactions are unavailable.")
+        if any(row["transaction_type"] != "expense" for row in rows):
+            raise HTTPException(422, "Only expense transactions can be assigned to a budget.")
+        if target_type == "budget":
+            db.execute("UPDATE finance_transactions SET budget_id=%s,updated_at=now() WHERE user_id=%s AND id=ANY(%s) AND voided_at IS NULL",
+                       (target_id, owner, transaction_ids))
+        else:
+            db.execute("UPDATE finance_transactions SET category_id=%s,budget_id=NULL,updated_at=now() WHERE user_id=%s AND id=ANY(%s) AND voided_at IS NULL",
+                       (target_id, owner, transaction_ids))
+    return {"assigned": len(transaction_ids), "target_type": target_type, "target_id": str(target_id)}
 
 
 @router.post("/budgets", status_code=201)
