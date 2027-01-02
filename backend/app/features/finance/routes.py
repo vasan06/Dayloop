@@ -135,8 +135,9 @@ def set_upi_deposit(month: str, payload: dict, user: dict = Depends(get_current_
 
 
 @router.get("/summary")
-def get_summary(month: str | None = None, start_date: str | None = None, end_date: str | None = None,
-                currency: str = "INR", user: dict = Depends(get_current_user)) -> dict:
+def get_summary(month: str | None = None, currency: str = "INR",
+                user: dict = Depends(get_current_user), start_date: str | None = None,
+                end_date: str | None = None) -> dict:
     currency = currency_code(currency)
     if bool(start_date) != bool(end_date):
         raise HTTPException(422, "Provide both start_date and end_date.")
@@ -171,8 +172,9 @@ def get_summary(month: str | None = None, start_date: str | None = None, end_dat
 
 
 @router.get("/transactions")
-def get_transactions(month: str | None = None, start_date: str | None = None, end_date: str | None = None,
-                     user: dict = Depends(get_current_user), cursor: str | None = None) -> dict:
+def get_transactions(month: str | None = None, user: dict = Depends(get_current_user),
+                     cursor: str | None = None, start_date: str | None = None,
+                     end_date: str | None = None) -> dict:
     if bool(start_date) != bool(end_date):
         raise HTTPException(422, "Provide both start_date and end_date.")
     start = month_start(month) if month else None

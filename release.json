@@ -6,9 +6,10 @@
       "version": "1.4.2",
       "status": "In development",
       "changes": [
-        "Finance: Filter transactions, income, expenses and spending mix by 1, 3, 6 or 12 months, or choose an exact custom date range.",
-        "Finance: Edit an existing budget, including its name, limit, period and dates, without recreating it or losing its linked spending history.",
-        "Finance: Manual income and expense entries support categories, cash or UPI payments, and duplicate-save protection.",
+        "Finance: Filter transactions, income, expenses, category spending and UPI spending by 1, 3, 6 or 12 months, or choose an exact custom date range.",
+        "Finance: Custom date ranges validate both dates, include both selected boundary dates, and preserve the existing monthly filter and paginated transaction history behaviour.",
+        "Finance: Edit an existing budget, including its name, limit, period and dates, with owner-scoped updates that preserve linked spending history.",
+        "Finance: Keep manual income and expense entry integrated with categories, cash or UPI payment details, and duplicate-save protection.",
         "Mobile startup: Share one in-flight SQLite workspace activation across concurrent startup requests to avoid repeated account database initialization.",
         "Release: Increment the product version to 1.4.2, Build 49, and Android version code to 62 while retaining the existing application ID for in-place updates."
       ]
