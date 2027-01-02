@@ -50,6 +50,7 @@
 .finance-filter-options { min-width: 0; border: 0; margin: 0 0 16px; padding: 0; }
 .finance-filter-options legend { font-weight: 650; margin-bottom: 6px; }
 .finance-filter-choices { display: flex; flex-wrap: wrap; gap: 7px; }
+.finance-date-filter-options .finance-filter-choices { display: grid; grid-template-columns: 1fr; }
 .finance-filter-choices .btn {
   min-width: 0; max-width: 100%; min-height: 44px; height: auto; padding: 6px 10px; text-align: start;
   white-space: normal; border-radius: 10px;
@@ -71,6 +72,12 @@
 }
 .finance-table table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
 .finance-table :is(th,td) { box-sizing: border-box; width: 25%; padding-inline: 10px; overflow-wrap: anywhere; }
+.finance-table :is(th,td).finance-select { width: 34px; padding-inline: 4px; text-align: center; }
+.finance-table .finance-select input { width: 18px; height: 18px; accent-color: var(--acc); }
+.finance-assignment { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.finance-budget-title { border: 0; padding: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 700; text-align: start; cursor: pointer; }
+.finance-budget-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.finance-budget-title:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; border-radius: 3px; }
 .finance-table th { background: transparent; color: var(--ink); font-weight: 700; text-transform: none; }
 .finance-table th, .finance-table td { border: 0; border-bottom: 1px solid var(--line); }
 .finance-table tbody tr:last-child td { border-bottom: 0; }

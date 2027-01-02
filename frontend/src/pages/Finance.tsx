@@ -64,7 +64,6 @@ export default function Finance() {
             <label className="field">To<input type="date" value={customEnd} min={customStart} onChange={(event) => setCustomEnd(event.target.value)} /></label>
             {!validRange && <span className="err" role="alert">End date must be on or after the start date.</span>}
           </div>}
-          <p className="mute sm" style={{ margin: "8px 0 0" }}>Showing {range.start} to {range.end}. The month navigator also controls the UPI passbook period.</p>
         </Card>
         <section className="s12 finance-month-summary" aria-label="Monthly totals">
           <dl className="finance-summary-metrics">
@@ -81,9 +80,9 @@ export default function Finance() {
           </dl>
         </section>
 
-        <FinanceTransactions month={period.key} currency={currency} setCurrency={setCurrency} showNew={showNew} range={activeRange} />
-        <SavingsLedger key={currency} currency={currency} />
+        <FinanceTransactions month={period.key} currency={currency} setCurrency={setCurrency} showNew={showNew} range={activeRange} rangePreset={rangePreset} onRangePresetChange={setRangePreset} onRangeChange={(next) => { setRangePreset("custom"); setCustomStart(next.start); setCustomEnd(next.end); }} />
         <UpiPassbook key={currency} month={period.key} monthLabel={period.label} currency={currency} />
+        <SavingsLedger key={currency} currency={currency} />
         <section className="s12 g finance-section finance-spending" id="spending" aria-label="Spending">
           <FinanceSpending month={period.key} monthLabel={period.label} currency={currency} range={activeRange} />
           <div className="s7"><FinanceBudgets /></div>

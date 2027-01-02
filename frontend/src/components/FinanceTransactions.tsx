@@ -14,6 +14,8 @@ import {
 } from "./ui";
 import {
   useCategories,
+  useBudgets,
+  useAssignTransactions,
   useDeleteTransaction,
   useMonthlyTransactions,
   type FinanceDateRange,
@@ -45,22 +47,27 @@ function FilterChoices<T extends string>({ label, options, value, onSelect, auto
   </fieldset>;
 }
 
-export default function FinanceTransactions({ month, currency, setCurrency, showNew, range }: {
-  month: string; currency: string; setCurrency: (value: string) => void; showNew: () => void; range?: FinanceDateRange;
+export default function FinanceTransactions({ month, currency, setCurrency, showNew, range, rangePreset = "1", onRangeChange, onRangePresetChange }: {
+  month: string; currency: string; setCurrency: (value: string) => void; showNew: () => void; range?: FinanceDateRange; rangePreset?: "1" | "3" | "6" | "12" | "custom"; onRangeChange?: (range: FinanceDateRange) => void; onRangePresetChange?: (preset: "1" | "3" | "6" | "12") => void;
 }) {
   const [viewing, setViewing] = useState<Transaction | null>(null);
-  const [filterDraft, setFilterDraft] = useState<{ type: TabType; category: string } | null>(null);
+  const [filterDraft, setFilterDraft] = useState<{ type: TabType; category: string; mode: "category" | "date"; preset: "1" | "3" | "6" | "12" | "custom"; start: string; end: string } | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const txs = useMonthlyTransactions(month, range);
   const cats = useCategories();
+  const budgets = useBudgets();
+  const assign = useAssignTransactions();
   const deleteTx = useDeleteTransaction();
 
   const [tab, setTab] = useWorkspaceState<TabType>("tab", "all");
   const [selectedCat, setSelectedCat] = useWorkspaceState<string>("selectedCat", "all");
   const [searchQuery, setSearchQuery] = useWorkspaceState("searchQuery", "");
   const [deletingTx, setDeletingTx] = useState<Transaction | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [assignTarget, setAssignTarget] = useState("");
+  const [assignType, setAssignType] = useState<"budget" | "category">("budget");
 
-  const filterCount = Number(tab !== "all") + Number(selectedCat !== "all");
+  const filterCount = Number(tab !== "all") + Number(selectedCat !== "all") + Number(rangePreset !== "1");
   const categories = cats.data ?? [];
   const allTxs = txs.data?.items ?? [];
 
@@ -112,7 +119,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
           </label>
           <button className="btn finance-filters-trigger" type="button" aria-haspopup="dialog"
             aria-label={filterCount ? `Filters: ${filterCount} active` : "Filters"}
-            onClick={() => setFilterDraft({ type: tab, category: selectedCat })}>
+            onClick={() => setFilterDraft({ type: tab, category: selectedCat, mode: "category", preset: rangePreset, start: range?.start ?? "", end: range?.end ?? "" })}>
             <SlidersHorizontal size={15} aria-hidden="true" />
             Filters{filterCount > 0 && <span className="finance-filter-count" aria-hidden="true">{filterCount}</span>}
           </button>
@@ -145,6 +152,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
             <table aria-label="Monthly transactions">
               <thead>
                 <tr>
+                  <th scope="col" className="finance-select"><input type="checkbox" aria-label="Select all transactions on this page" checked={page.rows.some(row => row.transaction_type === "expense") && page.rows.filter(row => row.transaction_type === "expense").every(row => selectedIds.includes(row.id))} onChange={event => { const selectable = page.rows.filter(row => row.transaction_type === "expense").map(row => row.id); setSelectedIds(event.target.checked ? [...new Set([...selectedIds, ...selectable])] : selectedIds.filter(id => !selectable.includes(id))); }} /></th>
                   <th scope="col" className="finance-date">Date</th>
                   <th scope="col" className="finance-description">Entry</th>
                   <th scope="col" className="finance-category">Category</th>
@@ -163,6 +171,7 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
                       event.currentTarget.querySelector("button")?.focus({preventScroll:true});
                       setViewing(t);
                     }}>
+                      <td className="finance-select"><input type="checkbox" aria-label={`Select ${title}`} checked={selectedIds.includes(t.id)} disabled={t.transaction_type !== "expense"} onClick={event => event.stopPropagation()} onChange={event => setSelectedIds(event.target.checked ? [...selectedIds, t.id] : selectedIds.filter(id => id !== t.id))} /></td>
                       <td className="finance-date">
                         <time dateTime={t.transaction_date} aria-label={date}>
                           {repeatedDate ? <span className="finance-date-repeat" aria-hidden="true">·</span>
@@ -183,22 +192,41 @@ export default function FinanceTransactions({ month, currency, setCurrency, show
             </table>
             </div>
             <FinancePager label="Transaction pages" {...page} />
-            <p className="finance-ledger-hint">Tap an entry for payment details and actions.</p>
+            {selectedIds.length > 0 && <div className="finance-assignment row wrap" aria-label="Assign selected transactions">
+              <span>{selectedIds.length} selected</span>
+              <select className="btn" aria-label="Assignment type" value={assignType} onChange={event => { setAssignType(event.target.value as "budget" | "category"); setAssignTarget(""); }}><option value="budget">Budget</option><option value="category">Spending category</option></select>
+              <select className="btn" aria-label="Assignment target" value={assignTarget} onChange={event => setAssignTarget(event.target.value)}>
+                <option value="">Choose {assignType}</option>{assignType === "budget" ? (budgets.data ?? []).map(b => <option key={b.id} value={b.id}>{b.name}</option>) : categories.filter(category => category.category_type === "expense").map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+              </select>
+              <button className="btn pri sm" type="button" disabled={!assignTarget || assign.isPending} onClick={() => assign.mutate({ transaction_ids: selectedIds, target_type: assignType, target_id: assignTarget }, { onSuccess: () => { setSelectedIds([]); setAssignTarget(""); } })}>Assign</button>
+              <button className="btn sm" type="button" onClick={() => setSelectedIds([])}>Clear</button>
+              {assign.error && <span className="err" role="alert">Could not assign transactions.</span>}
+            </div>}
           </div>
         )}
       </Card>
 
       {filterDraft && <Modal title="Filter transactions" className="finance-filter-dialog" onClose={() => setFilterDraft(null)}>
-        <FilterChoices label="Type" options={transactionTypes} value={filterDraft.type}
-          onSelect={type => setFilterDraft({ ...filterDraft, type })} autoFocus />
+        <FilterChoices label="Filter by" options={[{ key: "category", label: "Category" }, { key: "date", label: "Date" }]} value={filterDraft.mode}
+          onSelect={mode => setFilterDraft({ ...filterDraft, mode })} autoFocus />
+        {filterDraft.mode === "date" ? <div className="finance-date-filter-options">
+        <FilterChoices label="Date range" options={[{key:"1",label:"1 month"},{key:"3",label:"3 months"},{key:"6",label:"6 months"},{key:"12",label:"12 months"},{key:"custom",label:"Custom range"}]} value={filterDraft.preset} onSelect={preset => setFilterDraft({...filterDraft,preset})} />
+        {filterDraft.preset === "custom" && <div className="row wrap"><label className="field">From<input type="date" value={filterDraft.start} onChange={event=>setFilterDraft({...filterDraft,start:event.target.value})}/></label><label className="field">To<input type="date" value={filterDraft.end} onChange={event=>setFilterDraft({...filterDraft,end:event.target.value})}/></label></div>}
+        </div> : <>
         <FilterChoices label="Category" options={[
           { key: "all", label: "All categories" },
           ...categories.map(category => ({ key: category.id, label: category.name })),
         ]} value={filterDraft.category} onSelect={category => setFilterDraft({ ...filterDraft, category })} />
+        </>}
         <div className="finance-filter-footer">
-          <button className="btn ghost" type="button" onClick={() => setFilterDraft({ type: "all", category: "all" })}>Reset</button>
+          <button className="btn ghost" type="button" onClick={() => { setTab("all"); setSelectedCat("all"); setFilterDraft({...filterDraft,type:"all",category:"all"}); }}>Reset</button>
           <button className="btn pri" type="button" onClick={() => {
-            setTab(filterDraft.type); setSelectedCat(filterDraft.category); setFilterDraft(null);
+            setTab(filterDraft.type); setSelectedCat(filterDraft.category);
+            if (filterDraft.mode === "date") {
+              if (filterDraft.preset === "custom" && filterDraft.start && filterDraft.end && filterDraft.start <= filterDraft.end) onRangeChange?.({start:filterDraft.start,end:filterDraft.end});
+              else if (filterDraft.preset !== "custom") onRangePresetChange?.(filterDraft.preset);
+            }
+            setFilterDraft(null);
           }}>Apply filters</button>
         </div>
       </Modal>}

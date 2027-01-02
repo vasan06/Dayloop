@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Pencil, Plus } from "lucide-react";
+import { AlertTriangle, Plus } from "lucide-react";
 import {
   Card,
   Empty,
@@ -97,11 +97,7 @@ export default function FinanceBudgets() {
                 <Card key={b.id} i={i} tone={tone}>
                   <div className="row sb" style={{ marginBottom: 8 }}>
                     <div className="row" style={{ gap: 8 }}>
-                      <h3 style={{ margin: 0, fontSize: 17 }}>{b.name}</h3>
-                      <button className="btn sm" type="button" aria-label={`Edit ${b.name} budget`}
-                        onClick={() => { updateBudget.reset(); setEditing(b); }}>
-                        <Pencil size={14} aria-hidden="true" /> Edit
-                      </button>
+                      <h3 style={{ margin: 0, fontSize: 17 }}><button type="button" className="finance-budget-title" aria-label={`Edit ${b.name} budget title`} onClick={() => { updateBudget.reset(); setEditing(b); }}>{b.name}</button></h3>
                     </div>
                     {isOver ? (
                       <span className="pill hi">
@@ -144,32 +140,13 @@ export default function FinanceBudgets() {
 
       </Card>
 
-      {editing && (
-        <FormModal
-          title="Edit budget"
-          submit="Save changes"
-          fields={fields}
-          busy={updateBudget.isPending}
-          error={updateBudget.error}
-          onClose={() => { if (!updateBudget.isPending) setEditing(null); }}
-          initial={{
-            name: editing.name,
-            total_limit: String(editing.total_limit),
-            period_type: editing.period_type,
-            period_start: editing.period_start,
-            period_end: editing.period_end,
-          }}
-          onSubmit={(v) => updateBudget.mutate({
-            id: editing.id,
-            name: v.name.trim(),
-            total_limit: v.total_limit,
-            period_type: v.period_type,
-            period_start: v.period_start,
-            period_end: v.period_end,
-          }, { onSuccess: () => setEditing(null) })}
-        />
-      )}
-
+      {editing && <FormModal title="Edit budget" submit="Save changes" fields={fields} busy={updateBudget.isPending} error={updateBudget.error}
+        onClose={() => { if (!updateBudget.isPending) setEditing(null); }} initial={{
+          name: editing.name, total_limit: String(editing.total_limit), period_type: editing.period_type,
+          period_start: editing.period_start, period_end: editing.period_end,
+        }}
+        onSubmit={v => updateBudget.mutate({ id: editing.id, name: v.name.trim(), total_limit: v.total_limit,
+          period_type: v.period_type, period_start: v.period_start, period_end: v.period_end }, { onSuccess: () => setEditing(null) })} />}
       {/* New Budget Modal */}
       {isNewOpen && (
         <FormModal

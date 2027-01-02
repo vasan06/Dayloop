@@ -278,6 +278,10 @@ export const useCreateBudget = () =>
 export const useUpdateBudget = () =>
   useAction(({ id, ...changes }: { id: string } & Record<string, unknown>) =>
     apiRequest(`/finance/budgets/${id}`, { method: "PATCH", ...json(changes) }), [keys.budgets], "Budget updated");
+export const useAssignTransactions = () =>
+  useAction((v: { transaction_ids: string[]; target_type: "budget" | "category"; target_id: string }) =>
+    apiRequest("/finance/assign-transactions", { method: "POST", ...json(v) }),
+  [keys.transactions, keys.budgets, keys.summary, ["upi-passbook"]], "Transactions assigned");
 export const useCreateSavings = () =>
   useAction((v: Record<string, unknown>) => apiRequest("/finance/savings", { method: "POST", ...json(v) }), [keys.savings], "Savings goal created");
 
